@@ -1,24 +1,24 @@
 \begin{table}[t]
 \centering
-\caption{Structure learning (lag two and within-step edges, Laplace noise; 9 seeds). The first three columns are edge $F_1$ scores. Localization uses the same mechanisms, data and gates on each graph.}\label{tab:disc-rich-laplace}
+\caption{Structure learning (lag two and within-step edges, Laplace noise; 10 seeds). The first three columns are edge $F_1$ scores. Localization uses the same mechanisms, data and gates on each graph.}\label{tab:disc-rich-laplace}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccccc}
 \toprule
 Graph from & lagged & within step & action & localization $F_1$ & healthy alarms & time (s) \\
 \midrule
-CAIRN & $0.80\pm0.16$ & $0.66\pm0.32$ & $0.79\pm0.33$ & $0.77\pm0.14$ & $0.07\pm0.04$ & $37$ \\
-CAIRN, lagged edges only & $0.72\pm0.10$ & $0.00\pm0.00$ & $0.72\pm0.30$ & $0.75\pm0.13$ & $0.09\pm0.05$ & $27$ \\
-CAIRN, first order only & $0.51\pm0.09$ & $0.00\pm0.00$ & $0.71\pm0.29$ & $0.71\pm0.13$ & $0.10\pm0.06$ & $25$ \\
-SC3D \citep{das2026sc3d} & $0.86\pm0.13$ & $0.52\pm0.12$ & $0.73\pm0.34$ & $0.81\pm0.10$ & $0.06\pm0.04$ & $35$ \\
-Gumbel--Sinkhorn SVAR \citep{zhao2026learning} & $0.78\pm0.12$ & $0.48\pm0.32$ & $0.72\pm0.34$ & $0.68\pm0.19$ & $0.08\pm0.07$ & $16$ \\
-Transformer gradients \citep{wang2026transformer} & $0.76\pm0.11$ & $0.00\pm0.00$ & $0.64\pm0.40$ & $0.72\pm0.10$ & $0.10\pm0.05$ & $515$ \\
-DYNOTEARS \citep{pamfil2020dynotears} & $0.82\pm0.14$ & $0.69\pm0.29$ & $0.69\pm0.28$ & $0.74\pm0.14$ & $0.08\pm0.05$ & $0$ \\
-VAR-LiNGAM \citep{hyvarinen2010estimation} & $0.76\pm0.15$ & $0.54\pm0.26$ & $0.70\pm0.34$ & $0.66\pm0.20$ & $0.09\pm0.07$ & $0$ \\
-PCMCI / PCMCI$^+$ \citep{runge2020discovering} & $0.60\pm0.20$ & $0.54\pm0.31$ & $0.50\pm0.34$ & $0.67\pm0.13$ & $0.11\pm0.05$ & $4$ \\
-Neural Granger \citep{tank2021neural} & $0.53\pm0.10$ & $0.00\pm0.00$ & $0.45\pm0.21$ & $0.69\pm0.13$ & $0.10\pm0.06$ & $8$ \\
-Granger lasso \citep{granger1969investigating} & $0.69\pm0.10$ & $0.00\pm0.00$ & $0.59\pm0.25$ & $0.71\pm0.13$ & $0.09\pm0.04$ & $0$ \\
-Full lagged graph & $0.18\pm0.00$ & $0.00\pm0.00$ & $0.17\pm0.03$ & $0.58\pm0.11$ & $0.18\pm0.08$ & $0$ \\
-True graph & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.80\pm0.13$ & $0.07\pm0.05$ & $0$ \\
+CAIRN & $0.81\pm0.15$ & $0.66\pm0.30$ & $0.80\pm0.31$ & $0.78\pm0.14$ & $0.07\pm0.04$ & $36$ \\
+CAIRN, lagged edges only & $0.71\pm0.10$ & $0.00\pm0.00$ & $0.75\pm0.29$ & $0.76\pm0.12$ & $0.09\pm0.05$ & $27$ \\
+CAIRN, first order only & $0.50\pm0.10$ & $0.00\pm0.00$ & $0.73\pm0.28$ & $0.72\pm0.13$ & $0.10\pm0.05$ & $25$ \\
+SC3D \citep{das2026sc3d} & $0.85\pm0.13$ & $0.54\pm0.13$ & $0.76\pm0.33$ & $0.82\pm0.10$ & $0.06\pm0.03$ & $34$ \\
+Gumbel--Sinkhorn SVAR \citep{zhao2026learning} & $0.79\pm0.12$ & $0.50\pm0.32$ & $0.75\pm0.34$ & $0.70\pm0.19$ & $0.08\pm0.06$ & $15$ \\
+Transformer gradients \citep{wang2026transformer} & $0.77\pm0.11$ & $0.00\pm0.00$ & $0.65\pm0.38$ & $0.73\pm0.10$ & $0.09\pm0.05$ & $507$ \\
+DYNOTEARS \citep{pamfil2020dynotears} & $0.82\pm0.13$ & $0.70\pm0.27$ & $0.70\pm0.26$ & $0.75\pm0.14$ & $0.08\pm0.05$ & $0$ \\
+VAR-LiNGAM \citep{hyvarinen2010estimation} & $0.76\pm0.15$ & $0.50\pm0.26$ & $0.73\pm0.33$ & $0.67\pm0.19$ & $0.09\pm0.06$ & $0$ \\
+PCMCI / PCMCI$^+$ \citep{runge2020discovering} & $0.60\pm0.18$ & $0.53\pm0.30$ & $0.49\pm0.33$ & $0.66\pm0.12$ & $0.11\pm0.05$ & $4$ \\
+Neural Granger \citep{tank2021neural} & $0.51\pm0.10$ & $0.00\pm0.00$ & $0.46\pm0.20$ & $0.71\pm0.13$ & $0.10\pm0.06$ & $8$ \\
+Granger lasso \citep{granger1969investigating} & $0.68\pm0.10$ & $0.00\pm0.00$ & $0.63\pm0.27$ & $0.72\pm0.12$ & $0.09\pm0.04$ & $0$ \\
+Full lagged graph & $0.18\pm0.00$ & $0.00\pm0.00$ & $0.18\pm0.03$ & $0.60\pm0.11$ & $0.17\pm0.08$ & $0$ \\
+True graph & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.81\pm0.13$ & $0.06\pm0.05$ & $0$ \\
 \bottomrule
 \end{tabular}}
 \end{table}
