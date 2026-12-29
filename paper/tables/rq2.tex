@@ -2,8 +2,8 @@
 \caption{Detection and localization (RQ2): mean $\pm$ standard deviation
 over 3 independent benchmark seeds, each aggregating
 ten unannounced mechanism-shift scenarios and three $6{,}000$-step
-stationary null streams at level $\delta=0.05$. The e-gates run with no tuning; CUSUM and ensemble
-thresholds receive oracle tuning on a separate null stream. The exact-null
+stationary null streams at level $\delta=0.05$. The gates use the fixed tolerance $\varepsilon=0.3$; CUSUM and ensemble
+thresholds are set on a separate null stream. The exact-null
 verification (gates fed probability integral transforms from the true
 environment conditional) produced an alarm fraction of
 $0.0000$, consistent with
@@ -14,10 +14,10 @@ Proposition~\ref{prop:validity}. $^{\ast}$per stream rather than per gate.}
 \toprule
 Detector & Null alarm fraction & Median delay & Localization $F_1$\\
 \midrule
-CAIRN e-gates & 0.000 $\pm$ 0.000 & 17.167 $\pm$ 0.624 & 0.904 $\pm$ 0.066 \\
-e-gates, oracle graph & 0.000 $\pm$ 0.000 & 20.333 $\pm$ 3.325 & 0.911 $\pm$ 0.042 \\
-CUSUM & 0.500 $\pm$ 0.090 & 1.667 $\pm$ 0.471 & 0.693 $\pm$ 0.123 \\
-Ensemble disagreement & 0.514 $\pm$ 0.255 & 49.333 $\pm$ 39.721 & 0.286 $\pm$ 0.061 \\
+CAIRN e-gates & 0.000 $\pm$ 0.000 & 17.167 $\pm$ 0.764 & 0.904 $\pm$ 0.081 \\
+e-gates, oracle graph & 0.000 $\pm$ 0.000 & 20.333 $\pm$ 4.072 & 0.911 $\pm$ 0.051 \\
+CUSUM & 0.500 $\pm$ 0.110 & 1.667 $\pm$ 0.577 & 0.693 $\pm$ 0.150 \\
+Ensemble disagreement & 0.514 $\pm$ 0.313 & 49.333 $\pm$ 48.648 & 0.286 $\pm$ 0.074 \\
 Global e-gate (monolithic) & 0.000 $\pm$ 0.000$^{\ast}$ & 900.000 $\pm$ 0.000 & undefined \\
 \bottomrule
 \end{tabular}

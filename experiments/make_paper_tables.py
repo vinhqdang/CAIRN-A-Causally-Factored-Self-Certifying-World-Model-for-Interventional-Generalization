@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import os
 
+import numpy as np
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESULTS = os.path.join(ROOT, "results")
 OUT = os.path.join(ROOT, "paper", "tables")
@@ -41,52 +43,53 @@ def write(name, content):
     print(f"[saved] paper/tables/{name}")
 
 
-def f3(x):
-    return f"{x:.3f}" if x is not None else "--"
+def seeds(rq):
+    """One result per benchmark seed."""
+    return [load(f"{rq}{s}.json") for s in ("", "_seed1", "_seed2")]
+
+
+def ms(v):
+    return f"${np.mean(v):.2f}\\pm{np.std(v, ddof=1):.2f}$"
 
 
 def rq1_table():
-    r = load("rq1.json")
+    rs = seeds("rq1")
     rows = []
     for group, glabel in [("heldout", "held-out"), ("trained", "trained")]:
         for name in ["cairn", "cairn_noinv", "cairn_oracle", "monolithic",
                      "ensemble"]:
-            rec = r["models"][name].get(group)
-            if not rec:
-                continue
-            rm = rec["rmse_by_horizon"]
-            rows.append(
-                f"{glabel} & {LABELS[name]} & {f3(rm[0])} & {f3(rm[2])} & "
-                f"{f3(rm[4])} & {f3(rec['desc_rmse']['3'])} & "
-                f"{f3(rec['nondesc_rmse']['3'])} & "
-                f"{f3(rec['nondesc_rmse_no_intervention']['3'])} \\\\")
+            r = [x["models"][name][group] for x in rs]
+            leak = [x["nondesc_rmse"]["3"] - x["nondesc_rmse_no_intervention"]
+                    ["3"] for x in r]
+            rows.append(" & ".join(
+                [glabel, LABELS[name]]
+                + [ms([x["rmse_by_horizon"][h] for x in r])
+                   for h in (0, 2, 4)]
+                + [ms([x["desc_rmse"]["3"] for x in r]), ms(leak)]) + r" \\")
         rows.append(r"\midrule")
-    body = "\n".join(rows[:-1])
     write("rq1.tex", r"""\begin{table}[t]
-\caption{Interventional generalization (RQ1). Rollout RMSE of the
-model-mean trajectory against the true conditional mean under off-support
-do-interventions ($\mathrm{do}(z^i{=}\pm 4)$), for do-targets never
-intervened during training (held-out) and for trained do-targets, together
-with the structural split at horizon $3$: error on descendants versus
-non-descendants of the intervened variable, and the no-intervention
-reference error of the same non-descendant set. A structurally correct
-model must leave non-descendants unchanged, so its non-descendant column
-must match the reference column.}\label{tab:rq1}
-\footnotesize\setlength{\tabcolsep}{3pt}%
-\begin{tabular}{llcccccc}
+\caption{Interventional generalization (RQ1), mean $\pm$ standard deviation
+over three benchmark seeds. Rollout RMSE of the model-mean trajectory against
+the true conditional mean under off-support do-interventions
+($\mathrm{do}(z^i{=}\pm 4)$), for do-targets never intervened during training
+(held-out) and for trained do-targets. At horizon $3$ the error is also given
+for descendants of the intervened variable. The last column is the increase of
+the error on non-descendants caused by the intervention, which is zero for a
+correct structure.}\label{tab:rq1}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccc}
 \toprule
-Targets & Model & $h{=}1$ & $h{=}3$ & $h{=}5$ & desc.\ & non-desc.\ & ref.\\
+Targets & Model & $h{=}1$ & $h{=}3$ & $h{=}5$ & descendants & leakage\\
 \midrule
-""" + body + r"""
+""" + "\n".join(rows[:-1]) + r"""
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 """)
 
 
 def rq2_tables():
     import glob as _glob
-    import numpy as np
     seeds = sorted(_glob.glob(os.path.join(RESULTS, "rq2*.json")))
     rs = [json.load(open(f)) for f in seeds]
     r = rs[0]
@@ -99,7 +102,7 @@ def rq2_tables():
             for k in path:
                 v = v[k]
             vals.append(v)
-        m, sd = float(np.mean(vals)), float(np.std(vals))
+        m, sd = float(np.mean(vals)), float(np.std(vals, ddof=1))
         return f"{m:.3f} $\\pm$ {sd:.3f}" if n_seeds > 1 else f"{m:.3f}"
 
     null_rows = []
@@ -119,8 +122,8 @@ def rq2_tables():
 \caption{Detection and localization (RQ2): mean $\pm$ standard deviation
 over """ + str(n_seeds) + r""" independent benchmark seeds, each aggregating
 ten unannounced mechanism-shift scenarios and three $6{,}000$-step
-stationary null streams at level $\delta=0.05$. The e-gates run with no tuning; CUSUM and ensemble
-thresholds receive oracle tuning on a separate null stream. The exact-null
+stationary null streams at level $\delta=0.05$. The gates use the fixed tolerance $\varepsilon=0.3$; CUSUM and ensemble
+thresholds are set on a separate null stream. The exact-null
 verification (gates fed probability integral transforms from the true
 environment conditional) produced an alarm fraction of
 $""" + f"{r['oracle_null_alarm_fraction']:.4f}" + r"""$, consistent with
@@ -139,101 +142,90 @@ Detector & Null alarm fraction & Median delay & Localization $F_1$\\
 
 
 def rq3_table():
-    r = load("rq3.json")
-    cps = r["checkpoints"]
+    rs = seeds("rq3")
+    cps = rs[0]["checkpoints"]
     rows = []
-    meth_labels = {"cairn_local": "CAIRN localized refit",
-                   "cairn_full_ft": "CAIRN full fine-tune",
-                   "monolithic_ft": "Monolithic fine-tune"}
-    for sc in r["scenarios"]:
+    labels = {"cairn_local": "CAIRN localized refit",
+              "cairn_full_ft": "CAIRN full fine-tune",
+              "monolithic_ft": "Monolithic fine-tune"}
+    for j, sc in enumerate(rs[0]["scenarios"]):
         s_lab = ",".join(str(x) for x in sc["S"])
-        for mname in ["cairn_local", "cairn_full_ft", "monolithic_ft"]:
-            m = sc["methods"][mname]
-            c = m["rmse_curve"]
-            ca = m["rmse_curve_all_nodes"]
-            rows.append(
-                rf"$S{{=}}\{{{s_lab}\}}$ & {meth_labels[mname]} & shifted & "
-                + " & ".join(f3(x) for x in c) + r" \\")
-            rows.append(
-                rf" &  & all & "
-                + " & ".join(f3(x) for x in ca) + r" \\")
+        for m, lab in labels.items():
+            for key, q in (("shifted", "rmse_curve"),
+                           ("all", "rmse_curve_all_nodes")):
+                C = np.array([x["scenarios"][j]["methods"][m][q] for x in rs])
+                cells = [f"{np.median(v):.2f} [{v.min():.2f}, {v.max():.2f}]"
+                         for v in C.T]
+                rows.append(" & ".join(
+                    [rf"$\{{{s_lab}\}}$" if key == "shifted" else "",
+                     lab if key == "shifted" else "", key] + cells) + r" \\")
         rows.append(r"\midrule")
-    head = " & ".join([f"$n{{=}}{c}$" for c in [0] + cps])
+    head = " & ".join(f"$n{{=}}{c}$" for c in [0] + cps)
     write("rq3.tex", r"""\begin{table}[t]
-\caption{Localized adaptation versus fine-tuning (RQ3): one-step median
-RMSE after an unannounced shift of mechanism set $S$, as a function of the
-number of post-shift samples $n$, evaluated on the shifted variables
-(``shifted'') and on all variables (``all''). All methods receive the same
-stream and the same gradient budget. Full fine-tuning suffers catastrophic
-interference on the seven healthy mechanisms; the evidence-triggered
-localized refit leaves them untouched.}\label{tab:rq3}
-\footnotesize\setlength{\tabcolsep}{2.5pt}%
+\caption{Localized adaptation versus fine-tuning (RQ3): one-step median RMSE
+after an unannounced shift of the mechanism set $S$, against the number of
+post-shift samples $n$, on the shifted variables and on all variables. Median
+and range over three benchmark seeds.}\label{tab:rq3}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lllcccccc}
 \toprule
-Shift & Method & Nodes & """ + head + r"""\\
+$S$ & Method & Nodes & """ + head + r"""\\
 \midrule
 """ + "\n".join(rows[:-1]) + r"""
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 """)
 
 
 def rq4_table():
-    r = load("rq4.json")
-    hs = r["horizons"]
+    rs = seeds("rq4")
+    hs = rs[0]["horizons"]
     rows = []
-    for name in ["cairn", "ensemble"]:
-        rec = r["nominal"][name]
-        rows.append(f"in-distribution & {LABELS[name]} & "
-                    + " & ".join(f3(rec['cov90'][str(h)]) for h in hs)
-                    + r" \\")
+
+    def row(lab, scope, a, k, q):
+        rows.append(" & ".join([lab, scope] + [
+            ms([x[a][k][q][str(h)] for x in rs]) for h in hs]) + r" \\")
+
+    for k in ("cairn", "ensemble"):
+        row("in-distribution, " + LABELS[k], "all", "nominal", k, "cov90")
     rows.append(r"\midrule")
-    labels = {"pre_adapt_no_inflation": "shift, stale intervals",
-              "pre_adapt_inflated": "shift, evidence-inflated",
-              "ensemble": "shift, ensemble",
-              "post_adapt": "shift, after adaptation"}
-    for key in ["pre_adapt_no_inflation", "pre_adapt_inflated", "ensemble",
-                "post_adapt"]:
-        rec = r["shift"][key]
-        row = f"{labels[key]} & "
-        if "cov90_shifted_node" in rec:
-            row += ("shifted node & "
-                    + " & ".join(f3(rec['cov90_shifted_node'][str(h)])
-                                 for h in hs))
-        else:
-            row += ("all nodes & "
-                    + " & ".join(f3(rec['cov90'][str(h)]) for h in hs))
-        rows.append(row + r" \\")
+    for k, lab in (("pre_adapt_no_inflation", "shift, stale intervals"),
+                   ("pre_adapt_inflated", "shift, evidence-inflated"),
+                   ("post_adapt", "shift, after adaptation")):
+        row(lab, "shifted", "shift", k, "cov90_shifted_node")
+    for k, lab in (("pre_adapt_no_inflation", "shift, stale intervals"),
+                   ("pre_adapt_inflated", "shift, evidence-inflated"),
+                   ("post_adapt", "shift, after adaptation"),
+                   ("ensemble", "shift, ensemble")):
+        row(lab, "all", "shift", k, "cov90")
     write("rq4.tex", r"""\begin{table}[t]
 \caption{Calibration (RQ4): empirical coverage of nominal $90\%$ rollout
-intervals by horizon. In-distribution rows average over all variables;
-shift rows are scored on the shifted mechanism's variable when available
-(all-node averages otherwise), where interval honesty is actually at
-stake.}\label{tab:rq4}
-\footnotesize\setlength{\tabcolsep}{4pt}%
+intervals by horizon, on the shifted variable and on all variables, mean
+$\pm$ standard deviation over three benchmark seeds.}\label{tab:rq4}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{llcccc}
 \toprule
-Condition & Scope & """ + " & ".join(f"$h{{=}}{h}$" for h in hs) + r"""\\
+Condition & Variables & """ + " & ".join(f"$h{{=}}{h}$" for h in hs) + r"""\\
 \midrule
 """ + "\n".join(rows) + r"""
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 """)
 
 
 def rq6_table():
-    r = load("rq6.json")
-    rows = []
-    for n, sc in zip(r["regime_counts"], r["scores"]):
-        rows.append(f"{n} & {sc['shd_A']} & {sc['f1_A']:.3f} & "
-                    f"{sc['shd_M']} & {sc['f1_M']:.3f} \\\\")
+    rs = seeds("rq6")
+    rows = [" & ".join([str(n)] + [ms([x["scores"][j][q] for x in rs])
+                                   for q in ("shd_A", "f1_A", "shd_M", "f1_M")])
+            + r" \\" for j, n in enumerate(rs[0]["regime_counts"])]
     write("rq6.tex", r"""\begin{table}[t]
-\caption{Structure recovery versus regime diversity (RQ6): structural
-Hamming distance and edge $F_1$ of the learned adjacency $A$ and
-action-target mask $M$ against ground truth, as the number of training
-regimes grows.}\label{tab:rq6}
+\caption{Structure recovery versus regime diversity (RQ6): structural Hamming
+distance and edge $F_1$ of the learned adjacency $A$ and action-target mask
+$M$, mean $\pm$ standard deviation over three benchmark
+seeds.}\label{tab:rq6}
+\centering
 \begin{tabular}{ccccc}
 \toprule
 Regimes & SHD$(A)$ & $F_1(A)$ & SHD$(M)$ & $F_1(M)$\\

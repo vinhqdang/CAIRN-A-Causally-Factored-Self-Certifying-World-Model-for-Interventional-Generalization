@@ -1,21 +1,22 @@
 \begin{table}[t]
 \caption{Calibration (RQ4): empirical coverage of nominal $90\%$ rollout
-intervals by horizon. In-distribution rows average over all variables;
-shift rows are scored on the shifted mechanism's variable when available
-(all-node averages otherwise), where interval honesty is actually at
-stake.}\label{tab:rq4}
-\footnotesize\setlength{\tabcolsep}{4pt}%
+intervals by horizon, on the shifted variable and on all variables, mean
+$\pm$ standard deviation over three benchmark seeds.}\label{tab:rq4}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{llcccc}
 \toprule
-Condition & Scope & $h{=}1$ & $h{=}5$ & $h{=}10$ & $h{=}15$\\
+Condition & Variables & $h{=}1$ & $h{=}5$ & $h{=}10$ & $h{=}15$\\
 \midrule
-in-distribution & CAIRN (learned graph) & 0.964 & 0.947 & 0.927 & 0.941 \\
-in-distribution & Probabilistic ensemble & 0.880 & 0.841 & 0.859 & 0.879 \\
+in-distribution, CAIRN (learned graph) & all & $0.95\pm0.02$ & $0.95\pm0.01$ & $0.93\pm0.01$ & $0.93\pm0.01$ \\
+in-distribution, Probabilistic ensemble & all & $0.88\pm0.00$ & $0.87\pm0.02$ & $0.86\pm0.01$ & $0.86\pm0.01$ \\
 \midrule
-shift, stale intervals & shifted node & 0.417 & 0.490 & 0.792 & 0.719 \\
-shift, evidence-inflated & shifted node & 0.771 & 0.771 & 0.938 & 0.969 \\
-shift, ensemble & all nodes & 0.806 & 0.759 & 0.823 & 0.785 \\
-shift, after adaptation & shifted node & 0.635 & 0.771 & 0.740 & 0.802 \\
+shift, stale intervals & shifted & $0.34\pm0.17$ & $0.39\pm0.12$ & $0.53\pm0.24$ & $0.59\pm0.14$ \\
+shift, evidence-inflated & shifted & $0.84\pm0.14$ & $0.85\pm0.08$ & $0.86\pm0.09$ & $0.87\pm0.11$ \\
+shift, after adaptation & shifted & $0.49\pm0.33$ & $0.79\pm0.13$ & $0.86\pm0.11$ & $0.88\pm0.07$ \\
+shift, stale intervals & all & $0.87\pm0.02$ & $0.80\pm0.08$ & $0.81\pm0.09$ & $0.81\pm0.08$ \\
+shift, evidence-inflated & all & $0.94\pm0.02$ & $0.92\pm0.01$ & $0.90\pm0.04$ & $0.89\pm0.04$ \\
+shift, after adaptation & all & $0.89\pm0.05$ & $0.92\pm0.01$ & $0.91\pm0.02$ & $0.91\pm0.02$ \\
+shift, ensemble & all & $0.80\pm0.01$ & $0.71\pm0.09$ & $0.74\pm0.09$ & $0.73\pm0.09$ \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}

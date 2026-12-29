@@ -36,6 +36,11 @@ dynamics and states the conditions: a linear mixture with innovations of which
 at most one is Gaussian. The number of variables comes from the spectrum of the
 observations.
 
+The variables are recovered up to order, scale, and shift. Each keeps its own
+mechanism and gate, so an alarm still points to a single variable. The method
+does not supply a name: what a recovered variable means has to be read from its
+loadings on the sensors. Vector-valued variables are not covered.
+
 In "Unknown state variables", eight variables are hidden behind 64-dimensional
 observations. The number is found in every run. With Laplace innovations the
 mean correlation with the true variables is 1.00, and shifts are localized as
@@ -62,9 +67,15 @@ thresholds the recent sequential tests raise many false alarms and reach at most
 the wind tunnel they are slower. No single tolerance suits both systems. We
 report this as a limitation and choose the tolerance on nominal data.
 
-The full chain of learning, monitoring, and refitting is tested on both
-systems. Planning is still evaluated on the synthetic benchmark only, and we
-describe those results as preliminary.
+In the wind tunnel the full chain is tested: the graph is learned, the gates
+raise alarms, and only the mechanisms that alarmed are refitted. On HalfCheetah
+learning and monitoring are tested together, but the refit is given the name of
+the faulty joint. We do not establish a benefit for planning and say so.
+
+The earlier benchmark is now reported over three seeds in every table. This
+changed some conclusions. The localized refit fails in one of three seeds when
+two mechanisms shift, and more training regimes do not clearly improve the
+learned graph.
 
 ### Weakness 1: no comparison with causal discovery
 
@@ -79,8 +90,8 @@ when each graph is used with the same mechanisms and gates.
 CAIRN is on par with SC3D and localizes better than the other recent methods
 under Gaussian noise. With first-order dynamics nearly all methods succeed and
 there is no advantage. A further experiment inserts errors into the true graph:
-missing edges damage localization and extra edges hardly do, in line with
-Proposition 6.
+missing edges damage localization, while up to eight extra edges hardly do. With
+the full graph, however, localization is clearly worse.
 
 ### Weakness 2: first-order inter-slice relations only
 
@@ -103,8 +114,9 @@ new. (i) The exact tolerance that a finite calibration set requires replaces a
 band on the whole distribution function; at n = 1,000 it is 0.037 instead of
 0.132. In simulation this finds a shift of 0.2 standard deviations in 96% of the
 runs, against 41% for conditional conformal test martingales. (ii) A mixture
-over starting times keeps the lifetime guarantee without restarts and halves the
-delay for late changes. (iii) The localization result covers learned graphs and
+over starting times keeps the lifetime guarantee without restarts and shortens
+the delay for late changes, for example from 342 to 159 steps for a shift of 0.5
+standard deviations. (iii) The localization result covers learned graphs and
 shows which graph errors matter. We also state that on real systems the exact
 tolerance alone is too small, because the error of the learned mechanisms
 dominates.

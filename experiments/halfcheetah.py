@@ -23,7 +23,8 @@ from cairn.quantile import MEDIAN_IDX
 from cairn.temporal import TemporalCairn, _pinball_per_node, make_windows
 from cairn.tolerance import payoff_tolerance, tune_tolerance
 from experiments.recent_monitors import gate_paths
-from experiments.scoring import aggregate, matched_scale, score
+from experiments.scoring import (aggregate, matched_scale, nominal_scale,
+                                 score)
 
 D, M = len(H.STATE), 6
 PRE, POST, DELTA = 200, 800, 0.05
@@ -102,23 +103,30 @@ def run(seed, steps):
     tuned = tune_cusum([std_res(e) for e in tu], 1 - DELTA)
     ref_u = cal["cairn"]._raw(ca)
     eps_n = payoff_tolerance(len(ref_u))
+    tw = [make_windows([e], 1) for e in tu]
+
+    def tests(w):
+        # The first D inputs are the current state, i.e. the targets.
+        P = gate_paths(ref_u, cal["cairn"]._raw(w), tr["x"].numpy(),
+                       ca["x"].numpy(), w["x"].numpy(), DELTA, seed, range(D))
+        P["cairn|exact"] = cal["cairn"].gate(w, eps_n, DELTA)["log_wealth"] \
+            / np.log(1 / DELTA)
+        return P
+
+    T0 = [tests(w) for w in tw]
+    out["nominal"] = {k: nominal_scale([P[k] for P in T0]) for k in T0[0]}
     paths = []
     for f, e in streams:
         w = make_windows([e], 1)
         rec = {"fault": f, "tgt": [] if f is None else [H.VEL[f]]}
         P = {f"{k}|{eps}": cal[k].gate(w, eps, DELTA)["log_wealth"]
              / np.log(1 / DELTA) for k in models for eps in EPSS}
-        P["cairn|exact"] = cal["cairn"].gate(w, eps_n, DELTA)["log_wealth"] \
-            / np.log(1 / DELTA)
-        # The first D inputs are the current state, i.e. the targets.
-        P.update(gate_paths(ref_u, cal["cairn"]._raw(w),
-                            tr["x"].numpy(), ca["x"].numpy(),
-                            w["x"].numpy(), DELTA, seed, range(D)))
+        P.update(tests(w))
+        P.update({f"{k}_nominal": P[k] / c for k, c in out["nominal"].items()})
         P["cusum"] = cusum_path(std_res(e), tuned)
         paths.append(P)
         out["streams"].append(rec)
     # Tolerance chosen on the episodes that also set the CUSUM thresholds.
-    tw = [make_windows([e], 1) for e in tu]
     out["eps_tuned"] = tune_tolerance(lambda eps: float(np.mean(
         [cal["cairn"].gate(w, eps, DELTA)["alarm_time"] >= 0 for w in tw])),
         EPSS)

@@ -27,7 +27,8 @@ from cairn.quantile import MEDIAN_IDX
 from cairn.temporal import (TemporalCairn, _pinball_per_node, make_windows)
 from cairn.tolerance import payoff_tolerance, tune_tolerance
 from experiments.recent_monitors import gate_paths
-from experiments.scoring import aggregate, matched_scale, score
+from experiments.scoring import (aggregate, matched_scale, nominal_scale,
+                                 score)
 
 S = W.STATE
 D, M = len(S), len(W.ACTION)
@@ -132,6 +133,12 @@ def run(src, seed, L, steps):
     # drifting variables leave the reference range by themselves.
     drop = list(range(D)) + [l * D + i for l in range(1, L + 1) for i in DIFF]
     ref_u = raw(m, cal)
+    P0 = gate_paths(ref_u, raw(m, tune), flat(ent), flat(cal), flat(tune),
+                    DELTA, seed, drop)
+    eps_n = payoff_tolerance(len(ref_u))
+    P0["cairn_exact"] = run_gate(U(m, Cm, tune), "mixture", delta=DELTA,
+                                 eps=eps_n)["log_wealth"] / np.log(1 / DELTA)
+    out["nominal"] = {k: nominal_scale([p]) for k, p in P0.items()}
     streams, paths = [], []
     for e in test[1:]:
         w = make_windows([cut(e, 0, POST + L - 1)], L)
@@ -150,9 +157,10 @@ def run(src, seed, L, steps):
         P["dense_gates"] = gate(ud, "mixture", EPS)
         P["cusum"] = cusum_path(std_res(pre, w), h_cus)
         P["ensemble"] = stream(disagree, w) / h_ens
-        P["cairn_exact"] = gate(um, "mixture", payoff_tolerance(len(ref_u)))
+        P["cairn_exact"] = gate(um, "mixture", eps_n)
         P.update(gate_paths(ref_u, stream(lambda x: raw(m, x), w),
                             flat(ent), flat(cal), stream(flat, w), DELTA, seed, drop))
+        P.update({f"{k}_nominal": P[k] / c for k, c in out["nominal"].items()})
         paths.append(P)
         # One gate fed with all PITs in turn: no localization.
         g = run_gate(ud.reshape(-1, 1), "mixture", delta=DELTA, eps=EPS,

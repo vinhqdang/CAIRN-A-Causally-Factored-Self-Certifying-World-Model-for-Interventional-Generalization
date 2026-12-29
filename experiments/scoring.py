@@ -44,6 +44,14 @@ def matched_scale(null_paths, rate=0.05):
     return float(np.nextafter(m[int(np.floor(rate * len(m)))], np.inf))
 
 
+def nominal_scale(paths, rate=0.05):
+    """Threshold multiple that lets at most ``rate`` of the gates alarm on
+    nominal streams kept apart from the test streams; never below 1.  This is
+    for sequential tests the rule by which the tolerance is chosen for CAIRN:
+    one number per system and no test labels."""
+    return max(1.0, matched_scale(paths, rate))
+
+
 def aggregate(rows, d):
     """rows: list of score() dicts for one detector over all streams."""
     sh = [r for r in rows if r["shifted"]]

@@ -1,29 +1,28 @@
 \begin{table}[t]
-\caption{Interventional generalization (RQ1). Rollout RMSE of the
-model-mean trajectory against the true conditional mean under off-support
-do-interventions ($\mathrm{do}(z^i{=}\pm 4)$), for do-targets never
-intervened during training (held-out) and for trained do-targets, together
-with the structural split at horizon $3$: error on descendants versus
-non-descendants of the intervened variable, and the no-intervention
-reference error of the same non-descendant set. A structurally correct
-model must leave non-descendants unchanged, so its non-descendant column
-must match the reference column.}\label{tab:rq1}
-\footnotesize\setlength{\tabcolsep}{3pt}%
-\begin{tabular}{llcccccc}
+\caption{Interventional generalization (RQ1), mean $\pm$ standard deviation
+over three benchmark seeds. Rollout RMSE of the model-mean trajectory against
+the true conditional mean under off-support do-interventions
+($\mathrm{do}(z^i{=}\pm 4)$), for do-targets never intervened during training
+(held-out) and for trained do-targets. At horizon $3$ the error is also given
+for descendants of the intervened variable. The last column is the increase of
+the error on non-descendants caused by the intervention, which is zero for a
+correct structure.}\label{tab:rq1}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccc}
 \toprule
-Targets & Model & $h{=}1$ & $h{=}3$ & $h{=}5$ & desc.\ & non-desc.\ & ref.\\
+Targets & Model & $h{=}1$ & $h{=}3$ & $h{=}5$ & descendants & leakage\\
 \midrule
-held-out & CAIRN (learned graph) & 0.349 & 1.025 & 1.748 & 0.657 & 0.758 & 0.739 \\
-held-out & CAIRN w/o $\mathcal{L}^{\mathrm{inv}}$ & 0.376 & 1.065 & 1.791 & 0.649 & 0.809 & 0.815 \\
-held-out & CAIRN (oracle graph) & 0.412 & 1.017 & 1.640 & 0.616 & 0.744 & 0.744 \\
-held-out & Monolithic WM & 0.328 & 0.916 & 1.524 & 0.607 & 0.757 & 0.726 \\
-held-out & Probabilistic ensemble & 0.346 & 1.017 & 1.715 & 0.759 & 0.790 & 0.745 \\
+held-out & CAIRN (learned graph) & $0.31\pm0.16$ & $0.96\pm0.29$ & $1.36\pm0.53$ & $0.95\pm0.50$ & $0.09\pm0.15$ \\
+held-out & CAIRN w/o $\mathcal{L}^{\mathrm{inv}}$ & $0.32\pm0.16$ & $1.07\pm0.12$ & $1.72\pm0.17$ & $1.05\pm0.43$ & $0.08\pm0.15$ \\
+held-out & CAIRN (oracle graph) & $0.31\pm0.17$ & $0.78\pm0.45$ & $1.13\pm0.65$ & $0.76\pm0.59$ & $0.00\pm0.00$ \\
+held-out & Monolithic WM & $0.30\pm0.14$ & $0.83\pm0.36$ & $1.22\pm0.55$ & $0.75\pm0.58$ & $0.19\pm0.20$ \\
+held-out & Probabilistic ensemble & $0.30\pm0.16$ & $0.83\pm0.40$ & $1.24\pm0.66$ & $0.81\pm0.57$ & $0.11\pm0.10$ \\
 \midrule
-trained & CAIRN (learned graph) & 0.313 & 0.990 & 1.405 & 0.885 & 0.580 & 0.552 \\
-trained & CAIRN w/o $\mathcal{L}^{\mathrm{inv}}$ & 0.342 & 1.003 & 1.445 & 0.912 & 0.595 & 0.605 \\
-trained & CAIRN (oracle graph) & 0.379 & 0.998 & 1.403 & 0.704 & 0.671 & 0.671 \\
-trained & Monolithic WM & 0.276 & 1.105 & 1.594 & 1.043 & 0.708 & 0.456 \\
-trained & Probabilistic ensemble & 0.288 & 1.061 & 1.521 & 1.089 & 0.616 & 0.476 \\
+trained & CAIRN (learned graph) & $0.27\pm0.08$ & $0.86\pm0.42$ & $1.04\pm0.51$ & $0.89\pm0.61$ & $0.03\pm0.03$ \\
+trained & CAIRN w/o $\mathcal{L}^{\mathrm{inv}}$ & $0.27\pm0.09$ & $0.80\pm0.36$ & $1.04\pm0.52$ & $0.83\pm0.52$ & $0.02\pm0.04$ \\
+trained & CAIRN (oracle graph) & $0.25\pm0.13$ & $0.77\pm0.38$ & $1.05\pm0.50$ & $0.79\pm0.51$ & $0.00\pm0.00$ \\
+trained & Monolithic WM & $0.23\pm0.11$ & $0.91\pm0.55$ & $1.32\pm0.90$ & $1.02\pm0.74$ & $0.18\pm0.13$ \\
+trained & Probabilistic ensemble & $0.24\pm0.10$ & $0.86\pm0.43$ & $1.27\pm0.73$ & $0.98\pm0.60$ & $0.13\pm0.06$ \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
