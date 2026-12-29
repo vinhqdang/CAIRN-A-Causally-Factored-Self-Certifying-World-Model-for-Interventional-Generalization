@@ -31,7 +31,7 @@ from experiments.author_code import IDOL
 D, M, P = 8, 3, 64
 PRE, POST, DELTA, EPS = 300, 700, 0.05, 0.3
 # Chosen on seeds 4-6, which are not reported.
-IDOL_CFG = dict()
+IDOL_CFG = dict(epochs=2)
 
 
 def encode(rep, eps):

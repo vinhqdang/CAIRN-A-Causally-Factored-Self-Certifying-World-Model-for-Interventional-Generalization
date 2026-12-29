@@ -40,7 +40,7 @@ def test_conditional_ctm_equals_the_published_class():
     r = np.random.default_rng(0)
     ref, x = r.standard_normal((300, 1)), 0.7 + r.standard_normal((400, 1))
     lw = ac.conditional_ctm(ref, x)[:, 0]
-    from cond_ctm import CondCTM
+    CondCTM = ac._load("cond_ctm", "cctm").CondCTM
     t = CondCTM(0.1, ref[:, 0], D=0.5, C=0.05, smooth_param=1e-6)
     want = np.cumsum(np.log([t.step(v)[0] for v in x[:, 0]]))
     np.testing.assert_allclose(lw, want)
@@ -74,3 +74,16 @@ def test_watch_level_without_shift_and_power():
     for k in ("watch", "watch_unweighted"):
         a = o[k].max(0) >= np.log(20)
         assert a[:30].mean() <= 0.17 and a[30:].mean() >= 0.9
+
+
+def test_all_gates_run_in_one_process():
+    need("watch"), need("cctm")
+    from experiments.recent_monitors import gate_paths
+    r = np.random.default_rng(0)
+    for k in ("p_values", "martingales", "cond_ctm"):
+        ac.sys.modules.pop(k, None)
+    x = [r.standard_normal((100, 3)) for _ in range(3)]
+    o = gate_paths(r.random((100, 2)), r.random((100, 2)), *x, drop=[0])
+    assert set(o) == {"cctm", "watch", "watch_unweighted"}
+    assert all(v.shape == (100, 2) and np.isfinite(v).all()
+               for v in o.values())

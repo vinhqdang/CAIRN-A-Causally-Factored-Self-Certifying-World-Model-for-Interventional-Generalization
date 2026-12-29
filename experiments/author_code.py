@@ -18,6 +18,7 @@ scripts except where a docstring says otherwise.
 from __future__ import annotations
 
 import contextlib
+import importlib
 import os
 import sys
 import types
@@ -43,11 +44,29 @@ def _use(*path):
         sys.path.append(p)
 
 
+def _load(name, *path):
+    """Import a module of one repository.  Two of them have a top-level
+    module "utils", so the search path and that name are used only here."""
+    if name in sys.modules:
+        return sys.modules[name]
+    p = os.path.abspath(os.path.join(EXT, *path))
+    if not os.path.isdir(p):
+        raise FileNotFoundError(f"{p} not found, see {__file__}")
+    other = sys.modules.pop("utils", None)
+    sys.path.insert(0, p)
+    try:
+        return importlib.import_module(name)
+    finally:
+        sys.path.remove(p)
+        sys.modules.pop("utils", None)
+        if other is not None:
+            sys.modules["utils"] = other
+
+
 def conditional_ctm(ref, stream, ci_delta=0.1, D=0.5, C=0.05, smooth=1e-6):
     """log wealth (T, d) of the authors' CondCTM, one test per column.
     Defaults are the settings of the authors' synthetic experiments."""
-    _use("cctm")
-    from cond_ctm import CondCTM
+    CondCTM = _load("cond_ctm", "cctm").CondCTM
     out = np.empty(np.shape(stream))
     for j in range(out.shape[1]):
         t = CondCTM(ci_delta, ref[:, j], D=D, C=C, smooth_param=smooth)
@@ -219,21 +238,10 @@ def ts_dci(normal, anomalous, L=1, sparsity=0.05, max_set=2, fast=True):
 
 def _watch_modules():
     """Their modules import a data-set downloader that is not needed here."""
-    if "p_values" not in sys.modules:
-        _use("watch", "src")
-        sys.modules.setdefault("ucimlrepo", types.SimpleNamespace(
-            fetch_ucirepo=None))
-        # Another repository also has a top-level module "utils".
-        other = sys.modules.pop("utils", None)
-        p = os.path.abspath(os.path.join(EXT, "watch", "src"))
-        sys.path.insert(0, p)
-        __import__("p_values")
-        sys.path.remove(p)
-        del sys.modules["utils"]
-        if other is not None:
-            sys.modules["utils"] = other
-    import martingales
-    import p_values
+    sys.modules.setdefault("ucimlrepo", types.SimpleNamespace(
+        fetch_ucirepo=None))
+    p_values = _load("p_values", "watch", "src")
+    martingales = _load("martingales", "watch", "src")
     # Prediction-set quantiles do not enter the p-values and are slow.
     p_values.weighted_quantile = lambda *a: 0.0
     p_values.calculate_p_values_and_quantiles = lambda s, *a: (
