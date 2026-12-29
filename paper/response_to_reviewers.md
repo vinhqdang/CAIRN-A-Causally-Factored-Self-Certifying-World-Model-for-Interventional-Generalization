@@ -18,7 +18,8 @@ false-alarm bound, healthy episodes that resemble the calibration episodes.
 > to demonstrate the proposed solution"
 
 The revision adds recordings from a physical wind tunnel, a simulated robot
-with actuator faults, and comparisons with recent published methods. We ran the
+with actuator faults, a simulation of two coupled motors, and comparisons with
+recent published methods. We ran the
 authors' code where we could obtain it, and say in the paper where we could not.
 
 ## Reviewer 1
@@ -74,7 +75,9 @@ exists, and the paper says so.
 In the wind tunnel the full chain is tested: the graph is learned, the gates
 raise alarms, and only the mechanisms that alarmed are refitted. On HalfCheetah
 learning and monitoring are tested together, but the refit is given the name of
-the faulty joint. We do not establish a benefit for planning and say so.
+the faulty joint. The factored model does not predict interventions better than a
+monolithic one, and we do not establish a benefit for planning. Both are stated
+under "Limitations".
 
 The earlier benchmark is now reported over three seeds in every table. This
 changed some conclusions. The localized refit fails in one of three seeds when
@@ -91,8 +94,9 @@ recent SC3D, a Gumbel-Sinkhorn SVAR, and transformer gradients, over ten seeds
 in three settings. We measure the graph and also the localization that results
 when each graph is used with the same mechanisms and gates.
 
-CAIRN is on par with SC3D and localizes better than the other recent methods
-under Gaussian noise. With first-order dynamics nearly all methods succeed and
+CAIRN is on par with SC3D. Under Gaussian noise its mean localization is higher than
+that of the other methods, but after a Holm correction only the difference to
+VAR-LiNGAM is significant. With first-order dynamics nearly all methods succeed and
 there is no advantage. A further experiment inserts errors into the true graph:
 missing edges damage localization, while up to eight extra edges hardly do. With
 the full graph, however, localization is clearly worse.
@@ -124,13 +128,20 @@ new. The new parts concern what a learned causal model makes possible.
 1. *Edge diagnosis.* After an alarm, every learned edge of the affected mechanism
    becomes a fault hypothesis. Its shape is the nonlinear effect of cutting that
    edge in the network, so nobody has to list or simulate faults. The evidence has
-   a closed form. We prove that the resulting confidence set is valid at every sample size
-   when one edge has changed, and characterize which edges can be told apart. When
-   influences are even functions, the faulty edge is ranked first in 92% of the cases after 100
-   samples, against 63% and 59% for methods based on linear effects. For
-   nearly linear influences there is no advantage, and we report this.
+   a closed form and comes with a confidence set. The set is valid at every sample size if the
+   change rescales the learned effect of one edge and the residual scores are Gaussian. Our
+   pipeline meets this only approximately, so the paper reports the coverage as an empirical
+   result and gives an example in which the set fails. We also characterize which edges can be
+   told apart. When influences are even functions, the faulty edge is ranked first in 92% of the
+   cases after 100 samples, against 63% and 59% for methods based on linear effects. On a
+   simulation of two DC motors with known parents the figures are 97%, 71%, and 70%. With a
+   learned graph the advantage on the motors disappears, because the graph misses the weak
+   nonlinear edges. For nearly linear influences there is no advantage, and on the robot the
+   linear effect is better from 200 samples on. The paper reports all of this.
 2. *Repair.* The same quantities rescale the affected edge without gradient steps.
-   This is better than retraining the mechanism from up to 200 samples.
+   With 50 samples this is better than retraining in four of five systems. On the two motors
+   the faults are too large for it and retraining is far better, so a comparison on held-out
+   samples chooses between the two.
 3. *Nominal bands.* Each mechanism has its own approximate null, and one width is
    calibrated on whole healthy episodes. The false-alarm probability of a further
    episode is then bounded even if the mechanisms are wrong. The earlier

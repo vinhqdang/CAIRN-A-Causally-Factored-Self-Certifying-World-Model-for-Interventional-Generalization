@@ -13,7 +13,8 @@ mechanism test its own predictions. The paper has two main contributions. First,
 after an alarm every learned edge of the affected mechanism becomes a fault
 hypothesis whose shape is the nonlinear effect of cutting that edge. The
 evidence has a closed form, comes with a confidence set and with an analysis of
-which edges can be told apart, and repairs the mechanism without gradient steps.
+which edges can be told apart, and gives a repair without gradient steps that
+works best for moderate changes and few samples.
 No library of faults is needed. Second, each mechanism has its own approximate
 null, calibrated on whole healthy episodes, which bounds the probability of a
 false alarm even when the learned mechanisms are wrong.
@@ -30,7 +31,8 @@ On a simulated robot with silent actuator faults, these gates are about as
 accurate as recent conformal tests calibrated by the same rule, and need less
 than a third of their delay. The manuscript also reports where CAIRN does not
 win. A recent discovery method recovers graphs of the same quality, a linear
-effect diagnoses as well when influences are nearly linear, and in the wind
+effect diagnoses as well when influences are nearly linear, the diagnosis cannot
+name an edge that the learned graph misses, and in the wind
 tunnel, where only one healthy recording exists, a single tolerance works better
 than the calibrated bands.
 
