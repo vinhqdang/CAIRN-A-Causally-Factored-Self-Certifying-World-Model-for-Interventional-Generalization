@@ -115,6 +115,8 @@ def rq2_tables():
             f"{agg(['detectors', det, 'localization_f1'])} \\\\")
     glob = agg(["null", "global_egate", "alarm_fraction"])
     gdelay = agg(["global_egate_median_delay"])
+    if gdelay.startswith("900.000"):  # the length of the window
+        gdelay = "missed"
     null_rows.append(
         rf"Global e-gate (monolithic) & {glob}$^{{\ast}}$ & "
         rf"{gdelay} & undefined \\")

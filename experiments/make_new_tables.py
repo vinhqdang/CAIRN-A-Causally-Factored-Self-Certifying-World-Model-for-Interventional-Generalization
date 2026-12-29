@@ -69,7 +69,7 @@ GROUPS = [("calibrated per episode, level 5\\%", [
     ("watch_unweighted_episode", "Conformal test martingale"),
     ("cairn|exact_episode", r"CAIRN, one tolerance $\varepsilon_{n,\beta}$"),
     ("cusum_episode", r"CUSUM \citep{page1954continuous}")]),
-    ("one per mechanism, by the rule that sets the bands", [
+    ("set per mechanism by the same rule", [
     ("cctm_margin", CTM + ", tolerance"),
     ("cctm_gate", CTM + ", threshold"),
     ("watch_gate", WATCH + ", threshold"),
@@ -103,7 +103,7 @@ OFFLINE = [("stable_rca", r"StableRCA \citep{lin2026stablerca} (offline)"),
            ("ts_dci", r"tsDCI \citep{ruer2026root} (offline)")]
 
 
-MAIN = ("calibrated per episode", "one per mechanism", "set on nominal data")
+MAIN = ("calibrated per episode", "set per mechanism", "set on nominal data")
 
 
 def detector_rows(runs, d, names, rca, sep, episodes=False, main=True,
@@ -184,12 +184,13 @@ def wind(main=True):
           "nominal stretch that also sets the tolerance. The matched columns rescale every "
           "threshold so that at most 5\\% of the gates on unshifted test "
           "streams alarm, which uses test labels and favours detectors "
-          "whose own thresholds are poor.", "tab:wind", "lccccccc", HEAD,
+          "whose own thresholds are poor. The offline methods do not use "
+          "the trained model and ran once per direction.", "tab:wind", "lccccccc", HEAD,
           rows)
 
 
 def cheetah(main=True):
-    runs = load("halfcheetah_seed*.json")
+    runs = hc_runs(range(1, 6))
     names = []
     for m, lab in (("cairn", "CAIRN"),
                    ("cairn_lagged_only", "CAIRN, lagged edges only"),
@@ -201,22 +202,50 @@ def cheetah(main=True):
     head = HEAD.replace("{2-6}", "{2-7}").replace("{7-8}", "{8-9}") \
         .replace("{5}{c}", "{6}{c}") \
         .replace("& healthy alarms", "& healthy alarms & null episodes")
-    rows = detector_rows(runs, 17, names, load("rca_halfcheetah_seed*.json"),
-                         "|", True, main, MAIN[:2])
     if not main:
+        rows = detector_rows(runs, 17, names, [], "|", True, main, MAIN[:2])
         write("halfcheetah_more.tex", "HalfCheetah: thresholds that control "
-              "each gate, published thresholds, and fixed tolerances. Columns "
-              "as in Table~\\ref{tab:cheetah}.", "tab:cheetahmore",
-              "lcccccccc", head, rows)
+              "each gate, published thresholds, and fixed tolerances (seeds 1 to 5). "
+              "Columns as in Table~\\ref{tab:wind}; the additional column gives "
+              "the fraction of healthy episodes in which any gate alarms.",
+              "tab:cheetahmore", "lcccccccc", head, rows)
         return
-    write("halfcheetah.tex", f"Silent actuator faults on HalfCheetah "
-          f"({len(runs)} seeds, twelve faults and six healthy episodes per "
-          "seed). Columns as in Table~\\ref{tab:wind}; the additional column "
-          "gives the fraction of healthy episodes in which any gate alarms. "
+    both, rows = (runs, hc_runs(FRESH_HC)), []
+    for title, group in GROUPS:
+        if not title.startswith(MAIN[:2]):
+            continue
+        rows.append(r"\multicolumn{9}{l}{\quad\emph{Threshold or tolerance "
+                    + title + r"}} \\")
+        for k, lab in group:
+            k, c = k.format("|"), [lab]
+            for R in both:
+                a = [aggregate([s["det"][k] for s in o["streams"]], 17)
+                     for o in R]
+                c += [ms([x["f1"] for x in a]), ms([x["top1"] for x in a]),
+                      delay([x["delay"] for x in a]),
+                      ms([np.mean([s["det"][k]["fp"] > 0 for s in o["streams"]
+                                   if not s["tgt"]]) for o in R])]
+            rows.append(" & ".join(c))
+    for k, lab in OFFLINE:
+        t = [np.mean([s[k]["top1"] for s in o["streams"]])
+             for o in load("rca_halfcheetah_seed*.json")]
+        rows.append(" & ".join([lab, "--", ms(t)] + ["--"] * 6))
+    write("halfcheetah.tex", "Silent actuator faults on HalfCheetah "
+          "(five seeds in each block, twelve faults and six healthy episodes "
+          "per seed). Seeds 6 to 10 were run after all settings were fixed. "
+          "$F_1$, top-1, and delay as in Table~\\ref{tab:wind}; ``healthy'' is the "
+          "fraction of healthy episodes in which any gate alarms. "
           "One rule, conformal calibration on whole nominal episodes, "
           "sets every method, with one number per method in the first group "
           "and one per mechanism in the second.", "tab:cheetah",
-          "lcccccccc", head, rows)
+          "lcccccccc", r" & \multicolumn{4}{c}{seeds 1--5} & "
+          r"\multicolumn{4}{c}{seeds 6--10} \\" "\n"
+          r"\cmidrule(lr){2-5}\cmidrule(lr){6-9}" "\n" "Method"
+          + r" & $F_1$ & top-1 & delay & healthy" * 2, rows)
+
+
+def hc_runs(seeds):
+    return [o for o in load("halfcheetah_seed*.json") if o["seed"] in seeds]
 
 
 def adaptation():
@@ -225,7 +254,7 @@ def adaptation():
              load("wind_multi_L1_seed*.json")),
             ("Wind tunnel, to \\texttt{multi}",
              load("wind_single_L1_seed*.json")),
-            ("HalfCheetah", load("halfcheetah_seed*.json"))]
+            ("HalfCheetah", hc_runs(range(1, 6)))]
     from cairn.envs.mujoco_fault import VEL
     for lab, k in (("CAIRN, no refit", "stale"), ("CAIRN, local refit",
                                                   "local"),
@@ -327,7 +356,7 @@ def chain():
         out += [r"\midrule"] * bool(out) + [
             r"\textbf{" + lab + "} & " + " & ".join(
                 rf"\multicolumn{{4}}{{c}}{{{l}, {sum(map(len, s))} faults, chance "
-                rf"{np.mean([1 / r[0]['J'] for x in s for r in x if r]):.2f}}}"
+                rf"{np.mean([1 / r[0]['J'] if r else 0 for x in s for r in x]):.2f}}}"
                 for l, s in pair) + r" \\", r"\cmidrule(lr){2-5}\cmidrule(lr){6-9}"]
         out += [row([l] + [ms([chain_at(x, k, n) for x in s])
                            for _, s in pair for n in ns]) for k, l in ATTR]
@@ -337,7 +366,8 @@ def chain():
     write("chain.tex", "Detection followed by diagnosis. The first gate that "
           "alarms is diagnosed, and a missed fault or a wrong first alarm "
           "counts as a failure. The rows on the confidence set describe the "
-          "faults with a correct first alarm, and so does the chance level.",
+          "faults with a correct first alarm. Chance is the accuracy of a random "
+          "choice of the edge after the same alarms.",
           "tab:chain", "lcccccccc",
           "Method" + "".join(f" & $n={n}$" for n in ns * 2), out)
 
@@ -355,7 +385,8 @@ def structure():
              ("ordered_band", "Full graph in the learned within-step order"),
              ("lagged_band", "Learned graph, lagged edges only"),
              ("full_band", "Full lagged graph"),
-             ("joint_band", "One network for all variables"),
+             ("shared_band", "One network, inputs in the learned order"),
+             ("joint_band", "One network for all variables, lagged inputs"),
              ("cctm_margin", "CAIRN, bands in conditional CTM"),
              ("cctm_episode", "Conditional CTM, one threshold"),
              ("cairn_eps0.2", r"CAIRN, one tolerance $\varepsilon=0.2$")]
@@ -377,7 +408,7 @@ def structure():
             rows.append(" & ".join(c))
     write("structure.tex", "HalfCheetah with different models under the same "
           "monitor. The torque of one motor is multiplied by $0.3$ or by "
-          "$0.6$. The first five rows of each block use nominal bands. The last column is the "
+          "$0.6$. The first six rows of each block use nominal bands. The last column is the "
           "fraction of healthy episodes with an alarm (six per seed).",
           "tab:structure", "lccccccc",
           r" & \multicolumn{3}{c}{torque $\times0.3$} & "
@@ -453,9 +484,9 @@ def repair():
     for i, (kind, lab) in enumerate(KINDS + [
             ("known", "Two DC motors, known graph"),
             ("robot", "HalfCheetah")]):
-        runs = load("halfcheetah_seed*.json" if kind == "robot"
-                    else f"motorfault_known_{FRESH}" if kind == "known"
-                    else f"edgefault_{kind}_{FRESH}")
+        runs = hc_runs(FRESH_HC) if kind == "robot" else load(
+            f"motorfault_known_{FRESH}" if kind == "known"
+            else f"edgefault_{kind}_{FRESH}")
         R = [[a["repair"] for a in o["adapt"]] if kind == "robot"
              else o["repair"] for o in runs]
         st = [np.mean([r["stale"] for r in s]) for s in R]
