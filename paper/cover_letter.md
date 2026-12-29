@@ -9,11 +9,14 @@ Networks.
 A learned world model becomes wrong when one mechanism of its environment
 changes, and usually cannot say which one. CAIRN gives every state variable
 its own neural mechanism over a learned sparse causal graph, and lets each
-mechanism test its own predictions with a betting martingale. An alarm names a
-variable, and only that mechanism has to be refitted. The paper gives the
-exact tolerance that finite calibration requires, a gate that keeps lifetime
-false-alarm control and still reacts to late changes, and an analysis of which
-errors of a learned graph damage localization.
+mechanism test its own predictions. The paper has two main contributions. First,
+after an alarm every learned edge of the affected mechanism becomes a fault
+hypothesis whose shape is the nonlinear effect of cutting that edge. The
+evidence has a closed form, comes with a confidence set and with an analysis of
+which edges can be told apart, and repairs the mechanism without gradient steps.
+No library of faults is needed. Second, each mechanism has its own approximate
+null, calibrated on whole healthy episodes, which bounds the probability of a
+false alarm even when the learned mechanisms are wrong.
 
 An earlier version was submitted to Artificial Intelligence
 (ARTINT-D-26-01176) and rejected after review. We have revised it
@@ -23,11 +26,13 @@ compared with causal-discovery methods up to 2026, and the evaluation now
 includes recordings from a physical wind tunnel and a simulated robot with
 actuator faults. The file `response_to_reviewers.md` answers each comment.
 
-The manuscript also reports where CAIRN does not win. A recent discovery
-method recovers graphs of the same quality. In the wind tunnel a recent
-conformal test localizes equally well once its threshold is set on nominal data,
-although it reacts more slowly; on the robot it is less accurate but faster. The
-tolerance has to be set on nominal data from each system.
+On a simulated robot with silent actuator faults, these gates are about as
+accurate as recent conformal tests calibrated by the same rule, and need less
+than a third of their delay. The manuscript also reports where CAIRN does not
+win. A recent discovery method recovers graphs of the same quality, a linear
+effect diagnoses as well when influences are nearly linear, and in the wind
+tunnel, where only one healthy recording exists, a single tolerance works better
+than the calibrated bands.
 
 The code, the result files, and the scripts that produce every table are
 public. The manuscript is not under consideration elsewhere, and we have no

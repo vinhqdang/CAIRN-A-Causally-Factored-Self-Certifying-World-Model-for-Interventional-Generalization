@@ -46,6 +46,9 @@ cairn/
   temporal.py       Model with several lags and within-step edges
   representation.py Recovery of unknown state variables from innovations
   tolerance.py      Exact payoff tolerance and its choice on nominal data
+  nominal_band.py   Per-mechanism null calibrated on whole nominal episodes
+  diagnosis.py      Which learned edge broke, confidence set, closed-form repair
+  egate_mixture.py  Age-mixture gate with a centre and tolerance per mechanism
   monitor.py        Mixture-over-starts gates on learned mechanisms
   discovery.py      Causal-discovery baselines
   stable_rca.py     Offline root-cause baseline
@@ -55,7 +58,7 @@ experiments/
   run_all.py        RQ1-RQ6 evaluation suite (writes results/*.json)
   make_tables.py    Regenerates RESULTS.md from the result JSONs
   causal_discovery.py, unknown_variables.py, wind_tunnel.py, halfcheetah.py,
-  offline_rca.py, tolerance.py   Experiments of the other sections
+  offline_rca.py, tolerance.py, edge_faults.py   Experiments of the other sections
   wind_graph.py     Learned wind-tunnel graph against the published one
   author_code.py    Loads baselines from their authors' repositories
   make_new_tables.py  Writes paper/tables/ for these experiments
@@ -79,6 +82,7 @@ The other experiments take a seed and write one JSON each into `results/`:
 ```bash
 python experiments/wind_tunnel.py --src multi --seed 0     # also --src single; seeds 0-2
 python experiments/halfcheetah.py --seed 1 --steps 2500    # seeds 1-5
+python experiments/edge_faults.py --kind even --seed 0     # also monotone, interaction; seeds 0-9
 python experiments/offline_rca.py --data halfcheetah --seed 1
 python experiments/wind_graph.py --src multi --seed 0      # also --src single; seeds 0-2
 python experiments/unknown_variables.py --noise laplace --seed 10   # seeds 10-19

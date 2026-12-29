@@ -5,10 +5,10 @@
 \begin{document}
 \section*{Highlights}
 \begin{itemize}
-\item A world model with one mechanism per variable over a learned causal graph
-\item Each mechanism tests its own predictions, so an alarm names the changed part
-\item Exact tolerance for finite calibration and a gate that reacts to late changes
-\item Unknown state variables are recovered from linear mixtures of the state
-\item Tested on wind-tunnel recordings and a simulated robot with actuator faults
+\item A world model whose learned causal edges act as fault hypotheses after an alarm
+\item Closed-form evidence ranks the faulty edge and repairs it without gradient steps
+\item Calibrated bands bound false alarms per episode even if mechanisms are wrong
+\item On a simulated robot, alarms come over three times sooner at similar accuracy
+\item Tested on wind-tunnel recordings, a simulated robot, and synthetic networks
 \end{itemize}
 \end{document}

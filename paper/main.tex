@@ -55,29 +55,29 @@
 \begin{abstract}
 When a single mechanism of an environment changes, such as a worn actuator, a
 learned world model becomes wrong and cannot say where. We present CAIRN, a
-world model in which every state variable has its own mechanism over a learned
-sparse causal graph with several lags and within-step edges, and in which every
-mechanism bets against its own predictions. An alarm names the mechanism that
-has changed, and only that mechanism has to be refitted. We derive the exact tolerance that a finite calibration set
-requires, give a mixture gate that keeps lifetime false-alarm control and still
-reacts to late changes, and find that missing graph edges damage localization
-more than a few extra ones. If the state variables are not given, they and their
-number can be recovered from a linear mixture with non-Gaussian innovations; we
-show that this fails for Gaussian ones. We evaluate on synthetic networks, on
-recordings from a physical wind tunnel, and on a simulated robot with silent
-actuator faults, against recent methods for causal discovery, sequential
-testing, and root-cause analysis. With every threshold
-set on nominal data, CAIRN localizes changes in the wind tunnel as accurately
-as recent sequential tests on the same mechanisms ($F_1$ of $0.73$ and $0.74$
-against at most $0.77$) and reacts at least five times faster than those of
-similar accuracy. On the robot it is more accurate ($0.77$ against $0.57$) but
-slower. On synthetic networks its graphs match the best discovery method tested.
+world model in which every state variable has its own neural mechanism over a
+learned sparse causal graph, and every mechanism bets against its own
+predictions. An alarm names the mechanism that has changed. CAIRN then finds the
+input that is at fault: each learned edge becomes a hypothesis whose shape is
+the nonlinear effect of cutting that edge. No library of faults is needed. The
+evidence has a closed form, gives a confidence set valid at every sample
+size if one edge has changed, and repairs the mechanism without gradient steps.
+Nominal bands, one null for each mechanism, are calibrated on healthy episodes and bound the
+alarm probability of a further one even if the mechanisms are wrong. On a simulated robot with
+silent actuator faults, the bands localize about as accurately as recent sequential
+tests calibrated by the same rule ($F_1$ of $0.89$ against $0.90$ to $0.93$)
+with less than a third of their delay. When influences leave no linear trace,
+CAIRN ranks the faulty edge first in $92\%$ of the faults after $100$ samples,
+against $63\%$ for linear effects; when they are nearly linear it has no
+advantage. The closed-form repair beats retraining for small samples.
+On wind-tunnel recordings, where the bands cannot be certified, one
+tolerance set on nominal data nearly matches these tests in accuracy and reacts at
+least five times faster.
 \end{abstract}
 
 \begin{keyword}
-world models \sep causal representation learning \sep anytime-valid
-inference \sep e-processes \sep distribution shift \sep model-based
-reinforcement learning
+world models \sep causal graph learning \sep fault diagnosis \sep
+e-processes \sep conformal calibration \sep distribution shift
 \end{keyword}
 
 \end{frontmatter}
@@ -1565,30 +1565,98 @@ instead of $17$.
 \input{tables/halfcheetah}
 
 \paragraph{Results}
-The tolerance chosen on nominal episodes is $0.2$ in four seeds and $0.1$ in
-one, and the resulting $F_1$ is $0.77$ (Table~\ref{tab:cheetah}). With
-thresholds set on the same episodes, conditional CTM and WATCH both reach
-$0.57$ and CUSUM $0.47$. CAIRN is the most accurate in four of the five seeds;
-in the seed with the tolerance $0.1$ WATCH is better ($0.67$ against $0.60$).
-The gain comes from fewer alarms on healthy variables ($0.03$ against $0.11$).
-The order of the delays is the reverse of that in the wind tunnel. CAIRN needs
-$286$ steps, WATCH $190$, conditional CTM $146$, and CUSUM only $49$. A large
-tolerance also discards part of the evidence of a real fault. With thresholds
-matched on the test streams the differences in $F_1$ are small ($0.62$ against
-$0.53$ to $0.55$) and within the spread over seeds. The statistic of these methods also points to the right joint
-almost always (top-1 of $0.97$ and $1.00$, against $0.95$ for CAIRN), since
-all of them run on the mechanisms that CAIRN learned.
+The first group of Table~\ref{tab:cheetah} is the fairest comparison, because one
+rule sets every method: on $40$ nominal episodes kept apart from training and testing,
+the probability of an alarm in a further healthy episode is calibrated to
+$5\%$. For CAIRN the rule chooses the width of the bands, with the first $20$
+episodes giving centres and spreads, and for the others the factor on the
+log-threshold. The bands reach an $F_1$ of $0.89$, close to conditional CTM
+($0.91$), WATCH ($0.93$), and the unweighted martingale ($0.90$), and the
+differences lie within the spread over seeds. The bands alarm after $106$ steps, against
+$354$, $444$, and $431$. They are faster than WATCH and the unweighted martingale in all five
+seeds and faster than conditional CTM in four. In the remaining seed the rule
+chose its largest width, $12$, and the delays are $266$ and $255$ steps. CUSUM is
+faster still, with $60$ steps, but its $F_1$ is $0.74$. All five bands are certified, and none of the
+$30$ healthy test episodes raised an alarm.
 
-The structure matters more than in the wind tunnel. Without within-step edges
+The rest of the table explains where the gain comes from. With one tolerance for all
+mechanisms in place of the bands, the same calibration gives an $F_1$ of $0.79$
+and about three times the delay. The chosen widths lie between $4$ and $12$. A
+fixed width of $2$ raises false alarms in half of the healthy episodes, and a width of $16$ misses
+most faults. If only the individual gates are kept below $5\%$ on
+nominal episodes, as in the second group, every sequential test alarms in at
+least half of the healthy episodes, since $17$ gates run in each. With
+thresholds matched on the test streams the differences in $F_1$ are small.
+
+The structure matters more here than in the wind tunnel. Without within-step edges
 the largest statistic belongs to the faulty joint in $67\%$ of the faults
 instead of $95\%$, because the fault reaches coupled joints within the same
-simulation step; with a full lagged graph the figure is $42\%$. Neither
+simulation step; with a full lagged graph the figure is below $50\%$. Neither
 offline method finds the faulty joint reliably on this system.
 
-The tolerance is a real limitation. The value $0.3$ that suits the wind tunnel
-misses most faults on this robot, and the value $0.1$ would be useless in the
-wind tunnel. A tolerance cannot be carried from one system to another and has
-to be set on nominal data from the system at hand.
+\subsection{Which edge broke}\label{sec:edgeexp}
+
+\paragraph{Setup}
+We test the second step, from a mechanism to one of its inputs, on networks
+with six state variables, two actions, and three parents for each variable
+besides its own past. One edge of one mechanism keeps $30\%$ of its strength:
+the input that this mechanism receives from the parent is multiplied by $0.3$. Three families of
+mechanisms differ in the shape of the influence: \emph{monotone}, a sum of $\tanh$
+terms; \emph{even}, a sum of terms $1-\cos(1.5x)$, which respond to the size of an
+input and not to its sign; and \emph{interaction}, a $\tanh$ of the product of two parents
+plus a term in the third. For each family and each of ten seeds we learn the graph and the
+mechanisms from $20$ healthy episodes and break each of the $18$ edges in turn.
+Here the faulty mechanism is given and the $n$ samples start with the fault. On HalfCheetah
+nothing is given: diagnosis runs on the mechanism of the faulty joint from the first sample after its gate
+has alarmed, and the correct answer is the motor. All
+choices in \eqref{eq:edgeeffect}--\eqref{eq:set} were fixed on other seeds.
+
+Two alternatives see the same residuals and the same candidates, the learned parents of the
+mechanism. The first replaces the learned effect $C_{ij}$ in \eqref{eq:edgealt} by the
+input $x_j$ and keeps the rest. The second is the estimator of
+LaplaceDiag \citep{niggemann2026laplacediag}, a joint linear regression of the
+residuals on the inputs, with the largest $t$-statistic naming the edge. Their
+code is written for their own network, so we apply the estimator to ours.
+
+\input{tables/attribution}
+
+\paragraph{Results}
+Table~\ref{tab:edge} agrees with Proposition~\ref{prop:edge}. For monotone effects
+all three methods find the edge, and the learned effect has no real advantage
+over a linear one. For even effects it does: after $100$ samples it ranks the right
+edge first in $92\%$ of the faults, against $63\%$ and $59\%$, and more samples
+do not help the linear methods much ($p=0.002$ at every sample size). The remaining
+errors come from the graph. In $7\%$ of these faults the broken edge is not among the learned
+parents, and no method that searches these can find it; when it is present, the
+learned effect finds it in $99\%$ of the cases after $100$ samples. For the interaction the
+accuracy stays near $0.67$. Part 2 of the
+proposition predicts this ceiling: only the third edge can be identified, and a choice between the two
+factors of the product is right half of the time. The linear methods stay near $0.5$.
+
+The confidence set contains the true edge in at least $99\%$ of the cases in which the
+learned graph contains it, which is more than the nominal $95\%$. It shrinks to about one edge
+for the first two families and to two for the interaction, the smallest set that is honest there.
+
+On HalfCheetah the picture is mixed. The learned effect is ahead at $100$ samples ($0.77$
+against $0.72$ and $0.65$), and the linear variant is ahead at $200$ and $400$ ($0.97$ against $0.85$ at
+$400$). A torque enters a joint velocity almost linearly over one step, so there is no
+nonlinear shape to exploit, and the error of the learned effect then outweighs
+its advantage. The learned effect is therefore the safer choice when the shape is unknown, not the
+best one in every case.
+
+\input{tables/repair}
+
+\paragraph{Repair}
+Table~\ref{tab:repair} compares the closed-form repair \eqref{eq:repair} with a gradient refit
+of the same mechanism. With $50$ samples the refit is worse than no repair for monotone effects,
+for the interaction, and on HalfCheetah, whereas the closed form improves on the stale mechanism in all four systems. It
+stays ahead up to $400$ samples for monotone effects and the interaction, and up to $200$ for even
+effects ($p\le0.004$, paired by seed). With more
+data the refit catches up, and on HalfCheetah it is better from $400$ samples on, because it can also correct
+what is not a change of an edge. Selection on the last quarter of the samples
+follows the better of the two from $200$ samples on and is slightly worse than the closed form
+before that. The learned effect gives a lower loss than linear inputs and than a repair
+that ignores the edges in all systems and at all sample sizes.
 
 \subsection{Refits after an alarm on real and simulated systems}\label{sec:adaptreal}
 
@@ -1646,33 +1714,38 @@ show that they can be recovered from images.
 \section{Conclusion}\label{sec:conclusion}
 
 This paper asked how a learned world model can notice that one of its
-mechanisms has become wrong, and say which one. CAIRN gives every state
-variable its own mechanism over a learned sparse parent set and lets each
-mechanism bet against its own predictions. An alarm then names a variable, and
-a refit can be confined to it. The wind-tunnel recordings and the simulated
-robot show that this works outside synthetic networks. With a tolerance set on
-nominal data, the shifted variables are localized with an $F_1$ between $0.73$
-and $0.77$.
+mechanisms has become wrong, say which one, and say which influence in it has
+changed. CAIRN answers all three from its own structure. Every state variable has
+a mechanism over a learned sparse parent set, every mechanism bets against its
+own predictions within a band calibrated on healthy episodes, and after an alarm
+every learned edge is a hypothesis with a known nonlinear shape. On the simulated robot
+the bands are as accurate as recent sequential tests under the same calibration
+and alarm after less than a third of the steps. Where an influence has no linear trace, the
+learned shape is what makes the faulty edge visible, and the same quantities
+repair the mechanism from a few dozen samples.
 
-The comparisons also narrow the claim. The learned graphs are as good as those
-of the best recent discovery method we tested, but not better, and a graph from
-that method can be used in their place. Recent sequential
-tests on the same mechanisms raise many false alarms at their published
-thresholds, but one scale factor set on nominal data repairs most of this. They
-then localize as well as our gates in the wind tunnel, where they are at least
-five times slower, and less well on the robot, where they are faster. The
-tolerance is therefore a trade between accuracy and delay whose balance depends
-on the system. On first-order
-dynamics, simple discovery methods suffice.
+The comparisons also narrow the claim. For influences that are nearly linear, a linear
+effect diagnoses as well, and on the robot better from $200$ samples on. The learned
+graphs are as good as those of the best recent discovery method we tested, but
+not better, and a graph from that method can be used in their place. Bands
+need several healthy episodes. With a single recording, as in the wind tunnel,
+one tolerance for all mechanisms worked better.
 
 \subsection*{Limitations}
 
-\emph{The tolerance is not certified.} The lifetime guarantee holds for a
-tolerance that covers the calibration error of the mechanisms. On learned
-mechanisms this error dominates, and we know of no way to bound it from data
-without further assumptions. We set the tolerance on nominal data, so on real
-systems the false-alarm rates are measured and not guaranteed. No single value
-worked on both systems.
+\emph{What the guarantees cover.} A certified band bounds the probability of an alarm
+in one further healthy episode that is exchangeable with the calibration episodes. It does not
+cover a slow drift of healthy conditions or an unbounded deployment; the lifetime
+guarantee needs a null that cannot be verified on learned mechanisms. In the wind
+tunnel neither the bands nor the tolerance are certified, and the
+false-alarm rates are measured. The confidence set for edges assumes that exactly one
+learned edge has changed and that the change is a rescaling of its effect. It does not detect that this
+assumption is wrong, and a parent that the graph misses cannot be named.
+
+\emph{What diagnosis can separate.} Two factors of a product are indistinguishable by
+Proposition~\ref{prop:edge}, and strongly correlated inputs are hard to separate.
+The families of influences in Section~\ref{sec:edgeexp} are synthetic, and on the robot the learned shape gave no lasting advantage.
+We did not compare with methods that train on simulated faults or probe actively.
 
 \emph{Causal assumptions.} Localization assumes that there is no unobserved
 common cause and that the learned graph misses no important parent. Missing

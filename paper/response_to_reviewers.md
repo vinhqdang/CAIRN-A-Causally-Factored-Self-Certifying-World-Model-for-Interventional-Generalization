@@ -10,10 +10,9 @@ followed by what we changed. Section names refer to the revised manuscript.
 Three assumptions are relaxed. The state variables and their number may be
 unknown (Question 1). The graph may contain several lags and within-step edges
 (Weakness 2). The monitoring analysis now treats learned mechanisms and learned
-graphs, and separates the error that calibration can remove from the error that
-it cannot. The assumptions that remain are listed under "Limitations". The most
-important ones are the absence of unobserved common causes and a tolerance that
-is set on nominal data and is not certified.
+graphs. The assumptions that remain are listed under "Limitations". The most
+important ones are the absence of unobserved common causes and, for the
+false-alarm bound, healthy episodes that resemble the calibration episodes.
 
 > "the experimental evidence is limited to a simple synthetic problem tailored
 > to demonstrate the proposed solution"
@@ -57,18 +56,20 @@ We added both.
   recordings from a physical device. Structure is learned on one recording and
   the model is deployed on another. CAIRN reaches an F1 of 0.73 and 0.74 in the
   two directions.
-- **HalfCheetah.** One of six motors silently loses torque. CAIRN reaches an F1
-  of 0.77.
+- **HalfCheetah.** One of six motors silently loses torque. With nominal bands
+  CAIRN reaches an F1 of 0.89.
 
 Both are compared with conditional conformal test martingales, WATCH, CUSUM,
 ensemble disagreement (wind tunnel), StableRCA, and tsDCI. At their published
-thresholds the recent sequential tests raise many false alarms and reach at most
-0.43. For a fair comparison we also set their thresholds on the same nominal data
-as our tolerance. In the wind tunnel conditional CTM then localizes slightly
-better than CAIRN (0.77 and 0.76) but needs 1,286 and 1,100 steps where CAIRN
-needs 226 and 167. On HalfCheetah conditional CTM and WATCH reach 0.57 and are
-faster than CAIRN (146 and 190 steps against 286). No single tolerance suits both systems. We
-report this as a limitation and choose the tolerance on nominal data.
+thresholds the recent sequential tests raise many false alarms. For a fair
+comparison we also set their thresholds on the same nominal data as ours. On
+HalfCheetah one rule, conformal calibration on whole healthy episodes, sets every
+method. Conditional CTM and WATCH then reach 0.91 and 0.93, within the spread of our
+0.89, and need 354 and 444 steps where CAIRN needs 106. In the wind tunnel
+conditional CTM localizes slightly better than CAIRN with one tolerance (0.77 and
+0.76 against 0.73 and 0.74) but needs 1,286 and 1,100 steps where CAIRN needs 226
+and 167. The nominal bands work less well there, because only one healthy recording
+exists, and the paper says so.
 
 In the wind tunnel the full chain is tested: the graph is learned, the gates
 raise alarms, and only the mechanisms that alarmed are refitted. On HalfCheetah
@@ -116,14 +117,28 @@ first from 67% to 95%.
 > "it is largely constructed from established betting e-process and calibration
 > techniques"
 
-The gate does build on established techniques, and we now say precisely what is
-new. (i) The exact tolerance that a finite calibration set requires replaces a
-band on the whole distribution function; at n = 1,000 it is 0.037 instead of
-0.132. In simulation this finds a shift of 0.2 standard deviations in 96% of the
-runs, against 41% for conditional conformal test martingales. (ii) A mixture
-over starting times keeps the lifetime guarantee without restarts and shortens
-the delay for late changes, for example from 342 to 159 steps for a shift of 0.5
-standard deviations. (iii) The localization result covers learned graphs and
-shows which graph errors matter. We also state that on real systems the exact
-tolerance alone is too small, because the error of the learned mechanisms
-dominates.
+This was fair, and we changed the algorithm in response. The gate still builds on
+betting e-processes, and the paper now says which parts are known and which are
+new. The new parts concern what a learned causal model makes possible.
+
+1. *Edge diagnosis.* After an alarm, every learned edge of the affected mechanism
+   becomes a fault hypothesis. Its shape is the nonlinear effect of cutting that
+   edge in the network, so nobody has to list or simulate faults. The evidence has
+   a closed form. We prove that the resulting confidence set is valid at every sample size
+   when one edge has changed, and characterize which edges can be told apart. When
+   influences are even functions, the faulty edge is ranked first in 92% of the cases after 100
+   samples, against 63% and 59% for methods based on linear effects. For
+   nearly linear influences there is no advantage, and we report this.
+2. *Repair.* The same quantities rescale the affected edge without gradient steps.
+   This is better than retraining the mechanism from up to 200 samples.
+3. *Nominal bands.* Each mechanism has its own approximate null, and one width is
+   calibrated on whole healthy episodes. The false-alarm probability of a further
+   episode is then bounded even if the mechanisms are wrong. The earlier
+   guarantee assumed that they were right.
+4. *Exact tolerance and learned graphs.* The tolerance that finite calibration requires
+   replaces a band on the whole distribution function (0.037 instead of 0.132 at
+   n = 1,000), and the localization result covers learned graphs and shows which graph
+   errors matter.
+
+We compare with the closest recent methods and discuss those that need a fault
+simulator or active probing.

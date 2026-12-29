@@ -63,6 +63,7 @@ CTM = r"Conditional CTM \citep{shaer2026testing}"
 WATCH = r"WATCH \citep{prinster2025watch}"
 GROUPS = [("calibrated per episode, level 5\\%", [
     ("band", "CAIRN, nominal bands"),
+    ("cairn|0.2_episode", r"CAIRN, one tolerance $\varepsilon=0.2$"),
     ("cctm_episode", CTM),
     ("watch_episode", WATCH),
     ("watch_unweighted_episode", "Conformal test martingale"),
@@ -169,7 +170,7 @@ def cheetah():
                    ("cairn_lagged_only", "CAIRN, lagged edges only"),
                    ("dense_gates", "Gates on full lagged graph")):
         names += [(f"{m}|{e}", lab + rf", $\varepsilon={e}$")
-                  for e in (0.1, 0.2, 0.3)]
+                  for e in ((0.1, 0.2, 0.3) if m == "cairn" else (0.1, 0.2))]
     names += [(f"band|{z}", f"CAIRN, bands of fixed width {z}")
               for z in (2, 4, 8, 16)]
     head = HEAD.replace("{2-6}", "{2-7}").replace("{7-8}", "{8-9}") \
@@ -255,7 +256,8 @@ def attribution():
                      ("ols", r"Re-estimated linear effects \citep{niggemann2026laplacediag}"),
                      ("cut_covered", "\\quad true edge in the 95\\% set"),
                      ("cut_size", "\\quad edges in the set")):
-            rows.append(" & ".join([l] + [ms(at(k, n)) for n in ns]) + r" \\")
+            rows.append(" & ".join([l] + [ms(at(k, n)) for n in ns])
+                        + (r" \\" if l.startswith("\\") else ""))
     write("attribution.tex", "Which input edge of the alarming mechanism is "
           "at fault: fraction of faults for which the correct edge ranks "
           "first, against the number of samples used. The lower two rows of "
