@@ -787,7 +787,7 @@ first be won back. Restarting the gate periodically removes the inertia but
 also the lifetime guarantee, because every restart spends a fresh $\delta$.
 We avoid the trade-off with a mixture over starting times, in the spirit of
 e-detectors \citep{shin2023edetectors}. Let $W^{(j)}$ be a copy of
-\eqref{eq:wealth} that stays at one until step $(j-1)G$ and bets from then
+\eqref{eq:wealth} that stays at one until step $(j-1)\Delta$ and bets from then
 on, let $\pi_j=1/(j(j+1))$, and define
 \begin{equation}\label{eq:mixgate}
 \bar W_t=\sum_{j\ge1}\pi_j\,W^{(j)}_t .
@@ -800,9 +800,9 @@ with no restarts. If the change occurs after step $\nu$ and the later
 payoffs satisfy the conditions of Proposition~\ref{prop:delay}, the alarm
 follows the change by at most
 \[
-G+(1+o(1))\,\frac{\log(1/\delta)+2\log(\nu/G+3)}{r}
+\Delta+(1+o(1))\,\frac{\log(1/\delta)+2\log(\nu/\Delta+3)}{r}
 \]
-steps with probability tending to one as $\nu/G$ or $1/\delta$ grows, if the bets
+steps with probability tending to one as $\nu/\Delta$ or $1/\delta$ grows, if the bets
 satisfy the regret condition of that proposition.
 \end{proposition}
 
@@ -810,8 +810,8 @@ satisfy the regret condition of that proposition.
 Each $W^{(j)}$ is a nonnegative supermartingale with initial value one and
 $\sum_j\pi_j=1$, so $\bar W$ is a nonnegative supermartingale with initial
 value one by monotone convergence, and Ville's inequality applies. Let $j$
-index the first copy that starts at or after $\nu$. It starts within $G$
-steps of the change, and $j\le\nu/G+2$. Since
+index the first copy that starts at or after $\nu$. It starts within $\Delta$
+steps of the change, and $j\le\nu/\Delta+2$. Since
 $\bar W_t\ge\pi_jW^{(j)}_t$, the mixture has alarmed once
 $\log W^{(j)}_t\ge\log(1/\delta)+\log(1/\pi_j)$, where
 $\log(1/\pi_j)\le2\log(j+1)$. All payoffs seen by this copy are
@@ -819,7 +819,7 @@ post-change and the law of this copy does not depend on $j$, so the almost sure
 rate of Proposition~\ref{prop:delay} gives the stated time in probability.
 \end{proof}
 
-In all experiments with learned mechanisms $G=25$.
+In all experiments with learned mechanisms $\Delta=25$.
 The price of not knowing when the change will come is thus logarithmic in
 the age of the deployment.
 
@@ -844,22 +844,22 @@ $g_k$ and $\varepsilon$ in \eqref{eq:wealth} and \eqref{eq:ons}. The centre
 $c_{ik}$ and a spread $\hat\sigma_{ik}$ are the mean and the standard deviation
 over nominal episodes of the average payoff within an episode, and
 \begin{equation}\label{eq:halfwidth}
-r_{ik}(z)=\min\bigl\{\max(z\hat\sigma_{ik},\,r_{\min}),\;0.95-\lvert
+r_{ik}(\zeta)=\min\bigl\{\max(\zeta\hat\sigma_{ik},\,r_{\min}),\;0.95-\lvert
 c_{ik}\rvert\bigr\},\qquad r_{\min}=0.02 .
 \end{equation}
 
-One number remains, the width $z$, and it is set by the quantity that matters
+One number remains, the width $\zeta$, and it is set by the quantity that matters
 in use: whether any gate raises an alarm during a healthy episode. Let
-$E_1,\dots,E_m$ be nominal episodes that were used neither for the mechanisms
-nor for $c$ and $\hat\sigma$. For $z$ in a finite grid $\mathcal{Z}$ let
-$L_z(E)=1$ if, at the width $z$ or at a larger width of the grid, some gate
-alarms within the episode $E$, and $L_z(E)=0$ otherwise. We take
+$E_1,\dots,E_N$ be nominal episodes that were used neither for the mechanisms
+nor for $c$ and $\hat\sigma$. For $\zeta$ in a finite grid $\mathcal{Z}$ let
+$L_\zeta(E)=1$ if, at the width $\zeta$ or at a larger width of the grid, some gate
+alarms within the episode $E$, and $L_\zeta(E)=0$ otherwise. We take
 \begin{equation}\label{eq:crc}
-\hat z=\min\Bigl\{z\in\mathcal{Z}:\;
-\frac{1+\sum_{e=1}^{m}L_z(E_e)}{m+1}\le\alpha\Bigr\}
+\hat \zeta=\min\Bigl\{\zeta\in\mathcal{Z}:\;
+\frac{1+\sum_{e=1}^{N}L_\zeta(E_e)}{N+1}\le\alpha\Bigr\}
 \end{equation}
 and call the band \emph{certified}. If no width qualifies, which is always so
-for $m<1/\alpha-1$, we use the smallest width with the fewest alarms and report the
+for $N<1/\alpha-1$, we use the smallest width with the fewest alarms and report the
 band as not certified. This is conformal risk control
 \citep{angelopoulos2024conformal} with a whole episode as the unit.
 
@@ -868,10 +868,10 @@ band as not certified. This is conformal risk control
 \item If \eqref{eq:bandnull} holds for both payoffs of mechanism $i$ with
 $\lvert c_{ik}\rvert+r_{ik}<1$, then its age-mixture gate alarms with probability at
 most $\delta$ over an unbounded deployment.
-\item Let $E_1,\dots,E_m$ and a further episode $E_{m+1}$ be exchangeable
+\item Let $E_1,\dots,E_N$ and a further episode $E_{N+1}$ be exchangeable
 given the data used for the mechanisms, the recalibration maps, $c$, and
 $\hat\sigma$. Then the probability that the band is certified and that any of
-the $d$ gates alarms during $E_{m+1}$ is at most $\alpha$. This holds whether
+the $d$ gates alarms during $E_{N+1}$ is at most $\alpha$. This holds whether
 or not the mechanisms are correct and whether or not \eqref{eq:bandnull} holds.
 \end{enumerate}
 \end{proposition}
@@ -884,17 +884,17 @@ c_{ik}\rvert+r_{ik})>-1$. The rest of that proof and the proof of
 Proposition~\ref{prop:mix} are unchanged.
 
 Part 2. Add to the grid a width $\infty$ at which no gate runs, so that
-$L_\infty=0$, and set $\hat z=\infty$ if \eqref{eq:crc} has no solution in
-$\mathcal{Z}$. For $\alpha\ge1/(m+1)$ this extended $\hat z$ solves \eqref{eq:crc}
+$L_\infty=0$, and set $\hat \zeta=\infty$ if \eqref{eq:crc} has no solution in
+$\mathcal{Z}$. For $\alpha\ge1/(N+1)$ this extended $\hat \zeta$ solves \eqref{eq:crc}
 on the extended grid; for smaller $\alpha$ the band is never certified and
-there is nothing to prove. Let $z^\ast$ be the smallest width with
-$\sum_{e=1}^{m+1}L_z(E_e)\le\alpha(m+1)$. Since $L_z(E_{m+1})\le1$, the
-width $\hat z$ satisfies this condition, so $z^\ast\le\hat z$, and $L_z$ is
-nonincreasing in $z$ by definition. Hence $\E L_{\hat z}(E_{m+1})\le\E
-L_{z^\ast}(E_{m+1})$. The width $z^\ast$ is a symmetric function of the $m+1$
+there is nothing to prove. Let $\zeta^\ast$ be the smallest width with
+$\sum_{e=1}^{N+1}L_\zeta(E_e)\le\alpha(N+1)$. Since $L_\zeta(E_{N+1})\le1$, the
+width $\hat \zeta$ satisfies this condition, so $\zeta^\ast\le\hat \zeta$, and $L_\zeta$ is
+nonincreasing in $\zeta$ by definition. Hence $\E L_{\hat \zeta}(E_{N+1})\le\E
+L_{\zeta^\ast}(E_{N+1})$. The width $\zeta^\ast$ is a symmetric function of the $N+1$
 episodes, so by exchangeability the last expectation equals $\E\bigl[
-\tfrac{1}{m+1}\sum_{e}L_{z^\ast}(E_e)\bigr]\le\alpha$. An alarm under a
-certified band implies $L_{\hat z}(E_{m+1})=1$ with $\hat z<\infty$.
+\tfrac{1}{N+1}\sum_{e}L_{\zeta^\ast}(E_e)\bigr]\le\alpha$. An alarm under a
+certified band implies $L_{\hat \zeta}(E_{N+1})=1$ with $\hat \zeta<\infty$.
 \end{proof}
 
 The two parts cover different situations. Part 1 is a lifetime guarantee under
@@ -1191,7 +1191,7 @@ held-out data
       chosen on held-out samples; start a fresh gate
     \EndIf
   \EndFor
-  \State every $G$ steps: start a new wealth copy for every mechanism
+  \State every $\Delta$ steps: start a new wealth copy for every mechanism
 \EndFor
 \end{algorithmic}
 \end{algorithm}
@@ -1784,7 +1784,7 @@ temperature falls linearly from $1$ to $0.3$. The refit on the final graph uses 
 $10^{-4}$. An edge is pruned if a one-sided paired $z$-test on held-out transitions
 does not find an increase of the pinball loss under permutation at level $10^{-3}$. CUSUM uses the drift $0.25$ on the
 standardized residual and on its standardized absolute value. All gates start a new copy every
-$G=25$ steps. Table~\ref{tab:hyper} lists what differs between the experiments.
+$\Delta=25$ steps. Table~\ref{tab:hyper} lists what differs between the experiments.
 
 \begin{table}[t]
 \centering
