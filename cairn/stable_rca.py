@@ -28,7 +28,7 @@ Deviations and choices (documented):
 * ``stable_rca_ts`` applies the same procedure to a time series. Rows are windows
   (targets z_i(t) with lagged states, lagged actions and the other contemporaneous
   states as possible predictors). Normal rows where node i was intervened are excluded
-  from node i's regression; anomalous rows are kept because the anomaly is itself the
+  from node i's regression, and the two halves are contiguous in time; anomalous rows are kept because the anomaly is itself the
   intervention.
 """
 
@@ -87,11 +87,12 @@ def _alignment_weights(Xn_tr, Xa_eval, Xa_fit, rng, iters, seed):
     return prior * (1.0 - P) / P
 
 
-def _candidate_rrv(Xn, yn, Xa, ya, q, iters, seed):
-    """RRV score of one candidate target. Xn/Xa: predictor matrices (normal, anomalous)."""
+def _candidate_rrv(Xn, yn, Xa, ya, q, iters, seed, ordered=False):
+    """RRV score of one candidate target. Xn/Xa: predictor matrices (normal, anomalous).
+    ``ordered`` keeps time order in both splits, for autocorrelated rows."""
     rng = np.random.default_rng(seed)
     n = len(yn)
-    perm = rng.permutation(n)
+    perm = np.arange(n) if ordered else rng.permutation(n)
     tr, te = perm[: n // 2], perm[n // 2:]
     a = _srdo_weights(Xn[tr], rng, iters, seed)
     reg = _catboost_regressor(iters, seed)
@@ -109,7 +110,7 @@ def _candidate_rrv(Xn, yn, Xa, ya, q, iters, seed):
     R_obs = float(err_obs.mean())
 
     na = len(ya)
-    aperm = rng.permutation(na)
+    aperm = np.arange(na) if ordered else rng.permutation(na)
     halves = [aperm[: na // 2], aperm[na // 2:]]
     err_int = np.empty(na)
     w_int = np.empty(na)
@@ -186,7 +187,8 @@ def stable_rca_ts(normal_episodes, anomalous_episode, L=1, alpha=0.05, q=0.15, s
         Xn = np.concatenate([Pn, Yn[:, others]], axis=1)
         Xa = np.concatenate([Pa, Ya[:, others]], axis=1)
         keep = ~DOn[:, i]                                  # normal rows, node i not intervened
-        s, S = _candidate_rrv(Xn[keep], Yn[keep, i], Xa, Ya[:, i], q, iters, seed + i)
+        s, S = _candidate_rrv(Xn[keep], Yn[keep, i], Xa, Ya[:, i], q, iters, seed + i,
+                              ordered=True)
         scores[i] = s
         selected[i] = S
     if return_info:

@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\caption{Fraction of replicates that alarm within 3{,}000 steps of the change, and median delay in steps (a dash when fewer than half alarm). 400 replicates, $n=1{,}000$, $\delta=\beta=0.05$, tolerance $0.132$ (DKW) and $0.037$ (exact). Conditional CTM is the authors' code. Alarms before the change count as misses; their rate is at most $0.0050$ for the last column.}\label{tab:tolerance}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+Change & Conditional CTM \citep{shaer2026testing} & Age mixture, DKW tolerance & Single start, exact tolerance & Age mixture, exact tolerance \\
+\midrule
+no change & 0.00 / -- & 0.00 / -- & 0.00 / -- & 0.00 / -- \\
+mean $+0.2$ from the start & 0.41 / -- & 0.02 / -- & 0.95 / 595 & 0.96 / 599 \\
+mean $+0.3$ from the start & 0.99 / 345 & 0.54 / 2554 & 1.00 / 182 & 1.00 / 202 \\
+mean $+0.5$ from the start & 1.00 / 79 & 1.00 / 162 & 1.00 / 64 & 1.00 / 74 \\
+mean $+0.2$ after step 2000 & 0.19 / -- & 0.00 / -- & 0.93 / 1327 & 0.94 / 1084 \\
+mean $+0.3$ after step 2000 & 0.96 / 1132 & 0.26 / -- & 1.00 / 715 & 1.00 / 456 \\
+mean $+0.5$ after step 2000 & 0.99 / 388 & 1.00 / 362 & 0.99 / 342 & 0.99 / 159 \\
+scale $\times1.5$ after step 2000 & 0.00 / -- & 1.00 / 622 & 1.00 / 342 & 1.00 / 194 \\
+\bottomrule
+\end{tabular}}
+\end{table}

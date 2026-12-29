@@ -26,16 +26,21 @@ from cairn.envs.temporal_dbn import TemporalDBN
 from cairn.monitor import Monitor
 from cairn.representation import ICAOnLevels, InnovationUnmixing, PCABaseline
 from cairn.temporal import TemporalCairn, make_windows
+from experiments.author_code import IDOL
 
 D, M, P = 8, 3, 64
 PRE, POST, DELTA, EPS = 300, 700, 0.05, 0.3
+# Chosen on seeds 4-6, which are not reported.
+IDOL_CFG = dict()
 
 
 def encode(rep, eps):
     out = []
     for e in eps:
         f = dict(e)
-        f["z"] = e["z"] if rep is None else rep.transform(e["x"])
+        f["z"] = e["z"] if rep is None else (
+            rep.transform(e["x"], e["a"]) if isinstance(rep, IDOL)
+            else rep.transform(e["x"]))
         # Interventions are not annotated at the level of learned variables.
         f["do_mask"] = np.zeros((len(e["a"]), f["z"].shape[1]), bool)
         out.append(f)
@@ -68,6 +73,7 @@ def run(seed, noise, obs_noise):
     out = {"seed": seed, "noise": noise, "obs_noise": obs_noise,
            "methods": {}}
     for name, cls in (("innovation", InnovationUnmixing),
+                      ("idol", lambda seed: IDOL(seed=seed, **IDOL_CFG)),
                       ("ica_levels", ICAOnLevels), ("pca", PCABaseline),
                       ("true_state", None)):
         rep = None if cls is None else cls(seed=seed).fit(

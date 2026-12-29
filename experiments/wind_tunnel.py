@@ -25,6 +25,8 @@ from cairn.egate_mixture import run_gate
 from cairn.envs import wind_tunnel as W
 from cairn.quantile import MEDIAN_IDX
 from cairn.temporal import (TemporalCairn, _pinball_per_node, make_windows)
+from cairn.tolerance import payoff_tolerance
+from experiments.recent_monitors import gate_paths, rca_scores, top1
 from experiments.scoring import aggregate, matched_scale, score
 
 S = W.STATE
@@ -95,6 +97,9 @@ def run(src, seed, L, steps):
         r = np.stack([np.searchsorted(C[:, i], u[:, i]) for i in range(D)], 1)
         return ((r + rng.random(u.shape)) / (len(C) + 1)).clip(1e-6, 1 - 1e-6)
 
+    def raw(f, w):
+        return f.pits(w["x"], w["y"], gen).numpy()
+
     def resid(f, w):
         with torch.no_grad():
             return (w["y"] - f.predict(w["x"])[..., MEDIAN_IDX]).numpy()
@@ -124,6 +129,13 @@ def run(src, seed, L, steps):
     h_ens = disagree(tune).max(0)
     n_pre = pre["x"].shape[0]
 
+    def flat(w):
+        return w["x"].reshape(len(w["x"]), -1).numpy()
+
+    # The first D inputs are the current state, i.e. the targets.  Levels of
+    # drifting variables leave the reference range by themselves.
+    drop = list(range(D)) + [l * D + i for l in range(1, L + 1) for i in DIFF]
+    ref_u = raw(m, cal)
     streams, paths = [], []
     for e in test[1:]:
         w = make_windows([cut(e, 0, POST + L - 1)], L)
@@ -142,7 +154,14 @@ def run(src, seed, L, steps):
         P["dense_gates"] = gate(ud, "mixture", EPS)
         P["cusum"] = cusum_path(pre, w) / h_cus
         P["ensemble"] = stream(disagree, w) / h_ens
+        P["cairn_exact"] = gate(um, "mixture", payoff_tolerance(len(ref_u)))
+        P.update(gate_paths(ref_u, stream(lambda x: raw(m, x), w),
+                            flat(cal), stream(flat, w), DELTA, seed, drop))
         paths.append(P)
+        if e["targets"]:
+            rec["rca_top1"] = top1(rca_scores(
+                [cut(e0, 4400, 7400)], cut(e, 0, POST), DIFF, L, seed),
+                e["shifted"])
         # One gate fed with all PITs in turn: no localization.
         g = run_gate(ud.reshape(-1, 1), "mixture", delta=DELTA, eps=EPS,
                      grid=25 * D)["alarm_time"][0]
@@ -198,6 +217,9 @@ def summary(out):
               f"{a['delay']:.0f} pre {a['pre_alarms']} | matched F1 "
               f"{b['f1']:.3f} healthy {b['healthy_rate']:.3f} delay "
               f"{b['delay']:.0f}")
+    r = [s["rca_top1"] for s in out["streams"] if "rca_top1" in s]
+    print("offline top1", {k: round(float(np.mean([x[k] for x in r])), 2)
+                           for k in r[0]})
     g = [(s["global_alarm"], bool(s["targets"])) for s in out["streams"]]
     print("global gate: detected", sum(a is not None for a, t in g if t),
           "/", sum(t for _, t in g), " null",

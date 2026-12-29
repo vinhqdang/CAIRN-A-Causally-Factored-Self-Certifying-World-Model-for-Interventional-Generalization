@@ -21,6 +21,8 @@ from cairn.envs import mujoco_fault as H
 from cairn.monitor import Monitor
 from cairn.quantile import MEDIAN_IDX
 from cairn.temporal import TemporalCairn, _pinball_per_node, make_windows
+from cairn.tolerance import payoff_tolerance
+from experiments.recent_monitors import gate_paths, rca_scores, top1
 from experiments.scoring import aggregate, matched_scale, score
 
 D, M = len(H.STATE), 6
@@ -60,7 +62,8 @@ def run(seed, steps):
     ep = lambda k, **kw: H.rollout(1000, seed=100_000 * (seed + 1) + k, **kw)
     train = [ep(k) for k in range(60)]
     va = make_windows([ep(100 + k) for k in range(5)], 1)
-    ca = make_windows([ep(200 + k) for k in range(5)], 1)
+    cal_eps = [ep(200 + k) for k in range(5)]
+    ca = make_windows(cal_eps, 1)
     tu = [ep(300 + k) for k in range(40)]
     tr = make_windows(train, 1)
     models = {"cairn": build(True, tr, va, seed, steps),
@@ -102,12 +105,24 @@ def run(seed, steps):
     # Per-gate threshold at the same level as the e-gates.
     h = np.quantile([cus(e).max(0) for e in tu], 1 - DELTA, axis=0,
                     method="higher")
+    ref_u = cal["cairn"]._raw(ca)
+    eps_n = payoff_tolerance(len(ref_u))
     paths = []
     for f, e in streams:
         w = make_windows([e], 1)
         rec = {"fault": f, "tgt": [] if f is None else [H.VEL[f]]}
         P = {f"{k}|{eps}": cal[k].gate(w, eps, DELTA)["log_wealth"]
              / np.log(1 / DELTA) for k in models for eps in EPSS}
+        P["cairn|exact"] = cal["cairn"].gate(w, eps_n, DELTA)["log_wealth"] \
+            / np.log(1 / DELTA)
+        # The first D inputs are the current state, i.e. the targets.
+        P.update(gate_paths(ref_u, cal["cairn"]._raw(w), ca["x"].numpy(),
+                            w["x"].numpy(), DELTA, seed, range(D)))
+        if f is not None:
+            post = {q: v[PRE:] for q, v in e.items()
+                    if q in ("z", "a", "do_mask")}
+            rec["rca_top1"] = top1(rca_scores(cal_eps, post, DIFF, 1, seed),
+                                   rec["tgt"])
         P["cusum"] = cus(e) / np.maximum(h, 1.0)
         paths.append(P)
         out["streams"].append(rec)
@@ -148,6 +163,9 @@ def summary(o):
               f"{a['recall']:.2f} delay {a['delay']:.0f} null "
               f"{a['null_rate']:.3f} | matched F1 {b['f1']:.2f} delay "
               f"{b['delay']:.0f}")
+    r = [s["rca_top1"] for s in o["streams"] if "rca_top1" in s]
+    print("offline top1", {k: round(float(np.mean([x[k] for x in r])), 2)
+                           for k in r[0]})
     for k in ("stale", "local", "full", "dense_stale", "dense_full"):
         a = np.array([x[k] for x in o["adapt"]])
         mask = np.zeros_like(a, bool)

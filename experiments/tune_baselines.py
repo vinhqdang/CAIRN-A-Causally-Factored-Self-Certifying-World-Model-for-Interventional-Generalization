@@ -36,7 +36,8 @@ SCORED = {
     "sc3d": ([dict()], (0.01, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3)),
     "gs_svar": ([dict(), dict(tau_start=1.0)],
                 (0.01, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3)),
-    "dot": ([dict()], (0.02, 0.03, 0.05, 0.07, 0.1, 0.15, 0.2)),
+    "dot": ([dict(), dict(steps=2000),
+             dict(d_model=64, n_layers=4, steps=2000, batch=256, lr=1e-3)], (0.02, 0.03, 0.05, 0.07, 0.1, 0.15, 0.2)),
 }
 LAGGED_ONLY = ("granger_lasso", "neural_granger", "dot")
 SEEDS = (4, 5, 6)

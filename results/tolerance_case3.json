@@ -1,0 +1,1 @@
+{"shift": 0.5, "nu": 0, "sd": 1, "n": 1000, "reps": 400, "eps_dkw": 0.13183782550102427, "eps_exact": 0.03708470427724264, "methods": {"shaer": {"false": null, "power": 1.0, "delay": 79.0}, "dkw_mixture": {"false": null, "power": 1.0, "delay": 162.0}, "exact_single": {"false": null, "power": 1.0, "delay": 63.5}, "exact_mixture": {"false": null, "power": 1.0, "delay": 74.0}}}

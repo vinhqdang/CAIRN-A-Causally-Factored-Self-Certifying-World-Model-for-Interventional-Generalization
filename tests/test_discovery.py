@@ -255,15 +255,48 @@ def test_neural_granger_prunes_and_returns_lagged_structure():
     assert A[0].sum() == 0
     # group lasso must prune: not every lagged group survives
     assert A[1:].sum() < A[1:].size
-    assert _f1(A[1:], A_true[1:]) >= 0.2
+    # Better than returning every lagged edge.
+    assert _f1(A[1:], A_true[1:]) > _f1(np.ones_like(A_true[1:]), A_true[1:])
 
 
-def test_contemporaneous_methods_ignore_nothing_in_shape():
-    """Every method returns the (L+1,d,d) / (L,m,d) convention for L = 1 as well."""
+def test_every_method_returns_the_shape_convention_at_lag_one():
     eps, _, _ = _toy(d=3, m=1, L=1, contemporaneous=False, seed=12, n_episodes=8, T=40)
-    for fn in (D.granger_lasso, D.varlingam):
-        A, M = fn(eps, 1, False)
-        assert A.shape == (2, 3, 3) and M.shape == (1, 1, 3)
+    for fn in (D.pcmci, D.granger_lasso, D.varlingam, D.dynotears, D.neural_granger):
+        kw = {"steps": 20} if fn is D.neural_granger else {}
+        A, M = fn(eps, 1, False, **kw)
+        assert A.shape == (2, 3, 3) and M.shape == (1, 1, 3), fn.__name__
+
+
+def test_rows_with_an_intervened_target_are_not_used():
+    """One-step episodes: z[1] is only ever a target, never a parent, so the
+    value set by an intervention must not change the result."""
+    r = np.random.default_rng(0)
+    eps = []
+    for k in range(3000):
+        z0, a = r.normal(size=3), r.normal(size=1)
+        z1 = np.array([0.8 * z0[1], 0.8 * z0[2], 0.8 * a[0]]) + 0.3 * r.normal(size=3)
+        do = np.zeros((1, 3), bool)
+        do[0, 0] = k % 2 == 0
+        eps.append({"z": np.stack([z0, z1]), "a": a[None], "do_mask": do, "regime": 0})
+
+    def with_value(f):
+        out = []
+        for e in eps:
+            z = e["z"].copy()
+            if e["do_mask"][0, 0]:
+                z[1, 0] = f(z)
+            out.append({**e, "z": z})
+        return out
+
+    # The planted value follows z0[2], which is not a parent of node 0.
+    planted, clean = with_value(lambda z: 5 * z[0, 2]), with_value(lambda z: z[1, 0])
+    for fn, kw in ((D.granger_lasso, {}), (D.varlingam, {}), (D.dynotears, {}),
+                   (D.neural_granger, {"steps": 300})):
+        A, M = fn(planted, 1, False, **kw)
+        B, N = fn(clean, 1, False, **kw)
+        assert A[1, 1, 0] == 1, fn.__name__
+        assert np.array_equal(A[:, :, 0], B[:, :, 0]), fn.__name__
+        assert np.array_equal(M[:, :, 0], N[:, :, 0]), fn.__name__
 
 
 # ---------------------------------------------------------------------------

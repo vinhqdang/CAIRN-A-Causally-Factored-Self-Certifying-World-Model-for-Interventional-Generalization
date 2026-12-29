@@ -1,0 +1,182 @@
+{
+ "first": {
+  "varlingam": {
+   "params": {
+    "thresh": 0.1,
+    "thresh_a": 0.01
+   },
+   "f1": 0.9722222222222222
+  },
+  "granger_lasso": {
+   "params": {
+    "thresh": 0.1,
+    "thresh_a": 0.01
+   },
+   "f1": 0.9848484848484849
+  },
+  "pcmci": {
+   "params": {
+    "alpha": 1e-08
+   },
+   "f1": 0.849874686716792
+  },
+  "dynotears": {
+   "params": {
+    "lambda_w": 0.01,
+    "lambda_a": 0.01,
+    "thresh": 0.1,
+    "thresh_a": 0.002
+   },
+   "f1": 0.9848484848484849
+  },
+  "neural_granger": {
+   "params": {
+    "lam": 0.01,
+    "ridge": 0.3,
+    "steps": 1500
+   },
+   "f1": 0.9565260447613388
+  },
+  "sc3d": {
+   "params": {
+    "thresh": 0.05,
+    "thresh_a": 0.01
+   },
+   "f1": 1.0
+  },
+  "gs_svar": {
+   "params": {
+    "thresh": 0.1,
+    "thresh_a": 0.01
+   },
+   "f1": 0.9722222222222222
+  },
+  "dot": {
+   "params": {
+    "thresh": 0.1,
+    "thresh_a": 0.02
+   },
+   "f1": 0.8914326414326416
+  }
+ },
+ "rich": {
+  "varlingam": {
+   "params": {
+    "thresh": 0.1,
+    "thresh_a": 0.02
+   },
+   "f1": 0.4601851851851852
+  },
+  "granger_lasso": {
+   "params": {
+    "thresh": 0.1,
+    "thresh_a": 0.02
+   },
+   "f1": 0.6707264957264957
+  },
+  "pcmci": {
+   "params": {
+    "alpha": 1e-06
+   },
+   "f1": 0.6119386786053452
+  },
+  "dynotears": {
+   "params": {
+    "lambda_w": 0.01,
+    "lambda_a": 0.01,
+    "thresh": 0.1,
+    "thresh_a": 0.005
+   },
+   "f1": 0.7456483398512384
+  },
+  "neural_granger": {
+   "params": {
+    "lam": 0.003,
+    "ridge": 0.3,
+    "steps": 1500
+   },
+   "f1": 0.5861107015905778
+  },
+  "sc3d": {
+   "params": {
+    "thresh": 0.02,
+    "thresh_a": 0.01
+   },
+   "f1": 0.6753482173734122
+  },
+  "gs_svar": {
+   "params": {
+    "thresh": 0.15,
+    "thresh_a": 0.02
+   },
+   "f1": 0.7590318388564002
+  },
+  "dot": {
+   "params": {
+    "thresh": 0.1,
+    "thresh_a": 0.02
+   },
+   "f1": 0.534717922256622
+  }
+ },
+ "rich_laplace": {
+  "varlingam": {
+   "params": {
+    "thresh": 0.2,
+    "thresh_a": 0.02
+   },
+   "f1": 0.6182449238004794
+  },
+  "granger_lasso": {
+   "params": {
+    "thresh": 0.1,
+    "thresh_a": 0.01
+   },
+   "f1": 0.6626056691846166
+  },
+  "pcmci": {
+   "params": {
+    "alpha": 1e-05
+   },
+   "f1": 0.5459055525147479
+  },
+  "dynotears": {
+   "params": {
+    "lambda_w": 0.01,
+    "lambda_a": 0.01,
+    "thresh": 0.1,
+    "thresh_a": 0.005
+   },
+   "f1": 0.7706696527242137
+  },
+  "neural_granger": {
+   "params": {
+    "lam": 0.003,
+    "ridge": 0.3,
+    "steps": 1500
+   },
+   "f1": 0.5938479083640374
+  },
+  "sc3d": {
+   "params": {
+    "thresh": 0.02,
+    "thresh_a": 0.01
+   },
+   "f1": 0.6427128427128427
+  },
+  "gs_svar": {
+   "params": {
+    "thresh": 0.15,
+    "thresh_a": 0.02
+   },
+   "f1": 0.7056247673894732
+  },
+  "dot": {
+   "params": {
+    "thresh": 0.07,
+    "thresh_a": 0.02
+   },
+   "f1": 0.5317308422571582
+  }
+ }
+}
