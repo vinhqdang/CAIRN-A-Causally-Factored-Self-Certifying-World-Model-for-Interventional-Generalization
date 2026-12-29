@@ -1,6 +1,6 @@
-%% CAIRN manuscript — Elsevier elsarticle (Artificial Intelligence).
+%% CAIRN manuscript, Elsevier elsarticle (Neural Networks).
 %% Build: pdflatex main && bibtex main && pdflatex main && pdflatex main
-%% AIJ review is single-blind; flip \anontrue only if a blinded copy is needed.
+%% Set \anontrue for a blinded copy.
 
 \documentclass[preprint,12pt]{elsarticle}
 
@@ -14,7 +14,7 @@
 \usetikzlibrary{arrows.meta,positioning,fit,calc}
 
 \newif\ifanon
-\anonfalse % AIJ is single-blind: authors visible by default
+\anonfalse
 
 \newtheorem{proposition}{Proposition}
 \newtheorem{lemma}{Lemma}
@@ -187,37 +187,39 @@ the tradition of game-theoretic statistics
 mechanism is valid, no betting strategy can grow wealth systematically;
 when it breaks, wealth grows exponentially, and by Ville's inequality
 \citep{ville1939etude} the wealth crossing a threshold $1/\delta$ is an
-anytime-valid, per-mechanism alarm at level $\delta$ that requires no
-tuning and no multiple-testing correction over continuous monitoring.
+anytime-valid, per-mechanism alarm at level $\delta$ that needs no
+correction for continuous monitoring.
 Because the alarm names a specific mechanism, the response can be local:
 spawn a fresh copy of that mechanism, refit it on a short recent window,
 and leave the rest of the model untouched; persistent alarms after refit
 indicate a wrong parent set and trigger a local re-search of the graph.
 
-Our contributions are as follows. First, we specify the CAIRN model class
-and training objective: a transition kernel factored over a learned
-adjacency and a learned action-target mask, distributional (quantile)
-mechanism heads, interventions as architectural graph surgery, and a joint
-loss combining quantile regression, sparsity, interventional consistency,
-a sparse-mechanism-shift invariance penalty, and a differentiable rollout
-calibration term (Section~\ref{sec:method}). Second, we develop the
-e-gate: a composite betting e-process over probability-integral-transform
-residuals with Online Newton Step bet sizing, a conformal recalibration
-step whose finite-sample error is quantified,
-and a \emph{tolerance null} whose size we tie to the number of calibration
-samples; we prove time-uniform false-alarm control over an unbounded
-deployment without restarts, bound the detection delay for changes that
-arrive late, and show which errors of the learned graph damage
-localization (missing parents) and which do not (extra parents)
-(Section~\ref{sec:egate}). Third, we show how the gate's wealth acts
-inside the model: evidence-weighted mechanism mixtures, uncertainty
-inflation, and online structure repair, together with risk-sensitive
-planning through quantile rollouts (Section~\ref{sec:deploy}). Fourth, on
-a ground-truth synthetic benchmark with scriptable mechanism shifts we
-evaluate six pre-registered research questions against monolithic,
-ensemble, and change-detection baselines, reporting both the successes
-and the places where the causal machinery does not help
+Our contributions are as follows.
+\begin{enumerate}
+\item We specify a world model whose transition kernel factors over a learned
+graph with edges at several lags and within one time step, with quantile
+mechanism heads and interventions as graph surgery
+(Section~\ref{sec:method}).
+\item We remove the assumption that the state variables are given. When
+observations are an unknown linear mixture of the state, the variables and
+their number are recovered from the innovations of the dynamics, and we state
+the conditions under which this is possible
+(Section~\ref{sec:variables}).
+\item We analyse per-mechanism monitoring of learned mechanisms. We derive
+the exact tolerance that finite calibration requires, give a gate that keeps
+lifetime false-alarm control without restarts while reacting to late changes,
+and show which errors of a learned graph damage localization (missing
+parents) and which do not (extra parents) (Section~\ref{sec:egate}).
+\item We let the evidence act inside the model through mechanism mixtures,
+uncertainty inflation, local refits, and structure repair
+(Section~\ref{sec:deploy}).
+\item We evaluate on a synthetic benchmark with known ground truth, on
+recordings from a physical wind tunnel, and on a simulated robot with silent
+actuator faults. The comparison includes recent methods for causal discovery,
+sequential monitoring, root-cause analysis, and temporal representation
+learning, and we report where CAIRN does not win
 (Section~\ref{sec:experiments}).
+\end{enumerate}
 
 \section{Related work}\label{sec:related}
 
@@ -294,11 +296,10 @@ MDPs separate controllable from uncontrollable factors of variation
 \citep{wang2022denoised}, and differentiable structure discovery
 descends from NOTEARS \citep{zheng2018dags}, whose continuous
 acyclicity penalty made graph learning amenable to gradient descent.
-Our setting sidesteps the least stable ingredient of that machinery:
-because a world model's edges run strictly forward in time, the graph
-is a dynamic Bayesian network and acyclicity holds by construction, so
-structure learning reduces to sparse masking with Gumbel-sigmoid
-relaxations \citep{jang2017categorical,maddison2017concrete}.
+In our setting most edges run forward in time, where acyclicity holds by
+construction and structure learning reduces to sparse masking with
+Gumbel-sigmoid relaxations \citep{jang2017categorical,maddison2017concrete};
+only the edges within one time step need an acyclicity step.
 CausalWorld supplies a robotic benchmark whose ground-truth causal
 structure makes such claims testable \citep{ahmed2021causalworld}; our
 synthetic suite plays the same diagnostic role at a scale where every
@@ -334,7 +335,19 @@ logarithmic regret that our detection-delay bound leans on. Closest in
 spirit to our monitoring problem, conformal test martingales test
 exchangeability online \citep{vovk2005algorithmic,vovk2021testing}, and
 adaptive conformal inference tracks miscoverage of a deployed predictor
-under distribution shift \citep{gibbs2021adaptive}. Classical sequential
+under distribution shift \citep{gibbs2021adaptive}. Two recent conformal
+monitors are the nearest to our gate. WATCH weights conformal p-values so that
+a martingale can ignore benign covariate shift \citep{prinster2025watch}.
+Shaer et al.\ keep the reference set fixed, so that post-change data never
+dilute it, and make the resulting test valid by subtracting a
+Dvoretzky--Kiefer--Wolfowitz band from the bet \citep{shaer2026testing}.
+Our tolerance null addresses the same problem, the reuse of one finite
+calibration set. Instead of a band for the whole distribution function we use
+the exact law of the payoff mean, which gives a much smaller correction
+(Proposition~\ref{prop:calib}), and we add a mixture over starting times. We
+compare with their published code in Section~\ref{sec:experiments}.
+Bhattacharyya and Ramdas analyse the detection delay of conformal martingales
+and propose faster ones \citep{bhattacharyya2026optimal}. Classical sequential
 change detection, embodied by the CUSUM procedure
 \citep{page1954continuous}, remains the standard engineering answer and
 serves as our strongest tuned baseline. Finally, our residuals are
@@ -352,18 +365,22 @@ sets for the stream that changed first among several streams
 \citep{hore2026distribution}, and Spertus et al.\ allocate betting capital
 across streams with a proximity graph \citep{spertus2026model}. Root-cause
 methods such as StableRCA compare conditional distributions between a
-normal and an anomalous sample \citep{lin2026stablerca}. These methods
+normal and an anomalous sample \citep{lin2026stablerca}, and tsDCI looks for
+regression coefficients that differ between a normal and an anomalous regime
+of a linear time series \citep{ruer2026root}. These methods
 monitor given data streams or compare two given samples. In CAIRN, the
 monitored quantity is the conditional prediction of a learned mechanism, so
 a change that merely propagates downstream is not blamed on the variables
 it reaches, and the evidence feeds back into the model: it reweights the
 mechanism library, inflates that mechanism's rollout uncertainty, and
 triggers its refit. We do not claim the betting machinery itself as new.
-What we add to it is the analysis needed to run it on learned mechanisms:
-the tolerance required by finite calibration
+What we add to it concerns its use on the mechanisms of a learned causal
+model: the tolerance for payoffs of imperfect mechanisms
 (Proposition~\ref{prop:calib}), a lifetime guarantee without restarts
 (Proposition~\ref{prop:mix}), and the effect of errors in the learned graph
-on localization (Proposition~\ref{prop:local}).
+on localization (Proposition~\ref{prop:local}). We compare with WATCH, the
+conditional martingale, StableRCA, and tsDCI in
+Section~\ref{sec:experiments}.
 
 \subsection{Causal discovery from time series}
 
@@ -377,14 +394,21 @@ for autocorrelated data, the latter including contemporaneous links.
 VAR-LiNGAM \citep{hyvarinen2010estimation} identifies contemporaneous
 directions from non-Gaussian noise, and DYNOTEARS
 \citep{pamfil2020dynotears} optimizes a penalized score under an acyclicity
-constraint. CAIRN learns its graph jointly with the mechanisms, but nothing
-downstream depends on that choice: any of these methods can supply the
-masks. When the causal variables themselves are unknown, temporal causal
+constraint. Recent work revisits the same problem with differentiable
+models: SC3D selects edges by predictive masks and then refines a sparse
+likelihood under a soft acyclicity penalty \citep{das2026sc3d}, Zhao et al.\ learn a
+variable order with the Gumbel--Sinkhorn operator so that the within-step
+matrix is triangular \citep{zhao2026learning}, and Wang et al.\ read the lagged
+graph from the gradients of a forecasting transformer
+\citep{wang2026transformer}. CAIRN learns its graph jointly with the
+mechanisms, but any of these methods can supply the masks, and
+Section~\ref{sec:discovery} compares them in that role. When the causal variables themselves are unknown, temporal causal
 representation learning gives conditions under which they can be recovered
 from mixed observations, using independent innovations
 \citep{morioka2021independent}, nonstationarity
-\citep{yao2022temporally}, or observed intervention targets
-\citep{lippe2022citris}.
+\citep{yao2022temporally,yamada2026causal}, sparse influence with
+within-step dependence \citep{li2025identification}, or observed
+intervention targets \citep{lippe2022citris}.
 
 \subsection{Positioning}
 
@@ -406,27 +430,33 @@ model---fails to detect localized shifts at all at matched tolerance.
 
 \subsection{Model class}\label{sec:model}
 
-An encoder $q_\phi$ maps observations to a latent state partitioned into
-$d$ variables $z_t=(z_t^1,\dots,z_t^d)$. In the state-space instantiation
-studied experimentally the partition is given and the encoder is the
-identity; in pixel instantiations a frozen visual encoder such as DINOv2
-\citep{oquab2024dinov2} supplies the latent stream, and everything
-downstream is unchanged. Structure is carried by two learned binary
-matrices: an adjacency $A\in\{0,1\}^{d\times d}$, where $A_{ji}=1$ means
-$z^j_t$ is a parent of $z^i_{t+1}$, and an action-target mask
-$M\in\{0,1\}^{m\times d}$, where $M_{ki}=1$ means action coordinate $k$
-acts on variable $i$. Both are parameterized by Gumbel-sigmoid
-relaxations with straight-through gradients
-\citep{jang2017categorical,maddison2017concrete}. Because edges run from
-$t$ to $t{+}1$, the graph is a dynamic Bayesian network and no acyclicity
-penalty is needed.
+An encoder $q_\phi$ maps observations to a state partitioned into
+$d$ variables $z_t=(z_t^1,\dots,z_t^d)$. When sensors measure the variables
+directly the encoder is the identity; Section~\ref{sec:variables} treats the
+case in which neither the variables nor $d$ is known. Structure is carried by
+two learned binary arrays: an adjacency $A\in\{0,1\}^{(L+1)\times d\times d}$,
+where $A_{\ell ji}=1$ means that $z^j_{t+1-\ell}$ is a parent of $z^i_{t+1}$,
+and an action-target mask $M\in\{0,1\}^{L\times m\times d}$, where
+$M_{\ell ki}=1$ means that action coordinate $k$ of $a_{t+1-\ell}$ acts on
+$z^i_{t+1}$. The slice $\ell=0$ holds edges within one time step, which arise
+when the sampling interval is longer than the time a cause needs to act;
+slices $\ell\ge2$ hold longer lags. Both arrays are parameterized by
+Gumbel-sigmoid relaxations with straight-through gradients
+\citep{jang2017categorical,maddison2017concrete}. Lagged edges cannot form a
+cycle. The within-step slice can, so when training ends its edges are added in
+order of decreasing probability and an edge that would close a cycle is
+skipped. Finally, each remaining edge is tested on held-out episodes: its
+input is permuted, and the edge is dropped unless the pinball loss
+rises significantly. Known physical constraints, such as edges that cannot
+exist, can be imposed on either array.
 
 The transition kernel factorizes over mechanisms,
 \begin{equation}\label{eq:factored}
-p_\theta\bigl(z_{t+1}\mid z_t,a_t\bigr)
+p_\theta\bigl(z_{t+1}\mid z_{\le t},a_{\le t}\bigr)
  \;=\;\prod_{i=1}^{d}
- p_{\theta_i}\!\bigl(z^i_{t+1}\mid z_t\odot A_{\cdot i},\;
- a_t\odot M_{\cdot i}\bigr),
+ p_{\theta_i}\!\Bigl(z^i_{t+1}\Bigm|
+ \bigl(z_{t+1-\ell}\odot A_{\ell\cdot i}\bigr)_{\ell=0}^{L},\;
+ \bigl(a_{t+1-\ell}\odot M_{\ell\cdot i}\bigr)_{\ell=1}^{L}\Bigr),
 \end{equation}
 where each mechanism $f_i$ is a small multilayer perceptron whose input
 is masked elementwise by its parent and target columns, so structure
@@ -442,8 +472,10 @@ softplus-positive increments, and trained with the pinball loss
 \qquad
 \rho_\tau(u)=\max\{\tau u,\,(\tau-1)u\}.
 \end{equation}
-Rollouts propagate samples drawn by inverting the piecewise-linear
-quantile function, so imagination is a distribution over trajectories and
+A variable that drifts or integrates another one is predicted as an
+increment. Rollouts visit the variables in a topological order of the
+within-step slice and propagate samples drawn by inverting the
+piecewise-linear quantile function, so imagination is a distribution over trajectories and
 predictive intervals at every horizon come for free.
 
 Interventions are first-class inputs. An intervention
@@ -470,12 +502,73 @@ no-intervention band (right). A monolithic model cannot make this
 promise.}\label{fig:surgery}
 \end{figure}
 
+\subsection{When the state variables are not given}\label{sec:variables}
+
+In many systems no sensor measures a causal variable directly, and even the
+number of variables is unknown. Suppose that the observation is an unknown
+linear mixture $x_t=Gz_t$ with $x_t\in\mathbb{R}^p$, $p\ge d$. The dynamics then
+carry information that the marginal distribution of $x_t$ does not. The levels
+$z_t$ are dependent, because the variables drive one another, so independent
+component analysis of $x_t$ has no reason to return them. The part of
+$z_{t+1}$ that the past does not predict is different: each mechanism receives
+its own noise, and these noises are independent. We therefore (i) project
+$x_t$ on its leading principal components, whose number $\hat d$ is placed at
+the largest ratio between consecutive eigenvalues; (ii) predict the next
+component scores from the current scores and action with a neural network, using
+cross-fitting, and take the residuals; (iii) run independent component analysis
+on the residuals; and (iv) apply the unmixing matrix found there to the
+levels. Prediction error in the residuals is largest along high-variance
+directions of the scores and would mask the weak ones, so steps (ii) and (iii)
+are repeated in coordinates that whiten the previous residuals.
+
+\begin{proposition}[Recovery of the variables from innovations]
+\label{prop:ident}
+Let $x_t=Gz_t$ with $G\in\mathbb{R}^{p\times d}$ of full column rank and
+$\mathrm{Cov}(z_t)$ nonsingular, and let
+$z_{t+1}=h(z_{\le t},a_{\le t})+e_{t+1}$, where $e_{t+1}$ has finite variance, is
+independent of $(z_{\le t},a_{\le t})$, and has mutually independent
+nondegenerate components of which at most one is Gaussian. Then the
+distribution of the observed process determines $d$, and it determines $z_t$
+up to a permutation, a scale, and a shift of its components. The
+graph of the lagged edges is determined up to the same permutation, and the
+PITs of correctly specified mechanisms change at most by $u\mapsto1-u$.
+\end{proposition}
+
+\begin{proof}
+The covariance of $x_t$ has rank $d$ and its range is the column space of $G$.
+Let $V\in\mathbb{R}^{p\times d}$ be an orthonormal basis of this space, so that
+$B=V^\top G$ is invertible and $y_t=V^\top x_t=Bz_t$ generates the same past as
+$z_t$. The innovation of $y$ is
+$y_{t+1}-\E[y_{t+1}\mid y_{\le t},a_{\le t}]=B(e_{t+1}-\E e_{t+1})$, an invertible
+mixture of independent components of which at most one is Gaussian. By the
+identifiability theorem of linear independent component analysis
+\citep{comon1994independent}, any matrix $C$ for which the components of
+$CBe_{t+1}$ are independent satisfies $CB=PD$ with a permutation $P$ and an
+invertible diagonal $D$. Hence $Cy_t=PDz_t$, up to the mean of $x_t$ if the
+data are centred. Permuting and rescaling variables relabels
+the parents of each mechanism without adding or removing one. A
+strictly increasing map of $z^i_{t+1}$ leaves its PIT unchanged and a strictly
+decreasing one maps $u$ to $1-u$.
+\end{proof}
+
+The payoff $g_2$ of Section~\ref{sec:egate} is invariant under
+$u\mapsto1-u$ and $g_1$ only changes sign, so a gate on a recovered variable
+faces the same testing problem as a gate on the true one. The proposition has
+three limits. It needs non-Gaussian noise. It covers linear mixing; for
+nonlinear mixing, innovation-based identifiability needs further conditions
+\citep{morioka2021independent}. And it excludes edges within a time step: if
+such effects are present, the innovations of different variables are mixed as
+well, and the method returns the coordinates along which independent noise
+enters, which need not be the original variables. For pixels, a frozen visual
+encoder such as DINOv2 \citep{oquab2024dinov2} could supply $x_t$, but we do not
+evaluate that case.
+
 \subsection{The e-gate}\label{sec:egate}
 
 The e-gate converts each observed transition into evidence about each
 mechanism's validity. Let $F^i_t$ denote the predictive distribution that
-mechanism $i$ stated for $z^i_{t+1}$ (the piecewise-linear distribution
-through its quantiles), and let
+mechanism $i$ stated for $z^i_{t+1}$ given its realized parents (the
+piecewise-linear distribution through its quantiles), and let
 \begin{equation}\label{eq:pit}
 u^i_t \;=\; F^i_t\bigl(z^i_{t+1}\bigr)\in(0,1)
 \end{equation}
@@ -576,44 +669,84 @@ value one, so the composite gate inherits the same bound.
 
 \begin{proposition}[Tolerance required by finite calibration]
 \label{prop:calib}
-Let the raw PIT of a mechanism have continuous conditional distribution
-function $H_t$ given $\mathcal{F}_{t-1}$, let the $n$ calibration PITs be
-independent with continuous distribution function $H$, independent of the
-deployment stream, and suppose $\sup_x\lvert H_t(x)-H(x)\rvert\le\eta$ for
-all $t$. For $\beta\in(0,1)$ set
-\[
-\rho_n=\sqrt{\frac{\log(2/\beta)}{2n}}+\frac{1}{n+1}+\eta .
-\]
-Then, with probability at least $1-\beta$ over the calibration set, the
-recalibrated PITs satisfy
-$\lvert\E[g_1\mid\mathcal{F}_{t-1}]\rvert\le2\rho_n$ and
-$\lvert\E[g_2\mid\mathcal{F}_{t-1}]\rvert\le3\rho_n$ for all $t$. A gate with
-$\varepsilon\ge3\rho_n$ therefore alarms on a valid mechanism with
-probability at most $\delta+\beta$ over its entire lifetime.
+Number the $n$ calibration steps and the deployment steps consecutively. Let
+the raw PIT at step $t$ have a continuous conditional distribution function
+$H_t$ given $\mathcal{F}_{t-1}$, and suppose there is one continuous and
+strictly increasing distribution function $H$ with
+$\sup_x\lvert H_t(x)-H(x)\rvert\le\eta/2$ at every calibration and deployment
+step. Let $U_{(1)}\le\dots\le U_{(n)}$ be the order statistics of $n$
+independent uniform variables, $U_{(0)}=0$, $U_{(n+1)}=1$, and for
+$j\in\{1,2\}$ let
+\begin{equation}\label{eq:bias}
+B_j=\sum_{k=0}^{n}\bigl(U_{(k+1)}-U_{(k)}\bigr)\,\bar g_{j,k},
+\qquad
+\bar g_{j,k}=(n+1)\int_{k/(n+1)}^{(k+1)/(n+1)}g_j(v)\,\mathrm{d}v .
+\end{equation}
+Let $\varepsilon_{n,\beta}$ be the $1-\beta$ quantile of
+$\max_j\lvert B_j\rvert$, which depends on $n$ and $\beta$ only. Then, with
+probability at least $1-\beta$ over the calibration set, the recalibrated
+PITs satisfy $\lvert\E[g_j\mid\mathcal{F}_{t-1}]\rvert\le
+\varepsilon_{n,\beta}+3\eta$ for both payoffs and all $t$. A gate with
+$\varepsilon\ge\varepsilon_{n,\beta}+3\eta$ therefore alarms on a valid
+mechanism with probability at most $\delta+\beta$ over its entire lifetime.
+For $\eta=0$, no smaller tolerance bounds both payoffs with probability
+$1-\beta$.
 \end{proposition}
 
 \begin{proof}
-Let $\hat H$ be the empirical distribution function of the calibration
-PITs. By the Dvoretzky--Kiefer--Wolfowitz inequality with Massart's
-constant \citep{massart1990tight},
-$\sup_x\lvert\hat H(x)-H(x)\rvert\le\sqrt{\log(2/\beta)/(2n)}$ with
-probability at least $1-\beta$. Work on this event. The recalibrated value
-is $v=(n\hat H(u)+R)/(n+1)$, so $\lvert v-\hat H(u)\rvert\le1/(n+1)$, and
-hence $\lvert v-H_t(u)\rvert\le\rho_n$. Conditionally on
-$\mathcal{F}_{t-1}$ the variable $H_t(u)$ is uniform, so the conditional
-distribution function $F_v$ of $v$ satisfies
-$\sup_x\lvert F_v(x)-x\rvert\le\rho_n$. Integration by parts gives
-$\lvert\E g(v)-\int_0^1g\rvert\le\rho_n\,\mathrm{TV}(g)$, where
-$\mathrm{TV}(g_1)=2$ and $\mathrm{TV}(g_2)=3$ are total variations on
-$[0,1]$. Proposition~\ref{prop:validity} and a union bound over the
-calibration event finish the proof.
+Let $u_1,\dots,u_n$ be the calibration PITs, $u_t$ a deployment PIT, and $K$
+the number of calibration PITs below $u_t$. The recalibrated value is
+$v=(K+R)/(n+1)$, so averaging over $R$ gives
+$\E[g_j(v)\mid K]=\bar g_{j,K}$. Put $V_s=H_s(u_s)$ for every step $s$.
+Given $\mathcal{F}_{s-1}$ each $V_s$ is uniform, so $V_1,\dots,V_n$ are
+independent uniform variables and $V_t$ is uniform given
+$\mathcal{F}_{t-1}$, which contains the calibration set.
+
+Let $K^\circ(x)$ be the number of $V_1,\dots,V_n$ below $x$. For $\eta=0$ we
+have $V_s=H(u_s)$, and since $H$ is strictly increasing, $K=K^\circ(V_t)$.
+Given the calibration set, $K=k$ then has probability $V_{(k+1)}-V_{(k)}$, so
+the conditional mean of $g_j$ is distributed as $B_j$, jointly in $j$. This
+settles the case $\eta=0$, including the last claim.
+
+In general $\lvert V_s-H(u_s)\rvert\le\eta/2$, and comparing $H(u_s)$ with
+$H(u_t)$ gives $K^\circ(V_t-\eta)\le K\le K^\circ(V_t+\eta)$. Write
+$k\mapsto\bar g_{j,k}$ as the sum of a nondecreasing function $a$ and a
+nonincreasing function $b$ whose total variations add up to at most
+$\mathrm{TV}(g_j)\le3$. Then
+\[
+\bar g_{j,K}-\bar g_{j,K^\circ(V_t)}\le
+\bigl[a(K^\circ(V_t+\eta))-a(K^\circ(V_t))\bigr]
++\bigl[b(K^\circ(V_t-\eta))-b(K^\circ(V_t))\bigr].
+\]
+For a monotone function $f$ on the real line,
+$\int_0^1\lvert f(x\pm\eta)-f(x)\rvert\,\mathrm{d}x\le\eta\,\mathrm{TV}(f)$, so
+the right-hand side has conditional mean at most $3\eta$. The lower bound is
+symmetric.
+Proposition~\ref{prop:validity} and a union bound over the calibration event
+finish the proof.
 \end{proof}
+
+The quantile $\varepsilon_{n,\beta}$ is computed once by simulating uniform
+order statistics; we use $20{,}000$ draws and a conservative order statistic.
+Fixing calibration-conditional validity by simulating a distribution-free law
+is an established device for conformal $p$-values \citep{bates2023testing}.
+Here it is applied to the mean of the payoff, which is the only quantity the
+martingale needs. A Dvoretzky--Kiefer--Wolfowitz (DKW) band
+\citep{massart1990tight} instead controls the whole distribution function and
+yields $3\bigl(\sqrt{\log(2/\beta)/(2n)}+1/(n+1)\bigr)$ through a
+total-variation argument. At $\beta=0.05$ and $n=1000$ this is $0.132$,
+against $\varepsilon_{n,\beta}=0.037$.
 
 The term $\eta$ collects everything that recalibration cannot repair: a
 mechanism that is right on average but wrong in parts of its input space
-has $\eta>0$ however large $n$ is. For $\eta=0$ and $\beta=0.05$, the
-tolerance $\varepsilon=0.3$ used in Section~\ref{sec:rq2} requires roughly
-$200$ calibration transitions, and $\varepsilon=0.1$ roughly $1{,}700$.
+has $\eta>0$ however large $n$ is. The hypothesis allows dependent
+calibration data, because it bounds the conditional law at every step. In our
+experiments with learned mechanisms $\eta$ dominates. With the $2{,}400$
+calibration transitions of the wind tunnel the sampling part is only $0.024$,
+so $\varepsilon=0.3$ is a margin for $\eta\approx0.09$, that is, for
+conditional distribution functions that stay within about $0.05$ of a common
+one. It is chosen by the user, and
+neither the proposition nor the calibration set certifies it.
 
 \begin{proposition}[Detection delay]\label{prop:delay}
 Suppose that after an unannounced change the payoffs are independent and
@@ -701,43 +834,52 @@ $\hat X^i_t$ for the inputs that the learned masks admit.
 \begin{proposition}[Localization with a learned graph]\label{prop:local}
 Let the environment be causally sufficient, let a shift replace the
 mechanisms in a set $S$ only, and let $i\notin S$. Suppose that
-$\hat X^i_t$ contains no contemporaneous descendant of $z^i_{t+1}$ and that
-the stated distribution of mechanism $i$ was within sup-distance $\eta/2$ of
-the conditional law of $z^i_{t+1}$ given $\hat X^i_t$ before the shift, at
-all inputs visited after it.
+$\hat X^i_t$ contains no contemporaneous descendant of $z^i_{t+1}$, and let
+$\mathcal{F}_t$ contain the past of all variables.
 \begin{enumerate}
-\item \emph{Extra parents are harmless.} If $\hat X^i_t\supseteq X^i_t$, the
-conditional law of $z^i_{t+1}$ given $\hat X^i_t$ is the same before and
-after the shift, so with $\varepsilon\ge3\rho_n$ gate $i$ alarms with
-probability at most $\delta+\beta$ over the entire deployment.
-\item \emph{Missing parents leak.} If the learned inputs omit a set $U$ of
-true causes, this conditional law can move by up to
+\item \emph{Extra parents are harmless.} Let $\hat X^i_t\supseteq X^i_t$, and
+let the stated distribution of mechanism $i$ be within sup-distance $\eta/2$
+of $p_i(\cdot\mid X^i_t)$ at all inputs visited during calibration and
+deployment. Then gate $i$ with $\varepsilon\ge\varepsilon_{n,\beta}+3\eta$
+alarms with probability at most $\delta+\beta$ over the entire deployment,
+before and after the shift.
+\item \emph{Missing parents leak.} Let the learned inputs omit a set $U$ of
+true causes, and let the stated distribution be within sup-distance $\eta/2$
+of $\int p_i(\cdot\mid\hat x,u)\,Q(\mathrm{d}u\mid\hat x)$ for some reference
+law $Q$ of the omitted causes. Let
 \[
-\kappa_i=\sup_{\hat x}\,
-\mathrm{d}_{\mathrm{TV}}\bigl(P^{\mathrm{post}}(U\mid\hat X^i_t=\hat x),\,
-P^{\mathrm{pre}}(U\mid\hat X^i_t=\hat x)\bigr),
+\kappa_i=\sup\,\mathrm{d}_{\mathrm{TV}}\bigl(
+P(U_t\in\cdot\mid\hat X^i_t,\mathcal{F}_t),\,Q(\cdot\mid\hat X^i_t)\bigr),
 \]
-and the guarantee of part 1 holds with $\varepsilon\ge3(\rho_n+\kappa_i)$.
+with the supremum over all calibration and deployment steps and all
+histories. Then the guarantee of part 1 holds with
+$\varepsilon\ge\varepsilon_{n,\beta}+3\eta+6\kappa_i$.
 \end{enumerate}
 \end{proposition}
 
 \begin{proof}
 Predictions are conditioned on the realized inputs, never on imagined ones.
 By the causal Markov property $z^i_{t+1}$ is independent of its other
-non-descendants given $X^i_t$, and $\hat X^i_t$ contains only
-non-descendants, so in part 1 the law of $z^i_{t+1}$ given $\hat X^i_t$ is
-the mechanism $p_i(\cdot\mid X^i_t)$ itself, which the shift leaves
-unchanged. Its raw PIT therefore has a conditional distribution function
-within $\eta/2$ of uniform, during calibration and after the shift alike, so
-$\sup_x\lvert H_t(x)-H(x)\rvert\le\eta$ and Proposition~\ref{prop:calib}
-applies. In part 2 the
-conditional law is
-$\int p_i(\cdot\mid\hat x,u)\,\mathrm{d}P(u\mid\hat x)$ with the same
-integrand before and after the shift. Two mixtures of the same family
-differ in total variation, hence in sup-distance, by at most the total
-variation between their mixing laws, which is at most $\kappa_i$. Adding
-$\kappa_i$ to $\eta$ in Proposition~\ref{prop:calib} gives the claim.
+non-descendants given $X^i_t$. In part 1 the inputs $\hat X^i_t$ and the
+history contain only non-descendants, so the law of $z^i_{t+1}$ given both is
+$p_i(\cdot\mid X^i_t)$, which the shift leaves unchanged. The raw PIT
+therefore has a conditional distribution function within $\eta/2$ of the
+uniform one at every step, and Proposition~\ref{prop:calib} applies with $H$
+uniform. In part 2 the law of $z^i_{t+1}$ given $\hat X^i_t$ and the history is
+$\int p_i(\cdot\mid\hat x,u)\,P(\mathrm{d}u\mid\hat x,\mathcal{F}_t)$. It and
+the reference mixture have the same integrand, so they differ in total
+variation, hence in sup-distance, by at most $\kappa_i$. The conditional
+distribution function of the PIT is then within $\eta/2+\kappa_i$ of the
+uniform one, and Proposition~\ref{prop:calib} applies with $\eta+2\kappa_i$ in
+place of $\eta$.
 \end{proof}
+
+The history in the definition of $\kappa_i$ matters. A shift upstream can
+raise $\kappa_i$ by moving the law of an omitted cause, but $\kappa_i$ can be
+large without any shift: when the omitted cause is persistent, its past value
+leaves a trace in earlier residuals of mechanism $i$, successive PITs are
+dependent, and the gate reports a mechanism that is incomplete although
+nothing has changed.
 
 The proposition also shows where contemporaneous edges enter. If $z^j$
 drives $z^i$ within one step and the model omits that edge, a shift of
@@ -758,7 +900,7 @@ needed here because all gates observe the same trajectory.
 \end{remark}
 
 \begin{remark}
-Part 1 requires the stated distribution to be accurate at inputs visited
+Part 1 requires the stated distribution to be accurate also at inputs visited
 \emph{after} the shift. A healthy mechanism can violate this when a shift
 elsewhere drives its inputs into regions that training did not cover. This
 extrapolation error is a real source of false alarms, and no recalibration
@@ -869,17 +1011,16 @@ recalibrators on held-out data
   \State execute $a_t$; observe $z_{t+1}$
   \For{$i=1,\dots,d$}
     \State $u\gets$ recalibrated PIT of $z^i_{t+1}$ under mechanism $i$
-    \State update $W^i$ by \eqref{eq:wealth} and $\lambda^i$ by
-    \eqref{eq:ons}
-    \If{$W^i\ge 1/\delta$} \Comment{anytime-valid local alarm}
+    \State update the copies $W^{i,(j)}$ by \eqref{eq:wealth}, their bets by
+    \eqref{eq:ons}, and $\bar W^i$ by \eqref{eq:mixgate}
+    \If{$\bar W^i\ge 1/\delta$} \Comment{anytime-valid local alarm}
       \State spawn $f_i^{(K_i+1)}$; few-shot refit on recent window;
       fresh gate
       \If{repeated alarms at $i$} local re-search over $A_{\cdot i}$
       \EndIf
     \EndIf
   \EndFor
-  \State every $T_{\mathrm{recal}}$ steps: refit recalibrators and restart
-  gates of gate-quiet mechanisms \Comment{sliding-holdout maintenance}
+  \State every $G$ steps: start a new wealth copy for every mechanism
 \EndFor
 \end{algorithmic}
 \end{algorithm}
@@ -937,17 +1078,13 @@ and thus routes around unhealthy mechanisms.}\label{fig:flow}
 
 \subsection{Benchmark, baselines, and protocol}
 
-The claims of this paper are claims about \emph{correctness}: that
-alarms respect a false-alarm guarantee, that they name the truly shifted
-mechanisms, that non-descendants of an intervention are untouched, and
-that adaptation repairs what broke and nothing else. Claims of this kind
-can only be scored against an environment whose causal structure, shift
-locations, and interventional ground truth are known exactly, which is
-why our primary testbed is synthetic by design rather than by
-convenience---the same diagnostic role that CausalWorld plays for
-robotic setups \citep{ahmed2021causalworld}, at a scale where every
-quantity of interest is computable in closed form. The environment is a
-nonlinear dynamic Bayesian network:
+The evaluation has two parts. Sections~\ref{sec:tolexp}
+to~\ref{sec:unknownexp} test the gate, the learned graph, and the monitored
+model against published methods on simulated networks, on recordings from a
+physical wind tunnel, and on a simulated robot. The remaining sections use a
+first-order synthetic benchmark on which interventional ground truth is
+known exactly, so that interventions, adaptation, and calibration can be
+scored directly. That benchmark is a nonlinear dynamic Bayesian network:
 $d=8$ variables, $m=3$ action coordinates, mechanisms
 $z^i_{t+1}=\rho_i z^i_t+\tanh(w_i^\top z_t^{\mathrm{pa}(i)}
 +c_i^\top a_t^{\mathrm{tg}(i)}+b_i)+\sigma\xi$ with edge weights bounded
@@ -973,12 +1110,9 @@ factorization rather than encoder quality---and a five-member
 probabilistic ensemble with trajectory sampling in the PETS tradition
 \citep{chua2018deep}. Against detection we compare the classical CUSUM
 procedure \citep{page1954continuous} run per variable on standardized
-residuals, granted \emph{oracle} tuning: its thresholds are set to the
-maximum statistic observed on a held-out null stream, the most
-favourable calibration a practitioner could perform, and one that CAIRN,
-which needs no tuning at all, must beat anyway. Ensemble disagreement
-with the same oracle thresholding tests the folk wisdom that epistemic
-uncertainty suffices for shift detection. A global e-gate over the
+residuals, with thresholds set to the maximum statistic observed on a
+held-out null stream. Ensemble disagreement with the same thresholding tests
+whether epistemic uncertainty suffices for shift detection. A global e-gate over the
 monolithic model---identical statistical machinery, no
 factorization---isolates the role of structure, and the CAIRN ablations
 (oracle graph as an upper bound; no invariance term) map each component
@@ -996,9 +1130,119 @@ interventions (dashed). The evaluation suite uses $d=8$ variables with
 in-degree two.}\label{fig:graph}
 \end{figure}
 
+\subsection{The gate alone}\label{sec:tolexp}
+
+We first isolate the test from the model. Each replicate draws its own
+reference set of $n=1{,}000$ standard normal scores and then a stream whose
+mean or scale changes either at the start or after $2{,}000$ steps.
+Conditional CTM \citep{shaer2026testing} is run with the authors' published
+code and the settings of their synthetic experiments, with a DKW level of
+$\beta=0.05$. Like our gate it keeps
+the reference set fixed, and like ours its guarantee is
+$\delta+\beta=0.10$ over an unbounded stream.
+
+\input{tables/tolerance}
+
+Table~\ref{tab:tolerance} separates the two changes we make. Replacing the
+DKW band by the exact tolerance is what matters for small changes: a mean
+shift of $0.2$ standard deviations is found in $96\%$ of the replicates,
+against $41\%$ for conditional CTM and $2\%$ for our own mixture gate with a
+DKW tolerance. The mixture over starting times matters for late changes: for
+a shift of $0.5$ after $2{,}000$ quiet steps, the median delay falls from
+$342$ steps with a single start to $159$. The mixture costs little when the
+change is immediate ($74$ against $64$ steps). Conditional CTM does not react
+to the change of scale, because its published bet is on the mean of the
+$p$-value only; this is a choice of payoff and not a property of its
+correction. These are changes in independent scores. On learned mechanisms
+the misspecification $\eta$ of Proposition~\ref{prop:calib} takes over, as
+the following sections show.
+
+\subsection{Learned graphs against causal-discovery methods}\label{sec:discovery}
+
+\paragraph{Setup}
+The benchmark of Section~\ref{sec:model} is extended to lags one and two and
+to four within-step edges among $d=8$ variables, with Gaussian or Laplace
+noise; a third setting keeps lag one only. Every method receives the same
+$40$ episodes of $100$ steps; in $10\%$ of the steps a random intervention sets
+one variable. The estimated graph is then fixed, the same mechanism
+class is refitted on it with the same nominal data, and the same gates
+monitor twelve streams, eight of which contain a sign flip in one mechanism
+at step $300$. Differences in localization are therefore due to the graph.
+
+Hyperparameters of all methods were chosen on three separate seeds by the
+mean of the edge $F_1$ scores, and are fixed for the ten reported seeds. We
+use the \texttt{tigramite} package for PCMCI. No public code was available to
+us for SC3D, the Gumbel--Sinkhorn SVAR, and the transformer method, and we
+implemented them from their papers; the differences are listed in the
+repository.
+
+%RESULTS-DISCOVERY
+
+\subsection{Wind-tunnel recordings}\label{sec:wind}
+
+\paragraph{Setup}
+The Causal Chambers wind tunnel is a physical device with a validated causal
+graph \citep{gamella2025chamber}. Its two long random-walk recordings consist
+of $32$ regimes of $10{,}000$ steps each. In a regime, hidden hardware
+parameters such as the hatch position, the resolution of a tachometer, or a
+reference voltage are changed. We withhold these parameters from every
+model, so that each change is an unannounced shift of the variables that the
+published graph lists as their children. The model has eleven sensor
+variables and four actuator inputs. Structure is learned on the nominal
+regimes of one recording and the model is deployed on the other. The
+deployment recording contributes its first, nominal regime for the
+regime-entry refit and for calibration ($2{,}400$ transitions), and each
+other regime is a test stream of $500$ nominal and $2{,}000$ changed steps.
+
+Conditional CTM and WATCH replace only the gate: they see the PITs of the
+same fitted mechanisms and the same calibration transitions, and each is run
+on the signed PIT and on its distance from one half, with the two wealths
+averaged. WATCH also receives the lagged state and the actions as covariates
+for its weights, and we list it without weights as well. StableRCA and tsDCI
+are offline methods. They are given the time of the change and the full
+window after it, which no online method has, and return a ranking of the
+variables. We had no access to code for WATCH, StableRCA, and tsDCI and
+implemented them from the papers; our tsDCI tests lagged coefficients only.
+CUSUM and ensemble thresholds are set on a separate nominal stretch.
+
+%RESULTS-WIND
+
+\subsection{Silent actuator faults on a simulated robot}\label{sec:cheetah}
+
+\paragraph{Setup}
+In HalfCheetah \citep{todorov2012mujoco} a fault multiplies the gear of one
+joint motor by $0.3$ from step $200$ on, so that a command produces less
+torque; no observation announces it. The model uses the $17$ standard
+observations and is trained on $60$ healthy episodes of $1{,}000$ steps under
+smooth random torques. The velocities of coupled joints change together
+within one simulation step, so within-step edges are allowed. The only
+constraint supplied is that a velocity may drive a position within a step but
+not the reverse, which is the integration order of the simulator. Each seed has two faults per motor
+and six healthy episodes. The true location of a fault is the velocity of the
+joint that the motor drives.
+
+%RESULTS-CHEETAH
+
+\subsection{Unknown state variables}\label{sec:unknownexp}
+
+\paragraph{Setup}
+Here the eight state variables of a first-order network with Laplace noise
+are not observed. The input is a $64$-dimensional random linear mixture of
+them plus noise of standard deviation $0.01$, and neither the variables nor
+their number are given. We compare the innovation-based recovery of
+Section~\ref{sec:variables} with IDOL \citep{li2025identification}, run with
+the authors' published code, with independent component analysis of the
+observations themselves, and with principal components. IDOL has no input for
+actions, so we append them to its observations and drop the latents that
+match them. It receives the dimension selected by the PCA rule. A CAIRN model
+is then trained on each representation, and single latent mechanisms are
+shifted.
+
+%RESULTS-UNKNOWN
+
 \subsection{Detection and localization (RQ2)}\label{sec:rq2}
 
-Table~\ref{tab:rq2} contains the headline result, aggregated over
+Table~\ref{tab:rq2} reports detection on this benchmark, aggregated over
 three independent benchmark seeds (fresh graphs, mechanisms, and data
 per seed); Figure~\ref{fig:egate} shows a representative episode.
 Across ten unannounced shift scenarios per seed (eight single-mechanism
@@ -1009,20 +1253,17 @@ null streams per seed they raise \emph{zero} false alarms on every
 seed, consistent with (and conservatively below) the guarantee of
 Proposition~\ref{prop:validity}, which the exact-null verification
 confirms independently at an alarm fraction of $0.0000$. The comparison
-detectors illustrate both classical failure modes. Oracle-tuned CUSUM is
-sometimes instantaneous but wildly inconsistent: its thresholds, tuned
-to zero false alarms on one null stream, produce a $0.50\pm0.09$
-per-gate false-alarm fraction on fresh null streams, and its
-localization $F_1$ of $0.69\pm0.12$ mixes perfect scenarios with
-complete misses. Ensemble disagreement names the wrong variables
+detectors have no such guarantee. CUSUM thresholds that give zero alarms on
+one null stream do not carry over: on fresh null streams half of the gates
+alarm ($0.50\pm0.09$), and the localization $F_1$ is $0.69\pm0.12$. A
+threshold tuned on more null data would do better, which is why the
+comparisons on real data below also match the false-alarm rates. Ensemble disagreement names the wrong variables
 ($F_1=0.29\pm0.06$) and false-alarms on half the gates. The global
 e-gate on the monolithic model---the ablation that removes
 structure---is the starkest contrast: running at the same tolerance, it
 never detects any of the ten shifts within the $900$-step window,
 because the evidence of one broken mechanism among eight is diluted
-below the tolerance when averaged across the whole model. Localization
-is therefore not a bonus on top of detection; at realistic tolerances,
-per-mechanism factorization is what makes detection possible at all.
+below the tolerance when averaged across the whole model.
 
 \begin{figure}[t]
 \centering
@@ -1164,68 +1405,7 @@ direction or the other. Evidence-triggered adaptation repaired exactly
 the broken mechanisms without interference, and evidence-proportional
 inflation kept imagined futures honest while stale.
 
-The road from the diagnostic benchmark to physical instantiations is
-short, and the ingredients are already in place
-(Figure~\ref{fig:realdata}). The actuator-damage scenario that our
-benchmark abstracts---one mechanism silently losing its gain---is
-literally available in standard robotic simulators: the top panel of
-Figure~\ref{fig:realdata} shows an episode of the DeepMind Control
-walker \citep{tassa2018deepmind} in which the right-knee actuator loses
-$95\%$ of its torque mid-episode, visible in the collapse of exactly one
-proprioceptive trace while its left counterpart keeps full range; each
-such trace is precisely what one CAIRN mechanism would own, and the
-asymmetry between them is precisely what the e-gates detect and
-localize. For pixel-based deployment the bottom panel demonstrates the
-frozen-encoder pathway on real street video from the KITTI dataset
-\citep{geiger2013vision}: pushing every frame through a frozen DINOv2
-encoder \citep{oquab2024dinov2} and projecting to a few principal
-components yields a smooth, low-dimensional latent stream extracted from
-raw video with no training at all, and it is over such streams---exactly
-as over the proprioceptive ones---that the factored mechanisms and their
-gates operate unchanged. Real-robot trajectory corpora such as DROID
-\citep{khazatsky2024droid} then provide the natural testbed for offline
-evaluation of PIT validity and calibration on real data.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/walker_strip.jpg}\\[4pt]
-\includegraphics[width=\textwidth]{figures/kitti_strip.jpg}
-\caption{The road to physical instantiations, illustrated with real
-data processed by our pipeline. Top: a DeepMind Control walker episode
-in which the right-knee actuator silently loses $95\%$ of its torque at
-the dashed line; one proprioceptive trace collapses while the others
-keep their range---a one-mechanism shift in the wild, and exactly the
-signature the e-gates localize. Bottom: real street video (KITTI)
-processed by the frozen-encoder pathway of Section~\ref{sec:model}:
-camera frames, the vehicle's measured state stream, and the first three
-principal components of frozen DINOv2 features per frame---a smooth
-latent state stream obtained from raw video without any training, over
-which CAIRN's mechanisms and gates operate unchanged.}
-\label{fig:realdata}
-\end{figure}
-
-Several limitations bound these claims, and we state them together with
-the conclusions they qualify. The primary instantiation is in state
-space; pixel-based instantiations are architecturally prepared through a
-frozen visual encoder, but not yet evaluated. The tolerance null makes
-approximation error unflaggable below $\varepsilon$ by design, and the
-sliding-holdout maintenance that keeps healthy gates quiet can absorb
-drifts below the tolerance; both are the operationally correct
-compromise, and both are stated on the tin. On raw long-horizon rollout
-accuracy the causal factorization brought no advantage in our
-multi-attractor benchmark, and the planning gains after adaptation,
-while directionally consistent, need many more evaluation episodes.
-Finally, the detection and localization results are aggregated over
-three independent benchmark seeds, while the remaining research
-questions report a single seed; full multi-seed intervals for every
-question, the robotic instantiations on
-CausalWorld and the DeepMind Control suite
-\citep{ahmed2021causalworld,tassa2018deepmind}, offline PIT-validity
-evaluation on real robot trajectories from DROID
-\citep{khazatsky2024droid}, and the financial-network instantiation in
-which do-queries answer contagion questions
-\citep{eisenberg2001systemic,battiston2012debtrank} are the immediate
-next steps of this program.
+%CONCLUSION-LIMITS
 
 \section*{Funding}
 This research did not receive any specific grant from funding agencies
