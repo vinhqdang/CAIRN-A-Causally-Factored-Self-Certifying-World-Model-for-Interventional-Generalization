@@ -265,3 +265,28 @@ if __name__ == "__main__":
             t0 = time.perf_counter()
             fn()
             print(f"PASS {name} ({time.perf_counter() - t0:.2f}s)")
+
+
+def test_average_shapes():
+    """One shape reproduces the plain diagnosis; with two shapes the set keeps
+    the true edge at every n when either shape is the right one."""
+    from cairn.diagnosis import average_shapes
+    rng = np.random.default_rng(0)
+    miss = 0
+    for r in range(200):
+        x = rng.normal(size=(150, 3))
+        C = x ** 2 - 1
+        F = C if r % 2 else x
+        u = norm.cdf(0.2 - 0.5 * F[:, 1] + 1.1 * rng.normal(size=150))
+        a, b = EdgeDiagnosis(3), EdgeDiagnosis(3)
+        out = False
+        for k in range(0, 150, 10):
+            a.update(u[k:k + 10], C[k:k + 10])
+            b.update(u[k:k + 10], x[k:k + 10])
+            out |= 1 not in average_shapes([a, b])[1]
+        miss += out
+        le, cs = average_shapes([a, b])
+        assert int(np.argmax(le)) == 1
+    le, cs = average_shapes([a])
+    assert np.allclose(le, a.log_evidence) and cs == a.confidence_set(0.05)
+    assert miss <= 10

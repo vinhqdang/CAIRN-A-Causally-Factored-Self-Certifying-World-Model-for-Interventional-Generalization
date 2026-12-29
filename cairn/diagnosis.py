@@ -190,6 +190,25 @@ class EdgeDiagnosis:
         return [j for j in range(self.J) if lm[j] >= thr]
 
 
+def average_shapes(diags, delta: float = 0.05):
+    """Diagnosis when the shape of a change is not known.
+
+    ``diags`` holds one :class:`EdgeDiagnosis` per shape (e.g. the learned
+    effect and the input itself) on the same samples and candidates.  Every
+    pair (edge, shape) is a hypothesis.  Returns the (J,) log evidence of the
+    edges, averaged over the shapes, and the edges kept in the confidence set:
+    those with at least one shape whose maximised likelihood reaches ``delta``
+    times the mean evidence of all pairs.
+    """
+    if len({d.J for d in diags}) != 1 or len({d.n for d in diags}) != 1:
+        raise ValueError("the shapes must share samples and candidates")
+    le = np.array([d.log_evidence for d in diags])
+    lm = np.array([d.log_max for d in diags]).max(axis=0)
+    thr = logsumexp(le) - np.log(le.size) + np.log(delta)
+    return (logsumexp(le, axis=0) - np.log(len(diags)),
+            [j for j in range(le.shape[1]) if lm[j] >= thr])
+
+
 def repair_quantiles(diag: EdgeDiagnosis, q, sd, C) -> np.ndarray:
     """Repaired standardised quantiles (N, 7):
 

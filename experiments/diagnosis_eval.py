@@ -4,6 +4,7 @@ Every attribution method sees the same PITs and the same candidate edges, the
 learned parents of the alarming node.  They differ only in the regressor and
 in the statistic:
 
+* ``mix``       evidence averaged over the two shapes below;
 * ``cut``       evidence with the learned effect of cutting an edge;
 * ``linear``    the same evidence with the standardized input instead;
 * ``ols``       largest |t| in a joint regression of the normal scores on the
@@ -29,13 +30,13 @@ from scipy import stats
 from scipy.special import gammaln
 from scipy.stats import norm
 
-from cairn.diagnosis import (EdgeDiagnosis, edge_effects, repair_quantiles,
+from cairn.diagnosis import (EdgeDiagnosis, average_shapes, edge_effects, repair_quantiles,
                              select_repair)
 from cairn.nominal_band import _WIDTHS, _monotone_losses, crc_select
 
 BUFFERS = (50, 100, 200, 400)
-ADDED = ("quad", "poly", "pairs", "gam")
-METHODS = ("cut", "linear", "ols", "quad", "poly", "pairs", "gam")
+ADDED = ("mix", "mix_covered", "mix_size", "quad", "poly", "pairs", "gam")
+METHODS = ("mix", "cut", "linear", "ols", "quad", "poly", "pairs", "gam")
 _TAU = torch.tensor([0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95])
 
 
@@ -114,13 +115,19 @@ def attribute(model, x, u, node, true_input, buffers=BUFFERS):
         if n < 10:
             continue
         r = {"n": n, "J": len(idx), "present": true_input in idx}
+        shapes = []
         for k, F in (("cut", C), ("linear", X)):
             dg = EdgeDiagnosis(len(idx))
+            shapes.append(dg)
             dg.update(u[:n], F[:n])
             cs = [idx[j] for j in dg.confidence_set(0.05)]
             r[k] = bool(idx[int(dg.best)] == true_input)
             r[k + "_covered"] = bool(true_input in cs)
             r[k + "_size"] = len(cs)
+        le, cs = average_shapes(shapes)
+        r["mix"] = bool(idx[int(np.argmax(le))] == true_input)
+        r["mix_covered"] = bool(true_input in [idx[j] for j in cs])
+        r["mix_size"] = len(cs)
         Z = np.c_[np.ones(n), X[:n]]
         V = np.linalg.pinv(Z.T @ Z)
         b = V @ Z.T @ y[:n]

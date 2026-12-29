@@ -112,7 +112,7 @@ def test_attribute_keeps_old_keys_and_values():
            "linear", "linear_covered", "linear_size", "ols"}
     new = {"quad", "poly", "pairs", "gam"}
     for r in rows:
-        assert set(r) == old | new
+        assert set(r) == old | new | {"mix", "mix_covered", "mix_size"}
         assert all(isinstance(r[k], bool) for k in new | {"cut", "linear", "ols"})
     # the old statistics are unchanged: recompute cut directly
     from experiments.diagnosis_eval import regressors
