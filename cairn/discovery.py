@@ -219,16 +219,24 @@ def pcmci(episodes, L, contemporaneous, alpha=0.01, pc_alpha=0.2,
         M[l - 1, :, :] = (graph[d:, :d, l] == "-->").astype(int)
 
     if contemporaneous:
-        pairs = []
+        pairs, directed = [], []
         for i in range(d):
             for j in range(i + 1, d):
                 gij, gji = graph[i, j, 0], graph[j, i, 0]
                 if gij == "-->":
-                    A[0, i, j] = 1
+                    directed.append((i, j))
                 elif gji == "-->":
-                    A[0, j, i] = 1
+                    directed.append((j, i))
                 elif gij in ("o-o", "x-x") or gji in ("o-o", "x-x"):
                     pairs.append((i, j))
+        # Conflicting orientation rules can leave a directed cycle: keep the
+        # stronger edges and drop the ones that would close it.
+        val = np.abs(res["val_matrix"][:, :, 0])
+        for i, j in sorted(directed, key=lambda e: -val[e]):
+            if _reaches(A[0], j, i):
+                info["n_cycle_dropped"] += 1
+            else:
+                A[0, i, j] = 1
         info["n_undirected"] = len(pairs)
         for i, j in pairs:
             if _reaches(A[0], j, i):
