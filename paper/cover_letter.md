@@ -28,8 +28,9 @@ includes recordings from a physical wind tunnel and a simulated robot with
 actuator faults. The file `response_to_reviewers.md` answers each comment.
 
 On a simulated robot with silent actuator faults, these gates are about as
-accurate as recent conformal tests calibrated by the same rule, and need less
-than a third of their delay. The manuscript also reports where CAIRN does not
+accurate as recent conformal tests with one threshold calibrated by the same
+rule, and need less than a third of their delay. The calibration is not tied to
+our test: a recent conformal test improves with it at least as much. The manuscript also reports where CAIRN does not
 win. A recent discovery method recovers graphs of the same quality, a linear
 effect diagnoses as well when influences are nearly linear, the diagnosis cannot
 name an edge that the learned graph misses, and in the wind

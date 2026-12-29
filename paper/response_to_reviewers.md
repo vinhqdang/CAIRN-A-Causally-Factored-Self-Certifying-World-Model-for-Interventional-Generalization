@@ -55,7 +55,7 @@ We added both.
 
 - **Wind tunnel (Causal Chambers).** Hidden hardware parameters change in
   recordings from a physical device. Structure is learned on one recording and
-  the model is deployed on another. CAIRN reaches an F1 of 0.73 and 0.74 in the
+  the model is deployed on another. CAIRN reaches an F1 of 0.74 and 0.71 in the
   two directions.
 - **HalfCheetah.** One of six motors silently loses torque. With nominal bands
   CAIRN reaches an F1 of 0.89.
@@ -65,12 +65,18 @@ ensemble disagreement (wind tunnel), StableRCA, and tsDCI. At their published
 thresholds the recent sequential tests raise many false alarms. For a fair
 comparison we also set their thresholds on the same nominal data as ours. On
 HalfCheetah one rule, conformal calibration on whole healthy episodes, sets every
-method. Conditional CTM and WATCH then reach 0.91 and 0.93, within the spread of our
-0.89, and need 354 and 444 steps where CAIRN needs 106. In the wind tunnel
-conditional CTM localizes slightly better than CAIRN with one tolerance (0.77 and
-0.76 against 0.73 and 0.74) but needs 1,286 and 1,100 steps where CAIRN needs 235
-and 170. The nominal bands work less well there, because only one healthy recording
-exists, and the paper says so.
+method. With one threshold each, conditional CTM and WATCH reach 0.91 and 0.93, within the
+spread of our 0.89, and need 358 and 444 steps where CAIRN needs 104. We also calibrated the
+other tests per mechanism. They then become as fast as CAIRN, with an F1 of 0.80 to 0.85
+(WATCH 0.73). If our bands are placed inside conditional CTM, it reaches 0.95 after 98 steps
+and is better than our own gate. The paper therefore presents the bands as a calibration layer
+for sequential tests and does not claim that our betting scheme is superior.
+
+In the wind tunnel scaled conditional CTM localizes slightly better than CAIRN with one
+tolerance (0.77 and 0.76 against 0.74 and 0.71) and needs 1,289 and 1,095 steps where CAIRN
+needs 456 and 383. A tolerance of the same kind makes conditional CTM about as fast as CAIRN. The
+nominal bands work less well there, because only one healthy recording exists, and the
+paper says so.
 
 In the wind tunnel the full chain is tested: the graph is learned, the gates
 raise alarms, and only the mechanisms that alarmed are refitted. On HalfCheetah
@@ -145,7 +151,8 @@ new. The new parts concern what a learned causal model makes possible.
 3. *Nominal bands.* Each mechanism has its own approximate null, and one width is
    calibrated on whole healthy episodes. The false-alarm probability of a further
    episode is then bounded even if the mechanisms are wrong. The earlier
-   guarantee assumed that they were right.
+   guarantee assumed that they were right. The bands do not depend on our test and improve
+   a recent conformal test as well.
 4. *Exact tolerance and learned graphs.* The tolerance that finite calibration requires
    replaces a band on the whole distribution function (0.037 instead of 0.132 at
    n = 1,000), and the localization result covers learned graphs and shows which graph
