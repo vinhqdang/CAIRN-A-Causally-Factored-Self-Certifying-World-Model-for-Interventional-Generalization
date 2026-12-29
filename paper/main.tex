@@ -391,9 +391,9 @@ close relatives, named above: change factors in AdaRL and FANS-RL, multiplicativ
 model-based diagnosis, tests of a variable given its parents in CIRCA and iSCAN, and martingale tests with a fixed calibration set. What is specific to
 CAIRN is that the learned edges serve as fault hypotheses with nonlinear shapes, without labelled
 domains, simulated faults, or a parametric process model, and that the null of each mechanism is
-calibrated on whole episodes. The factorization matters for the first step as well: a single
-e-gate over a monolithic model detects none of the localized shifts on the synthetic benchmark
-and $56$ of the $153$ in the wind tunnel, and cannot name a variable.
+calibrated on whole episodes. The factorization matters for the first step as well. On the robot, one network for all variables
+under the same monitor localizes faults with an $F_1$ of $0.64$, and the factored model with $0.91$ to $0.96$
+(Table~\ref{tab:structure}). The gain there comes from the causal order within a time step and not from sparsity.
 
 \section{The CAIRN world model}\label{sec:method}
 
@@ -1297,7 +1297,10 @@ of unchanged mechanisms that alarm on any stream. Values are means and standard 
 \emph{Matched} columns rescale each threshold so that at most $5\%$ of the gates alarm on the test streams without a change, which uses test labels.
 
 Nominal bands and edge diagnosis were developed after we had seen results of an earlier version, with one tolerance for all mechanisms,
-on the wind tunnel and the robot. Their constants were fixed on seeds that are not reported.
+on the wind tunnel and the robot. Their constants were fixed on seeds that are not reported. The use of two shapes per edge was
+decided later, on seeds $100$ to $105$ of the simulated systems, after the learned effect alone had been compared with linear effects. We therefore ran everything again on new seeds once all
+settings were fixed: seeds $6$ to $10$ of the robot, with a weaker fault that had not been tried before (Table~\ref{tab:structure}), and seeds $10$ to $19$ of the systems for
+edge diagnosis (Tables~\ref{tab:edge}--\ref{tab:repair}). The wind tunnel has no further recordings, so its results remain exploratory.
 
 \begin{figure}[t]
 \centering
@@ -1489,12 +1492,13 @@ grid keeps the nominal stretch quiet in two of three runs, and the largest one m
 choice, for CAIRN as well. With thresholds matched on test labels no method leads in both directions: scaled conditional CTM has
 $0.74$ and $0.77$, CAIRN with the tuned tolerance $0.71$ and $0.65$, and CUSUM $0.37$ and $0.73$.
 
-The nominal bands do not help here. The device has one nominal stretch and no
-separate episodes. We take centres and spreads from the $2{,}400$ calibration
-transitions, cut into six blocks of $400$, and the width from the single stretch that also
-sets the tolerance, so nothing can be certified. With widths between $4$ and
-$12$ the $F_1$ is $0.57$ and $0.63$, below that of one tolerance. Six blocks give a poor estimate of the spread, and some bands become so wide
-that they hide a change. Bands should be used when whole nominal episodes are
+\input{tables/wind_structure}
+
+The nominal bands do not help here (Table~\ref{tab:windstructure}). The device has one nominal stretch and no
+separate episodes. We cut the $2{,}000$ tuning steps into four blocks of $300$, which give centres and spreads, and use the
+other $800$ for the width, so nothing can be certified. The bands are faster than one tuned tolerance ($200$ against $456$ steps, and $78$ against $381$),
+but alarm on $5\%$ and $13\%$ of the gates without a change, and their $F_1$ is lower ($0.55$ against $0.77$, and $0.65$ against $0.71$).
+Four short blocks do not show how much healthy behaviour varies between regimes. Bands should be used when whole nominal episodes are
 available, and one tolerance otherwise. We state this advice after having seen
 both results.
 
@@ -1514,15 +1518,13 @@ wrong ones. On this device CAIRN is thus not the best way to learn the graph,
 and a missing edge is the more harmful error for localization. We have not run
 the monitor on the PCMCI graph.
 
-Two of our own components help less here than in the simulations. We compare them at $\varepsilon=0.3$ (Table~\ref{tab:windmore}). The gate
+Two of our own components help less here than in the simulations. The gate
 with a single start has a higher $F_1$ in one direction and an equal one in
-the other. The mixture is faster ($234$ against $314$ steps, and $170$
-against $244$), at the price of slightly more alarms on healthy gates. Gates
-on the full graph reach nearly the same $F_1$ as those on the learned graph,
-with more healthy alarms ($0.14$ against $0.09$, and $0.23$ against $0.14$).
-Extra parents are thus not entirely free once a shift moves them outside the
-training range. The single gate on the monolithic model raises no false alarm
-but detects only $14$ of the $78$ shifts in one direction and $42$ of $75$ in
+the other (Table~\ref{tab:windmore}, $\varepsilon=0.3$). The mixture is faster ($234$ against $314$ steps, and $170$
+against $244$), at the price of slightly more alarms on healthy gates. The learned graph gives a moderate gain. With a tolerance tuned for each model, it has an $F_1$ of $0.77$ and $0.71$,
+the full graph $0.71$ and $0.68$, and one network for all variables $0.63$ and $0.66$. The healthy alarms fall in the same order, from
+$0.11$ and $0.21$ for the single network to $0.05$ and $0.06$. Three seeds on the same recordings do not support a test. A single gate that receives the scores of all variables of the
+single network raises no false alarm, but detects only $12$ of the $78$ shifts in one direction and $42$ of $75$ in
 the other, and it cannot name a variable.
 
 StableRCA, which is told when the change happened, ranks a shifted variable
@@ -1582,11 +1584,24 @@ nominal episodes, as in the first group of Table~\ref{tab:cheetahmore}, the scal
 least half of the healthy episodes, since $17$ gates run in each; the tuned tolerance does so in $13\%$. With
 thresholds matched on the test streams no method exceeds an $F_1$ of $0.67$.
 
-The structure matters more here than in the wind tunnel (Table~\ref{tab:cheetahmore}). Without within-step edges
-the largest statistic belongs to the faulty joint in $67\%$ of the faults
-instead of $95\%$ at the same tolerance $\varepsilon=0.2$, because the fault reaches coupled joints within the same
-simulation step; with a full lagged graph the figure is below $50\%$. Neither
-offline method finds the faulty joint reliably on this system.
+Neither offline method finds the faulty joint reliably on this system.
+
+\input{tables/structure}
+
+\paragraph{New seeds, a weaker fault, and the role of the structure}
+Table~\ref{tab:structure} repeats the comparison on five new seeds, with all settings fixed. (The first block has the seeds of Table~\ref{tab:cheetah}. Its values differ
+slightly because the randomization of the PIT was drawn anew.) The bands reach $0.96$ after $103$ steps, and conditional CTM with
+one threshold $0.89$ after $457$. The bands thus keep their advantage in speed. The gap widens when the motor keeps $60\%$ of its torque. The bands then find the fault
+with an $F_1$ of $0.74$, conditional CTM with one threshold with $0.19$, and one tolerance for all mechanisms almost never,
+since the effect of the fault is smaller than the tolerance. Conditional CTM with bands has $0.76$. The spread is large at this gain: in one of the first five seeds the bands had a width of
+$12$ and missed every weak fault. A healthy episode raised an alarm in one of $60$ cases.
+
+The model decides whether the right joint is named. The largest statistic belongs to the faulty joint in all faults with torque
+$0.3$ when the model has within-step edges, and in $38\%$ to $70\%$ when it has only lagged edges, a full lagged graph, or one network for all
+variables. Their $F_1$ stays near $0.64$, because a fault reaches the coupled joints within the same simulation step and
+several gates alarm together. What helps is the order within the step and not the sparsity. A model with all lagged edges and all within-step edges that
+agree with the learned order does at least as well as the pruned graph ($0.96$ and $0.99$ against $0.91$ and $0.96$). This fits the effect of graph errors
+above: an extra parent costs little, a missing one a lot.
 
 \FloatBarrier
 \subsection{Which edge broke}\label{sec:edgeexp}

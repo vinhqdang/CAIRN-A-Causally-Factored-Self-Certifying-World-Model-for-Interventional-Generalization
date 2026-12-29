@@ -388,7 +388,9 @@ def wind_structure():
     write("wind_structure.tex", "Wind tunnel with different models under the "
           "same monitor. For the bands, centres and spreads come from four "
           "blocks of $300$ steps and the width from the remaining nominal "
-          "steps, all disjoint from the recalibration data. Columns as in "
+          "steps, all disjoint from the recalibration data. The random draws of "
+          "the PIT differ from those of Table~\\ref{tab:wind}, which changes "
+          "$F_1$ by up to $0.03$ for the same model. Columns as in "
           "Table~\\ref{tab:wind}.", "tab:windstructure", "lcccccccc",
           r" & \multicolumn{4}{c}{deployed on \texttt{single}} & "
           r"\multicolumn{4}{c}{deployed on \texttt{multi}} \\" "\n"
