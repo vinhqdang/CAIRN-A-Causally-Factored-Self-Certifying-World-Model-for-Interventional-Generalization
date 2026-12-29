@@ -227,3 +227,5 @@ paper/*.blg
 paper/*.toc
 results/rerun_*.log
 results/zoo_seed*.pt
+data/
+MUJOCO_LOG.TXT

@@ -343,15 +343,48 @@ in calibration assessment is classical \citep{gneiting2007probabilistic},
 and our mechanism heads are quantile regressions trained with the
 pinball loss \citep{koenker1978regression}.
 
-Every one of these monitors, however, is \emph{external}: it watches a
-scalar summary of a model from outside and can at best raise a global
-alarm. The distinctive move in CAIRN is architectural internalization.
-There is one e-process per mechanism, its input is that mechanism's own
-predictive validity, and its wealth is not a dashboard number but a
-model parameter: it reweights the mechanism library, inflates exactly
-that mechanism's rollout uncertainty, triggers its refit, and arbitrates
-repair of its parent set. To our knowledge, no prior world model
-carries anytime-valid evidence inside its own transition function.
+Several recent works bring sequential monitoring closer to the question of
+\emph{where} a change occurred. E-detectors turn e-processes into
+nonparametric change detectors \citep{shin2023edetectors}, and our
+age-mixture gate builds on the same idea of combining processes with
+different starting times. Hore and Ramdas construct conformal confidence
+sets for the stream that changed first among several streams
+\citep{hore2026distribution}, and Spertus et al.\ allocate betting capital
+across streams with a proximity graph \citep{spertus2026model}. Root-cause
+methods such as StableRCA compare conditional distributions between a
+normal and an anomalous sample \citep{lin2026stablerca}. These methods
+monitor given data streams or compare two given samples. In CAIRN, the
+monitored quantity is the conditional prediction of a learned mechanism, so
+a change that merely propagates downstream is not blamed on the variables
+it reaches, and the evidence feeds back into the model: it reweights the
+mechanism library, inflates that mechanism's rollout uncertainty, and
+triggers its refit. We do not claim the betting machinery itself as new.
+What we add to it is the analysis needed to run it on learned mechanisms:
+the tolerance required by finite calibration
+(Proposition~\ref{prop:calib}), a lifetime guarantee without restarts
+(Proposition~\ref{prop:mix}), and the effect of errors in the learned graph
+on localization (Proposition~\ref{prop:local}).
+
+\subsection{Causal discovery from time series}
+
+Structure learning from temporal data has a long history of its own,
+surveyed by Assaad et al.\ \citep{assaad2022survey}. Granger causality
+\citep{granger1969investigating} and its neural extension
+\citep{tank2021neural} test whether the past of one series helps to predict
+another. PCMCI \citep{runge2019detecting} and PCMCI$^+$
+\citep{runge2020discovering} use conditional independence tests designed
+for autocorrelated data, the latter including contemporaneous links.
+VAR-LiNGAM \citep{hyvarinen2010estimation} identifies contemporaneous
+directions from non-Gaussian noise, and DYNOTEARS
+\citep{pamfil2020dynotears} optimizes a penalized score under an acyclicity
+constraint. CAIRN learns its graph jointly with the mechanisms, but nothing
+downstream depends on that choice: any of these methods can supply the
+masks. When the causal variables themselves are unknown, temporal causal
+representation learning gives conditions under which they can be recovered
+from mixed observations, using independent innovations
+\citep{morioka2021independent}, nonstationarity
+\citep{yao2022temporally}, or observed intervention targets
+\citep{lippe2022citris}.
 
 \subsection{Positioning}
 
