@@ -58,25 +58,45 @@ def write(name, caption, label, cols, head, rows, star=False):
                 + "\n\\bottomrule\n\\end{tabular}}\n\\end{table}\n")
 
 
-ONLINE = [("cairn_eps0.1", r"CAIRN, $\varepsilon=0.1$"),
-          ("cairn_eps0.2", r"CAIRN, $\varepsilon=0.2$"),
-          ("cairn_eps0.3", r"CAIRN, $\varepsilon=0.3$"),
-          ("cairn_tuned", r"CAIRN, tuned $\varepsilon$"),
-          ("cairn_exact", r"CAIRN, $\varepsilon=\varepsilon_{n,\beta}$"),
-          ("cairn_single", r"CAIRN, single-start gate"),
-          ("dense_gates", "Gates on full graph"),
-          ("cctm", r"Conditional CTM \citep{shaer2026testing}"),
-          ("watch", r"WATCH \citep{prinster2025watch}"),
-          ("watch_unweighted", "Conformal test martingale"),
-          ("cusum", r"CUSUM \citep{page1954continuous}"),
-          ("ensemble", "Ensemble disagreement")]
+CTM = r"Conditional CTM \citep{shaer2026testing}"
+WATCH = r"WATCH \citep{prinster2025watch}"
+GROUPS = [("set on nominal data", [
+    ("cairn{}tuned", r"CAIRN, tuned $\varepsilon$"),
+    ("cairn{}exact_nominal", r"CAIRN, $\varepsilon_{n,\beta}$, scaled"),
+    ("cctm_nominal", CTM + ", scaled"),
+    ("watch_nominal", WATCH + ", scaled"),
+    ("watch_unweighted_nominal", "Conformal test martingale, scaled"),
+    ("cusum", r"CUSUM \citep{page1954continuous}"),
+    ("ensemble", "Ensemble disagreement")]),
+    ("as published", [
+        ("cairn{}exact", r"CAIRN, $\varepsilon=\varepsilon_{n,\beta}$"),
+        ("cctm", CTM), ("watch", WATCH),
+        ("watch_unweighted", "Conformal test martingale")])]
+WIND = [("cairn_eps0.1", r"CAIRN, $\varepsilon=0.1$"),
+        ("cairn_eps0.2", r"CAIRN, $\varepsilon=0.2$"),
+        ("cairn_eps0.3", r"CAIRN, $\varepsilon=0.3$"),
+        ("cairn_single", r"Single-start gate, $\varepsilon=0.3$"),
+        ("dense_gates", r"Gates on full graph, $\varepsilon=0.3$")]
 OFFLINE = [("stable_rca", r"StableRCA \citep{lin2026stablerca} (offline)"),
            ("ts_dci", r"tsDCI \citep{ruer2026root} (offline)")]
 
 
-def detector_rows(runs, d, names, rca):
+def detector_rows(runs, d, names, rca, sep):
+    """``names`` holds the variants of CAIRN with a fixed tolerance."""
     rows = []
-    for k, lab in names:
+    groups = [(t, [(k.format(sep), lab) for k, lab in g])
+              for t, g in GROUPS] + [("variants of CAIRN, fixed tolerance",
+                                      names)]
+    todo = [x for t, g in groups for x in [(None, t)] + g]
+    for k, lab in todo:
+        if k is None:
+            rows.append(r"\multicolumn{8}{l}{\quad\emph{Threshold or tolerance "
+                        + lab + r"}} \\" if "variants" not in lab else
+                        r"\multicolumn{8}{l}{\quad\emph{" + lab.capitalize()
+                        .replace("cairn", "CAIRN") + r"}} \\")
+            continue
+        if k not in runs[0]["streams"][0]["det"]:
+            continue
         a = [aggregate([s["det"][k] for s in o["streams"]], d) for o in runs]
         b = [aggregate([s["matched"][k] for s in o["streams"]], d)
              for o in runs]
@@ -92,7 +112,7 @@ def detector_rows(runs, d, names, rca):
     return rows
 
 
-HEAD = (r" & \multicolumn{5}{c}{own threshold} & "
+HEAD = (r" & \multicolumn{5}{c}{threshold as listed} & "
         r"\multicolumn{2}{c}{matched threshold} \\"
         "\n" r"\cmidrule(lr){2-6}\cmidrule(lr){7-8}" "\n"
         r"Method & $F_1$ & top-1 & delay & null alarms & healthy alarms "
@@ -106,9 +126,9 @@ def wind():
                        ("single", "trained on \\texttt{single}, deployed on "
                         "\\texttt{multi}")):
         runs = load(f"wind_{src}_L1_seed*.json")
-        rows += [r"\multicolumn{8}{l}{\emph{" + title.capitalize()
+        rows += [r"\multicolumn{8}{l}{\textbf{" + title.capitalize()
                  + r"}} \\"] + detector_rows(
-                runs, 11, ONLINE, load(f"rca_wind_{src}_seed*.json"))
+                runs, 11, WIND, load(f"rca_wind_{src}_seed*.json"), "_")
         if src == "multi":
             rows.append(r"\midrule")
     write("wind.tex", "Hidden parameter changes in the wind tunnel "
@@ -116,7 +136,9 @@ def wind():
           "gates that alarm on unshifted streams and the fraction of "
           "unshifted gates that alarm on all streams. The delay is the "
           "median over seeds of the median delay in steps, with missed "
-          "shifts counted as infinite. The matched columns rescale every "
+          "shifts counted as infinite. For the scaled tests one factor per run "
+          "raises the threshold until at most 5\\% of the gates alarm on the "
+          "nominal stretch that also sets the tolerance. The matched columns rescale every "
           "threshold so that at most 5\\% of the gates on unshifted test "
           "streams alarm, which uses test labels and favours detectors "
           "whose own thresholds are poor.", "tab:wind", "lccccccc", HEAD,
@@ -131,17 +153,11 @@ def cheetah():
                    ("dense_gates", "Gates on full lagged graph")):
         names += [(f"{m}|{e}", lab + rf", $\varepsilon={e}$")
                   for e in (0.1, 0.2, 0.3)]
-        if m == "cairn":
-            names.append(("cairn|tuned", r"CAIRN, tuned $\varepsilon$"))
-            names.append(("cairn|exact",
-                          r"CAIRN, $\varepsilon=\varepsilon_{n,\beta}$"))
-    names += [x for x in ONLINE
-              if x[0] in ("cctm", "watch", "watch_unweighted", "cusum")]
     write("halfcheetah.tex", f"Silent actuator faults on HalfCheetah "
           f"({len(runs)} seeds, twelve faults and six healthy episodes per "
           "seed). Columns as in Table~\\ref{tab:wind}.", "tab:cheetah",
           "lccccccc", HEAD, detector_rows(
-              runs, 17, names, load("rca_halfcheetah_seed*.json")))
+              runs, 17, names, load("rca_halfcheetah_seed*.json"), "|"))
 
 
 def adaptation():
@@ -228,6 +244,31 @@ def discovery():
               r"$F_1$ & healthy alarms & time (s)", rows)
 
 
+def wind_graph():
+    rows = []
+    for k, lab in [("cairn", "CAIRN"),
+                   ("cairn_wind", "CAIRN, graph used for monitoring")] + [
+            x for x in METHODS if x[0] not in ("cairn", "oracle", "full")]:
+        c = [lab]
+        for src in ("multi", "single"):
+            runs = load(f"windgraph_{src}_seed*.json")
+            if k not in runs[0]["methods"]:
+                break
+            c += [ms([o["methods"][k][q] for o in runs])
+                  for q in ("precision", "recall", "f1")]
+        else:
+            rows.append(" & ".join(c))
+    write("wind_graph.tex", "Actuator edges learned from the nominal regimes "
+          f"of the wind-tunnel recordings ({len(runs)} seeds; methods without "
+          "random elements show no spread), against the published graph of the "
+          "device.", "tab:windgraph", "lcccccc",
+          r" & \multicolumn{3}{c}{\texttt{multi}} & "
+          r"\multicolumn{3}{c}{\texttt{single}} \\" "\n"
+          r"\cmidrule(lr){2-4}\cmidrule(lr){5-7}" "\n"
+          r"Method & precision & recall & $F_1$ & precision & recall & $F_1$",
+          rows)
+
+
 def corruption():
     runs = load("corrupt_rich_seed*.json")
     rows = []
@@ -307,7 +348,8 @@ def tolerance():
 
 if __name__ == "__main__":
     failed = []
-    for f in (tolerance, wind, cheetah, adaptation, discovery, corruption, unknown):
+    for f in (tolerance, wind, cheetah, adaptation, discovery, wind_graph,
+              corruption, unknown):
         try:
             f()
             print("ok     ", f.__name__)
