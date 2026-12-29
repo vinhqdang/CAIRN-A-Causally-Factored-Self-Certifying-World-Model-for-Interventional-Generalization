@@ -11,6 +11,7 @@
 \usepackage{algorithm}
 \usepackage{algpseudocode}
 \usepackage{tikz}
+\usepackage{placeins}
 \usetikzlibrary{arrows.meta,positioning,fit,calc}
 
 \newif\ifanon
@@ -178,15 +179,14 @@ nonlinear shape, and a few dozen samples after the alarm often suffice to
 decide between them. The same calculation yields a repair that rescales the
 affected edge and needs no gradient step. The rest of the model is untouched.
 
-Our contributions are as follows.
+Our contributions are as follows. The first two are the main ones, and the others support them.
 \begin{enumerate}
 \item \emph{Edge diagnosis from the model's own causal edges.} After an alarm,
 every learned edge of the affected mechanism becomes a fault hypothesis whose
 shape is the nonlinear effect of cutting that edge. The evidence has a closed
 form and yields a ranking, a confidence set, and a repair without gradient
-steps. The set is valid at every sample size if the change rescales the learned
-effect of one edge and the normal scores of the residuals are Gaussian, a model that
-our pipeline meets only approximately. We
+steps. The set is valid at every sample size under two assumptions: the change rescales the learned
+effect of one edge, and the normal scores of the residuals are Gaussian. Our pipeline meets both only approximately. We
 characterize which edges can be told apart, and show that effects without a linear
 trace are visible to it and invisible to methods that re-estimate linear
 effects (Section~\ref{sec:edge}).
@@ -327,6 +327,16 @@ effect of cutting an edge takes the place of the parameter. Differences between 
 causal graphs can also be estimated directly from two samples of linear systems
 \citep{wang2018direct}, which is the idea behind tsDCI.
 
+A line of work in causal inference asks which mechanisms differ between two samples. Budhathoki et al.\
+attribute a change of the joint distribution to the conditional distributions of a given causal graph
+\citep{budhathoki2021why}. CIRCA names as root causes the variables whose distribution given their parents has
+changed \citep{li2022circa}, the criterion that our gates apply sequentially. iSCAN finds the shifted
+variables of nonlinear additive noise models from the score function of the pooled data, and then
+estimates which of their edges differ \citep{chen2023iscan}. Huang et al.\ locate the times at which
+the regression on the causal parents changes \citep{huang2024causalcp}. These methods work offline and fit models
+to samples from both sides of the change. CAIRN has a model of the healthy side only, tests each mechanism online, and tests
+hypotheses that this model supplies, so a few dozen samples after the change can be enough.
+
 Three recent works diagnose physical faults with a learned dynamics model and
 are closest to our second step. What-If Weights keeps a world model frozen and
 adapts it through a few coefficients, each attached to a package of weights that was
@@ -375,10 +385,10 @@ intervention targets \citep{lippe2022citris}.
 
 \subsection{Positioning}
 
-We looked for work that combines a learned causal world model with sequential tests
-of its mechanisms and with diagnosis of the edge that has changed, and found none. The parts have
+We are not aware of work that combines a learned causal world model with sequential tests
+of its mechanisms and with online diagnosis of the edge that has changed. The parts have
 close relatives, named above: change factors in AdaRL and FANS-RL, multiplicative faults in
-model-based diagnosis, and martingale tests with a fixed calibration set. What is specific to
+model-based diagnosis, tests of a variable given its parents in CIRCA and iSCAN, and martingale tests with a fixed calibration set. What is specific to
 CAIRN is that the learned edges serve as fault hypotheses with nonlinear shapes, without labelled
 domains, simulated faults, or a parametric process model, and that the null of each mechanism is
 calibrated on whole episodes. The factorization matters for the first step as well: a single
@@ -433,7 +443,7 @@ softplus-positive increments, and trained with the pinball loss
 \rho_\tau(u)=\max\{\tau u,\,(\tau-1)u\}.
 \end{equation}
 A variable that drifts or integrates another one is predicted as an
-increment. Rollouts visit the variables in a topological order of the
+increment. We choose these variables by hand from what is known about the system: the four barometers of the wind tunnel and the eight positions of the robot. Rollouts visit the variables in a topological order of the
 within-step slice and propagate samples drawn by inverting the
 piecewise-linear quantile function, so imagination is a distribution over trajectories and
 predictive intervals at every horizon come for free.
@@ -1170,7 +1180,7 @@ the adaptation experiments on the first-order benchmark use gates with a single
 start.
 
 \begin{algorithm}[t]
-\caption{CAIRN deployment loop}\label{alg:deploy}
+\caption{CAIRN deployment loop. The experiments evaluate its parts separately, apart from the chain from the gates to the diagnosis, which is run as a whole on HalfCheetah.}\label{alg:deploy}
 \begin{algorithmic}[1]
 \State \textbf{offline:} train $(q_\phi,\{f_i\},A,M)$ with
 \eqref{eq:train}; regime-entry refit; fit PIT
@@ -1273,6 +1283,20 @@ could obtain it and say below where we could not. All
 experiments run on a CPU, and every number regenerates from the published
 scripts.
 
+Detectors are scored per stream. Let $S$ be the set of variables whose mechanism has changed and $\hat S$ the set of
+variables whose gate alarms after the change. A gate that alarms before the change counts as a false positive, even
+if its variable changes later, and cannot be counted as a detection. The \emph{localization $F_1$} of a stream is
+$2\lvert\hat S\cap S\rvert/(\lvert\hat S\cap S\rvert+\mathrm{FP}+\lvert S\rvert)$, where $\mathrm{FP}$ counts
+the alarms before the change and those after it outside $S$. We average it over the streams with a change. \emph{Top-1} is the fraction of these streams in
+which the largest statistic after the change belongs to a variable in $S$; it needs no threshold. The \emph{delay} is the median
+number of steps from the change to the alarm over all changed mechanisms, where a missed one counts as infinite.
+\emph{Null alarms} are the fraction of gates that alarm on streams without a change, and \emph{healthy alarms} the fraction of gates
+of unchanged mechanisms that alarm on any stream. Values are means and standard deviations over seeds, and the delay is the median over seeds.
+\emph{Matched} columns rescale each threshold so that at most $5\%$ of the gates alarm on the test streams without a change, which uses test labels.
+
+Nominal bands and edge diagnosis were developed after we had seen results of an earlier version, with one tolerance for all mechanisms,
+on the wind tunnel and the robot. Their constants were fixed on seeds that are not reported.
+
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.62\textwidth]{figures/fig_graph.png}
@@ -1283,6 +1307,7 @@ interventions (dashed). The evaluation suite uses $d=8$ variables with
 in-degree two.}\label{fig:graph}
 \end{figure}
 
+\FloatBarrier
 \subsection{The gate alone}\label{sec:tolexp}
 
 We first isolate the test from the model. Each replicate draws its own
@@ -1310,6 +1335,7 @@ correction. These are changes in independent scores. On learned mechanisms
 the misspecification $\eta$ of Proposition~\ref{prop:calib} takes over, as
 the following sections show.
 
+\FloatBarrier
 \subsection{Learned graphs against causal-discovery methods}\label{sec:discovery}
 
 \paragraph{Setup}
@@ -1382,6 +1408,7 @@ limit. The full graph contains every true parent, but with lag one it lowers the
 localization $F_1$ from $0.94$ to $0.63$ (Table~\ref{tab:disc-first}), because a
 mechanism with many irrelevant inputs has to extrapolate after a shift.
 
+\FloatBarrier
 \subsection{Wind-tunnel recordings}\label{sec:wind}
 
 \paragraph{Setup}
@@ -1501,6 +1528,7 @@ first about as often as CAIRN does online ($0.92$ against $1.00$, and $1.00$
 against $0.96$).
 
 
+\FloatBarrier
 \subsection{Silent actuator faults on a simulated robot}\label{sec:cheetah}
 
 \paragraph{Setup}
@@ -1538,14 +1566,14 @@ This comparison gives the bands $34$ centres and spreads and every other test on
 therefore calibrates the others per mechanism as well, by the same rule on the same episodes. With one threshold per
 mechanism, conditional CTM, the unweighted martingale, and CUSUM are as fast as the bands ($99$ to $116$ steps). Speed
 thus comes from calibrating each mechanism separately and not from our bets. The $F_1$ of these tests is
-$0.80$ to $0.85$. This is lower than that of the bands on average, but not in every seed. With one tolerance per score, which is the band
-itself placed inside conditional CTM, that test reaches $0.95$ after $98$ steps and is more accurate than
+$0.80$ to $0.85$. This is lower than that of the bands on average, but not in every seed. With one tolerance per score, set by the same rule (the mean payoff offset plus a multiple of its spread over
+episodes), that test reaches $0.95$ after $98$ steps and is more accurate than
 our gate in all five seeds. We conclude that the band is the useful part, that it is better placed in the null than
 in the threshold, and that on this system the conformal test is the better carrier for it.
 
 With one tolerance for all
 mechanisms in place of the bands, the same calibration gives an $F_1$ of $0.79$ for $\varepsilon=0.2$ and $0.88$ for
-$\varepsilon_{n,\beta}$, with three to four times the delay. The chosen widths lie between $4$ and $12$. A
+$\varepsilon_{n,\beta}$, with $3.3$ and $4.5$ times the delay. The chosen widths lie between $4$ and $12$. A
 fixed width of $2$ (Table~\ref{tab:cheetahmore}) raises false alarms in half of the healthy episodes, and a width of $16$ misses
 most faults. If only the individual gates are kept below $5\%$ on
 nominal episodes, as in the first group of Table~\ref{tab:cheetahmore}, the scaled sequential tests alarm in at
@@ -1558,6 +1586,7 @@ instead of $95\%$ at the same tolerance $\varepsilon=0.2$, because the fault rea
 simulation step; with a full lagged graph the figure is below $50\%$. Neither
 offline method finds the faulty joint reliably on this system.
 
+\FloatBarrier
 \subsection{Which edge broke}\label{sec:edgeexp}
 
 \paragraph{Setup}
@@ -1627,7 +1656,7 @@ ranks them first in $100\%$ and $80\%$ of the runs, the linear methods in at mos
 $0.97$ against $0.71$ and $0.70$ ($p=0.002$). With a learned graph this advantage is gone:
 $0.62$ against $0.66$ and $0.64$ (no significant difference). The two thermal edges
 are weak in healthy operation, and structure learning misses the heating edge in every run and the
-cooling edge in nine of ten. An edge that is not in the graph cannot be blamed. Among the edges that the graph contains, the
+cooling edge in $18$ of $20$ cases (two motors in ten runs). An edge that is not in the graph cannot be blamed. Among the edges that the graph contains, the
 learned effect finds $91\%$ and the linear variant $96\%$. Where equations or a wiring plan supply the parents, they
 should be used; otherwise the learned graph sets the limit of the diagnosis.
 
@@ -1648,6 +1677,7 @@ recognizes this and chooses the refit in most runs. The closed form is thus a re
 comparison on held-out data belongs to the method. The learned effect gives a lower loss than linear inputs and than a repair
 that ignores the edges in all systems and at all sample sizes.
 
+\FloatBarrier
 \subsection{Refits after an alarm on real and simulated systems}\label{sec:adaptreal}
 
 \input{tables/adaptation}
@@ -1655,12 +1685,13 @@ that ignores the edges in all systems and at all sample sizes.
 Table~\ref{tab:adapt} compares a refit of the suspected mechanisms with a refit
 of the whole model. The local refit repairs the shifted mechanisms as well as
 the full one. In the wind tunnel it changes only the mechanisms that alarmed at $\varepsilon=0.3$,
-a median of three out of eleven. In contrast to the synthetic benchmark of
+a median of one out of eleven when the model comes from the \texttt{multi} recording and four in the other direction. In contrast to the synthetic benchmark of
 Section~\ref{sec:rq3}, the full refit does not damage the healthy mechanisms:
 with $1{,}000$ samples there is enough data to fit all of them. On these
 systems the benefit of the local refit is that less has to be retrained, and
 not that interference is avoided.
 
+\FloatBarrier
 \subsection{Unknown state variables}\label{sec:unknownexp}
 
 \paragraph{Setup}
@@ -1701,6 +1732,7 @@ normally trained on far more data than our $60$ episodes of $200$ steps. The res
 that the variables need not be given when these assumptions hold; it does not
 show that they can be recovered from images.
 
+\FloatBarrier
 \section{Conclusion}\label{sec:conclusion}
 
 This paper asked how a learned world model can notice that one of its
@@ -1800,7 +1832,7 @@ does not find an increase of the pinball loss under permutation at level $10^{-3
 standardized residual and on its standardized absolute value. All gates start a new copy every
 $\Delta=25$ steps. Table~\ref{tab:hyper} lists what differs between the experiments.
 
-\begin{table}[t]
+\begin{table}[tbp]
 \centering
 \caption{Settings and nominal data of each experiment, in transitions unless noted. ``Steps'' are the optimization steps
 for the structure and for the final mechanisms. Calibration data serve for the PIT recalibration, tuning data for
@@ -1813,7 +1845,7 @@ Experiment & Hidden & $\gamma_1$ & Steps & Training & Pruning & Calibration & Tu
 Learned graphs (Sec.~\ref{sec:discovery}) & 48 & $5\times10^{-4}$ & 3000/3000 & $32\times100$ (graph), $20\times400$ (mechanisms) & $8\times100$ & $5\times400$ & none \\
 Wind tunnel (Sec.~\ref{sec:wind}) & 48 & $2\times10^{-4}$ & 4000/4000, 1500 at entry & nominal regimes; $5{,}000$ at entry & last nominal regime & 2400 & 2000 \\
 HalfCheetah (Sec.~\ref{sec:cheetah}) & 64 & $2\times10^{-4}$ & 2500/5000 & $60\times1000$ & $5\times1000$ & $5\times1000$ & $40\times1000$ \\
-Edge faults (Sec.~\ref{sec:edgeexp}) & 64 & $2\times10^{-4}$ & 2500/2500 & $20\times500$ & 2000 & 2000 & none \\
+Edge faults, two motors (Sec.~\ref{sec:edgeexp}) & 64 & $2\times10^{-4}$ & 2500/2500 & $20\times500$ & 2000 & 2000 & none \\
 Unknown variables (Sec.~\ref{sec:unknownexp}) & 48 & $5\times10^{-4}$ & 2000/2000 & $60\times200$ & not pruned & $10\times200$ & none \\
 \bottomrule
 \end{tabular}}
@@ -1829,6 +1861,7 @@ Tables~\ref{tab:windmore} and~\ref{tab:cheetahmore} complete Tables~\ref{tab:win
 
 \section{First-order benchmark with several regimes}\label{app:first}
 
+\FloatBarrier
 \subsection{Setup and training objective}
 
 This benchmark follows \eqref{eq:bench} with lag one, and adds mechanism shifts
@@ -1902,6 +1935,7 @@ is a smoothed-indicator coverage penalty on multi-step intervals,
 with $\sigma_s$ a temperature-$s$ sigmoid, so calibration is optimized
 during training.
 
+\FloatBarrier
 \subsection{Detection and localization}\label{sec:rq2}
 
 Table~\ref{tab:rq2} reports detection on this benchmark, aggregated over
@@ -1946,6 +1980,7 @@ alarm names exactly the variable whose physics changed.}
 
 \input{tables/rq2}
 
+\FloatBarrier
 \subsection{Interventional generalization}
 
 Table~\ref{tab:rq1} evaluates off-support do-queries ($\dt(z^i{=}\pm4)$, far
@@ -1965,6 +2000,7 @@ right, and not a smaller prediction error.
 
 \input{tables/rq1}
 
+\FloatBarrier
 \subsection{Localized adaptation}\label{sec:rq3}
 
 Table~\ref{tab:rq3} compares refits triggered by the gates with fine-tuning of
@@ -1990,6 +2026,7 @@ using it.
 
 \input{tables/rq3}
 
+\FloatBarrier
 \subsection{Calibration}
 
 Table~\ref{tab:rq4} reports the empirical coverage of nominal $90\%$ rollout
@@ -2015,6 +2052,7 @@ coverage without touching healthy variables.}\label{fig:inflation}
 
 \input{tables/rq4}
 
+\FloatBarrier
 \subsection{Structure recovery and regime diversity}
 
 Theory predicts that interventional diversity helps to identify the graph
@@ -2022,7 +2060,7 @@ Theory predicts that interventional diversity helps to identify the graph
 training regimes with the total number of episodes held fixed. We do not find a
 clear effect. The $F_1$ of the action targets rises with more regimes in one
 seed and is constant in the other two. The $F_1$ of the adjacency does not
-improve, and in one seed it falls from $0.91$ to $0.67$, possibly because each
+improve. On average it gets worse, from $0.89$ to $0.77$, possibly because each
 regime then has fewer episodes. Planning with these models gives similar
 returns for CAIRN and the monolithic model without a shift. After a shift the
 results vary so much between seeds and episodes that we draw no conclusion
@@ -2031,6 +2069,7 @@ from them.
 \input{tables/rq6}
 
 
+\FloatBarrier
 \bibliographystyle{elsarticle-num}
 \bibliography{references}
 

@@ -67,7 +67,7 @@ def rq1_table():
                    for h in (0, 2, 4)]
                 + [ms([x["desc_rmse"]["3"] for x in r]), ms(leak)]) + r" \\")
         rows.append(r"\midrule")
-    write("rq1.tex", r"""\begin{table}[t]
+    write("rq1.tex", r"""\begin{table}[tbp]
 \caption{Interventional generalization (RQ1), mean $\pm$ standard deviation
 over three benchmark seeds. Rollout RMSE of the model-mean trajectory against
 the true conditional mean under off-support do-interventions
@@ -118,7 +118,7 @@ def rq2_tables():
     null_rows.append(
         rf"Global e-gate (monolithic) & {glob}$^{{\ast}}$ & "
         rf"{gdelay} & undefined \\")
-    write("rq2.tex", r"""\begin{table}[t]
+    write("rq2.tex", r"""\begin{table}[tbp]
 \caption{Detection and localization (RQ2): mean $\pm$ standard deviation
 over """ + str(n_seeds) + r""" independent benchmark seeds, each aggregating
 ten unannounced mechanism-shift scenarios and three $6{,}000$-step
@@ -162,7 +162,7 @@ def rq3_table():
                      lab if key == "shifted" else "", key] + cells) + r" \\")
         rows.append(r"\midrule")
     head = " & ".join(f"$n{{=}}{c}$" for c in [0] + cps)
-    write("rq3.tex", r"""\begin{table}[t]
+    write("rq3.tex", r"""\begin{table}[tbp]
 \caption{Localized adaptation versus fine-tuning (RQ3): one-step median RMSE
 after an unannounced shift of the mechanism set $S$, against the number of
 post-shift samples $n$, on the shifted variables and on all variables. Median
@@ -200,7 +200,7 @@ def rq4_table():
                    ("post_adapt", "shift, after adaptation"),
                    ("ensemble", "shift, ensemble")):
         row(lab, "all", "shift", k, "cov90")
-    write("rq4.tex", r"""\begin{table}[t]
+    write("rq4.tex", r"""\begin{table}[tbp]
 \caption{Calibration (RQ4): empirical coverage of nominal $90\%$ rollout
 intervals by horizon, on the shifted variable and on all variables, mean
 $\pm$ standard deviation over three benchmark seeds.}\label{tab:rq4}
@@ -221,7 +221,7 @@ def rq6_table():
     rows = [" & ".join([str(n)] + [ms([x["scores"][j][q] for x in rs])
                                    for q in ("shd_A", "f1_A", "shd_M", "f1_M")])
             + r" \\" for j, n in enumerate(rs[0]["regime_counts"])]
-    write("rq6.tex", r"""\begin{table}[t]
+    write("rq6.tex", r"""\begin{table}[tbp]
 \caption{Structure recovery versus regime diversity (RQ6): structural Hamming
 distance and edge $F_1$ of the learned adjacency $A$ and action-target mask
 $M$, mean $\pm$ standard deviation over three benchmark

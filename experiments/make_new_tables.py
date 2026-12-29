@@ -52,7 +52,7 @@ def delay(v):
 def write(name, caption, label, cols, head, rows, star=False):
     body = "\n".join(r if r.startswith("\\") else r + r" \\" for r in rows)
     with open(os.path.join(OUT, name), "w") as f:
-        f.write("\\begin{table}[t]\n\\centering\n\\caption{" + caption
+        f.write("\\begin{table}[tbp]\n\\centering\n\\caption{" + caption
                 + "}\\label{" + label + "}\n\\resizebox{\\textwidth}{!}{%\n"
                 "\\begin{tabular}{" + cols + "}\n\\toprule\n" + head
                 + " \\\\\n\\midrule\n" + body
