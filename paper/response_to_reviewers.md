@@ -58,7 +58,8 @@ We added both.
   the model is deployed on another. CAIRN reaches an F1 of 0.74 and 0.71 in the
   two directions.
 - **HalfCheetah.** One of six motors silently loses torque. With nominal bands
-  CAIRN reaches an F1 of 0.89.
+  CAIRN reaches an F1 of 0.89, and 0.96 on five further seeds that were run after
+  all settings had been fixed.
 
 Both are compared with conditional conformal test martingales, WATCH, CUSUM,
 ensemble disagreement (wind tunnel), StableRCA, and tsDCI. At their published
@@ -67,10 +68,15 @@ comparison we also set their thresholds on the same nominal data as ours. On
 HalfCheetah one rule, conformal calibration on whole healthy episodes, sets every
 method. With one threshold each, conditional CTM and WATCH reach 0.91 and 0.93, within the
 spread of our 0.89, and need 358 and 444 steps where CAIRN needs 104. We also calibrated the
-other tests per mechanism. They then become as fast as CAIRN, with an F1 of 0.80 to 0.85
-(WATCH 0.73). If our bands are placed inside conditional CTM, it reaches 0.95 after 98 steps
-and is better than our own gate. The paper therefore presents the bands as a calibration layer
-for sequential tests and does not claim that our betting scheme is superior.
+other tests per mechanism. Conditional CTM, the unweighted martingale, and CUSUM then become as fast
+as CAIRN, with an F1 of 0.80 to 0.85; WATCH does not (0.73 after 352 steps). If our bands are
+placed inside conditional CTM, it reaches 0.95 after 98 steps and is better than our own gate. The
+paper therefore presents the bands as a calibration layer for sequential tests and does not claim
+that our betting scheme is superior.
+
+A new table shows what the causal model contributes. On the robot, one network for all variables
+under the same monitor reaches an F1 of 0.64, as does a model without within-step edges, and CAIRN
+0.91 to 0.96. The order of effects within a time step makes the difference. Sparsity does not.
 
 In the wind tunnel scaled conditional CTM localizes slightly better than CAIRN with one
 tolerance (0.77 and 0.76 against 0.74 and 0.71) and needs 1,289 and 1,095 steps where CAIRN
@@ -138,12 +144,15 @@ new. The new parts concern what a learned causal model makes possible.
    change rescales the learned effect of one edge and the residual scores are Gaussian. Our
    pipeline meets this only approximately, so the paper reports the coverage as an empirical
    result and gives an example in which the set fails. We also characterize which edges can be
-   told apart. When influences are even functions, the faulty edge is ranked first in 92% of the
-   cases after 100 samples, against 63% and 59% for methods based on linear effects. On a
-   simulation of two DC motors with known parents the figures are 97%, 71%, and 70%. With a
-   learned graph the advantage on the motors disappears, because the graph misses the weak
-   nonlinear edges. For nearly linear influences there is no advantage, and on the robot the
-   linear effect is better from 200 samples on. The paper reports all of this.
+   told apart. When influences are even functions, CAIRN ranks the faulty edge first in 87% of
+   the cases after 100 samples, against 62% and 60% for methods based on linear effects. On a
+   simulation of two DC motors with known parents the figures are 96%, 71%, and 69%. We also
+   compare with polynomial and additive regressions. They match CAIRN from about 100 samples on
+   where their basis fits, and need more samples otherwise. With a learned graph the advantage
+   on the motors disappears, because the graph misses the weak nonlinear edges. On the robot and
+   on actuator faults with measured wind-tunnel responses, simpler regressions rank better than
+   CAIRN. The confidence set, which the regressions do not provide, contained the true edge in at
+   least 98% of the cases in every system. The paper reports all of this.
 2. *Repair.* The same quantities rescale the affected edge without gradient steps.
    With 50 samples this is better than retraining in four of five systems. On the two motors
    the faults are too large for it and retraining is far better, so a comparison on held-out

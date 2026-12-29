@@ -1,43 +1,43 @@
 \begin{table}[tbp]
 \centering
-\caption{Which input edge of the alarming mechanism is at fault: fraction of faults for which the correct edge ranks first, against the number of samples used. The lower two rows of each block describe the confidence set of CAIRN.}\label{tab:edge}
+\caption{Which input edge of a faulty mechanism has changed: fraction of faults for which the correct edge ranks first, against the number of samples used. The mechanism is given, and all methods see the same scores and candidates. The last two rows of each block describe the confidence set of CAIRN.}\label{tab:edge}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccc}
 \toprule
 Method & $n=50$ & $n=100$ & $n=200$ & $n=400$ \\
 \midrule
-\multicolumn{5}{l}{\textbf{Monotone effects} (180 faults, 4.0 candidate edges on average)} \\
-CAIRN, learned edge effects & $0.95\pm0.05$ & $0.98\pm0.03$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
-Same evidence, linear inputs & $0.94\pm0.05$ & $0.98\pm0.03$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
-Re-estimated linear effects \citep{niggemann2026laplacediag} & $0.88\pm0.06$ & $0.98\pm0.04$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
+\multicolumn{5}{l}{\textbf{Monotone effects} (180 faults, mechanism given, chance 0.25)} \\
+CAIRN, both shapes & $0.96\pm0.05$ & $0.99\pm0.02$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
+\quad learned effect only & $0.96\pm0.05$ & $0.99\pm0.02$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
+\quad linear shape only & $0.95\pm0.06$ & $0.99\pm0.02$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
+Joint linear regression \citep{niggemann2026laplacediag} & $0.94\pm0.08$ & $0.99\pm0.02$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
+Cubic polynomial of each input & $0.93\pm0.06$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
+Quadratic and pairwise products & $0.91\pm0.05$ & $0.99\pm0.02$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
+Joint additive cubic regression & $0.84\pm0.10$ & $0.97\pm0.05$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
 \quad true edge in the 95\% set & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
-\quad edges in the set & $3.22\pm0.30$ & $1.91\pm0.38$ & $1.13\pm0.08$ & $1.01\pm0.02$ \\
+\quad edges in the set & $3.23\pm0.35$ & $1.81\pm0.34$ & $1.13\pm0.14$ & $1.01\pm0.02$ \\
 \midrule
-\multicolumn{5}{l}{\textbf{Even effects} (180 faults, 4.0 candidate edges on average)} \\
-CAIRN, learned edge effects & $0.86\pm0.14$ & $0.92\pm0.09$ & $0.93\pm0.09$ & $0.93\pm0.09$ \\
-Same evidence, linear inputs & $0.61\pm0.17$ & $0.63\pm0.14$ & $0.64\pm0.15$ & $0.69\pm0.10$ \\
-Re-estimated linear effects \citep{niggemann2026laplacediag} & $0.62\pm0.16$ & $0.59\pm0.12$ & $0.66\pm0.13$ & $0.68\pm0.10$ \\
-\quad true edge in the 95\% set & $0.93\pm0.09$ & $0.93\pm0.09$ & $0.93\pm0.09$ & $0.93\pm0.09$ \\
-\quad edges in the set & $3.11\pm0.24$ & $1.95\pm0.53$ & $1.49\pm0.40$ & $1.16\pm0.17$ \\
+\multicolumn{5}{l}{\textbf{Even effects} (180 faults, mechanism given, chance 0.25)} \\
+CAIRN, both shapes & $0.87\pm0.11$ & $0.87\pm0.10$ & $0.88\pm0.10$ & $0.88\pm0.10$ \\
+\quad learned effect only & $0.88\pm0.10$ & $0.88\pm0.10$ & $0.88\pm0.10$ & $0.88\pm0.10$ \\
+\quad linear shape only & $0.56\pm0.13$ & $0.62\pm0.12$ & $0.56\pm0.10$ & $0.58\pm0.11$ \\
+Joint linear regression \citep{niggemann2026laplacediag} & $0.56\pm0.10$ & $0.60\pm0.14$ & $0.58\pm0.12$ & $0.59\pm0.14$ \\
+Cubic polynomial of each input & $0.81\pm0.11$ & $0.87\pm0.10$ & $0.88\pm0.10$ & $0.88\pm0.10$ \\
+Quadratic and pairwise products & $0.74\pm0.11$ & $0.84\pm0.13$ & $0.86\pm0.11$ & $0.87\pm0.11$ \\
+Joint additive cubic regression & $0.79\pm0.11$ & $0.88\pm0.10$ & $0.88\pm0.10$ & $0.88\pm0.10$ \\
+\quad true edge in the 95\% set & $0.88\pm0.10$ & $0.88\pm0.10$ & $0.88\pm0.10$ & $0.88\pm0.10$ \\
+\quad edges in the set & $3.29\pm0.39$ & $2.14\pm0.67$ & $1.52\pm0.42$ & $1.29\pm0.29$ \\
 \midrule
-\multicolumn{5}{l}{\textbf{Interaction} (180 faults, 4.0 candidate edges on average)} \\
-CAIRN, learned edge effects & $0.56\pm0.10$ & $0.66\pm0.12$ & $0.68\pm0.08$ & $0.67\pm0.10$ \\
-Same evidence, linear inputs & $0.47\pm0.08$ & $0.51\pm0.08$ & $0.49\pm0.10$ & $0.52\pm0.10$ \\
-Re-estimated linear effects \citep{niggemann2026laplacediag} & $0.48\pm0.06$ & $0.51\pm0.09$ & $0.52\pm0.09$ & $0.51\pm0.12$ \\
-\quad true edge in the 95\% set & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.99\pm0.02$ \\
-\quad edges in the set & $3.79\pm0.18$ & $3.19\pm0.36$ & $2.48\pm0.30$ & $2.01\pm0.27$ \\
-\midrule
-\multicolumn{5}{l}{\textbf{HalfCheetah} (57 faults, 5.6 candidate edges on average)} \\
-CAIRN, learned edge effects & $0.56\pm0.10$ & $0.81\pm0.07$ & $0.85\pm0.09$ & $0.87\pm0.04$ \\
-Same evidence, linear inputs & $0.61\pm0.09$ & $0.72\pm0.14$ & $0.93\pm0.04$ & $0.94\pm0.09$ \\
-Re-estimated linear effects \citep{niggemann2026laplacediag} & $0.59\pm0.13$ & $0.68\pm0.16$ & $0.88\pm0.05$ & $0.84\pm0.14$ \\
+\multicolumn{5}{l}{\textbf{Interaction} (180 faults, mechanism given, chance 0.25)} \\
+CAIRN, both shapes & $0.63\pm0.11$ & $0.62\pm0.06$ & $0.61\pm0.07$ & $0.63\pm0.11$ \\
+\quad learned effect only & $0.60\pm0.09$ & $0.63\pm0.07$ & $0.62\pm0.09$ & $0.63\pm0.11$ \\
+\quad linear shape only & $0.49\pm0.09$ & $0.51\pm0.04$ & $0.46\pm0.08$ & $0.50\pm0.09$ \\
+Joint linear regression \citep{niggemann2026laplacediag} & $0.48\pm0.07$ & $0.51\pm0.09$ & $0.47\pm0.07$ & $0.51\pm0.08$ \\
+Cubic polynomial of each input & $0.49\pm0.10$ & $0.54\pm0.05$ & $0.51\pm0.13$ & $0.52\pm0.09$ \\
+Quadratic and pairwise products & $0.47\pm0.11$ & $0.62\pm0.10$ & $0.66\pm0.06$ & $0.66\pm0.12$ \\
+Joint additive cubic regression & $0.48\pm0.08$ & $0.52\pm0.05$ & $0.54\pm0.08$ & $0.54\pm0.07$ \\
 \quad true edge in the 95\% set & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
-\quad edges in the set & $5.54\pm0.21$ & $4.79\pm0.33$ & $2.81\pm0.29$ & $1.44\pm0.14$ \\
-\midrule
-\multicolumn{5}{l}{\textbf{HalfCheetah, whole chain} (all 60 faults, mechanism not given)} \\
-CAIRN, learned edge effects & $0.53\pm0.13$ & $0.77\pm0.07$ & $0.80\pm0.07$ & $0.83\pm0.08$ \\
-Same evidence, linear inputs & $0.58\pm0.12$ & $0.68\pm0.15$ & $0.88\pm0.07$ & $0.90\pm0.14$ \\
-Re-estimated linear effects \citep{niggemann2026laplacediag} & $0.57\pm0.16$ & $0.65\pm0.17$ & $0.83\pm0.10$ & $0.80\pm0.19$ \\
+\quad edges in the set & $3.84\pm0.13$ & $3.27\pm0.27$ & $2.63\pm0.27$ & $1.94\pm0.16$ \\
 \bottomrule
 \end{tabular}}
 \end{table}

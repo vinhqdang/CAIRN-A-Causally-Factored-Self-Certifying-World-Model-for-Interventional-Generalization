@@ -274,6 +274,9 @@ ATTR = [("mix", "CAIRN, both shapes"),
         ("pairs", "Quadratic and pairwise products"),
         ("gam", "Joint additive cubic regression")]
 
+SET = [("mix_covered", "\\quad true edge in the 95\\% set"),
+       ("mix_size", "\\quad edges in the set")]
+
 
 def row(cells):
     """A table row; one that starts with a macro carries its own ending."""
@@ -299,31 +302,44 @@ def attribution():
         out += [r"\midrule"] * bool(out) + [
             r"\multicolumn{5}{l}{\textbf{" + lab + rf"}} ({len(one)} faults, "
             rf"mechanism given, chance {np.mean([1 / r['J'] for r in one]):.2f})}} \\"]
-        out += [row([l] + [ms(at(k, n)) for n in ns]) for k, l in ATTR + [
-            ("mix_covered", "\\quad true edge in the 95\\% set"),
-            ("mix_size", "\\quad edges in the set")]]
-    blocks = []
-    for g in (0.3, 0.6):
-        blocks.append((f"HalfCheetah, torque times {g}", [
-            [s["chain"]["rows"] for s in o["streams"] if s["gain"] == g]
-            for o in hcstruct(FRESH_HC)]))
-    for src, dst in (("multi", "single"), ("single", "multi")):
-        blocks.append((f"Wind-tunnel responses, \\texttt{{{dst}}}", [
-            [f["rows"] for f in o["c2"]["fault"]]
-            for o in load(f"windstruct_{src}_seed*.json")]))
-    for lab, seeds in blocks:
-        J = [1 / r[0]["J"] for s in seeds for r in s if r]
-        out += [r"\midrule", r"\multicolumn{5}{l}{\textbf{" + lab
-                + rf"}} (whole chain, {sum(map(len, seeds))} faults, "
-                rf"chance {np.mean(J):.2f} after a correct alarm)}} \\"]
-        out += [row([l] + [ms([chain_at(s, k, n) for s in seeds]) for n in ns])
-                for k, l in ATTR]
-    write("attribution.tex", "Which input edge of the alarming mechanism is "
-          "at fault: fraction of faults for which the correct edge ranks "
-          "first, against the number of samples used. All methods see the same "
-          "scores and candidates. In the last four blocks the mechanism is not given, and a missed "
-          "fault or a wrong first alarm counts as a failure.", "tab:edge",
+        out += [row([l] + [ms(at(k, n)) for n in ns]) for k, l in ATTR + SET]
+    write("attribution.tex", "Which input edge of a faulty mechanism has "
+          "changed: fraction of faults for which the correct edge ranks "
+          "first, against the number of samples used. The mechanism is given, and all "
+          "methods see the same scores and candidates. The last two rows of each block "
+          "describe the confidence set of CAIRN.", "tab:edge",
           "lcccc", "Method & " + " & ".join(f"$n={n}$" for n in ns), out)
+
+
+def chain():
+    """Detection and diagnosis in sequence, on the robot and in the tunnel."""
+    out, ns = [], (50, 100, 200, 400)
+    robot = [(rf"torque $\times{g}$", [
+        # Rows of a wrong first gate hold no hits: treat them as missing.
+        [s["chain"]["rows"] if s["chain"]["gate"] in s["tgt"] else []
+         for s in o["streams"] if s["gain"] == g]
+        for o in hcstruct(FRESH_HC)]) for g in (0.3, 0.6)]
+    wind = [(rf"deployed on \texttt{{{dst}}}", [
+        [f["rows"] for f in o["c2"]["fault"]]
+        for o in load(f"windstruct_{src}_seed*.json")])
+        for src, dst in (("multi", "single"), ("single", "multi"))]
+    for lab, pair in (("HalfCheetah", robot), ("Wind-tunnel responses", wind)):
+        out += [r"\midrule"] * bool(out) + [
+            r"\textbf{" + lab + "} & " + " & ".join(
+                rf"\multicolumn{{4}}{{c}}{{{l}, {sum(map(len, s))} faults, chance "
+                rf"{np.mean([1 / r[0]['J'] for x in s for r in x if r]):.2f}}}"
+                for l, s in pair) + r" \\", r"\cmidrule(lr){2-5}\cmidrule(lr){6-9}"]
+        out += [row([l] + [ms([chain_at(x, k, n) for x in s])
+                           for _, s in pair for n in ns]) for k, l in ATTR]
+        out += [row([l] + [ms([np.mean([q[k] for r in x for q in r
+                                        if q["n"] == n]) for x in s])
+                           for _, s in pair for n in ns]) for k, l in SET]
+    write("chain.tex", "Detection followed by diagnosis. The first gate that "
+          "alarms is diagnosed, and a missed fault or a wrong first alarm "
+          "counts as a failure. The rows on the confidence set describe the "
+          "faults with a correct first alarm, and so does the chance level.",
+          "tab:chain", "lcccccccc",
+          "Method" + "".join(f" & $n={n}$" for n in ns * 2), out)
 
 
 FRESH_HC = range(6, 11)
@@ -605,7 +621,7 @@ def tolerance():
 if __name__ == "__main__":
     failed = []
     for f in (tolerance, wind, lambda: wind(False), cheetah,
-              lambda: cheetah(False), adaptation, attribution, repair,
+              lambda: cheetah(False), adaptation, attribution, chain, repair,
               motor, structure, wind_structure, discovery, wind_graph,
               corruption, unknown):
         try:

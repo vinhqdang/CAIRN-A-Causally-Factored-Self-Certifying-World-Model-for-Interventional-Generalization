@@ -82,13 +82,18 @@ The other experiments take a seed and write one JSON each into `results/`:
 ```bash
 python experiments/wind_tunnel.py --src multi --seed 0     # also --src single; seeds 0-2
 python experiments/halfcheetah.py --seed 1 --steps 2500    # seeds 1-5
-python experiments/edge_faults.py --kind even --seed 0     # also monotone, interaction; seeds 0-9
-python experiments/motor_faults.py --graph learned --seed 0   # also known; seeds 0-9
+python experiments/edge_faults.py --kind even --seed 0     # also monotone, interaction; seeds 10-19 in the paper
+python experiments/motor_faults.py --graph learned --seed 0   # also known; seeds 10-19 in the paper
+python experiments/structure_ablation.py --seed 6 --steps 2500   # seeds 1-10
+python experiments/wind_structure.py --src multi --seed 0   # also single; seeds 0-2
 python experiments/offline_rca.py --data halfcheetah --seed 1
 python experiments/wind_graph.py --src multi --seed 0      # also --src single; seeds 0-2
 python experiments/unknown_variables.py --noise laplace --seed 10   # seeds 10-19
 python experiments/make_new_tables.py
 ```
+
+`wind_structure.py` reuses the models trained by `wind_tunnel.py`: set `CAIRN_CACHE`
+to a directory for both. The other scripts use that directory if it is set.
 
 Some baselines run on their authors' code, which is not redistributed here.
 The docstring of `experiments/author_code.py` lists the repositories; clone
