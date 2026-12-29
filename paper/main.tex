@@ -1024,51 +1024,53 @@ C_{ij}(x)=\frac{m_i(x)-m_i^{-j}(x)}{s_i(x)},\qquad
 s_i(x)=\tfrac12\bigl(\hat z^i(0.9)-\hat z^i(0.1)\bigr)+10^{-3},
 \end{equation}
 a known nonlinear function of the inputs, clipped at $\pm8$. If the edge loses a fraction of its
-strength, the prediction is off by about that fraction of $C_{ij}(x)$. In the
+strength, the prediction is off by about that fraction of $C_{ij}(x)$. The learned shape can itself be inaccurate, above all
+for weak or nearly linear influences. We therefore give every edge two shapes, $C^1_{ij}=C_{ij}$ and the standardized
+input itself, $C^2_{ij}(x)=x_j$, and let the data weigh them. In the
 scale of the normal scores $\xi_t=\Phi^{-1}(u^i_t)$, which are standard normal for a
-correct mechanism, the hypothesis that edge $j$ has changed is
+correct mechanism, the hypothesis that edge $j$ has changed with shape $h$ is
 \begin{equation}\label{eq:edgealt}
-A_j:\quad \xi_t=b-\kappa\,C_{ij}(x_t)+s\,e_t,\qquad e_t\sim N(0,1)
+A_{jh}:\quad \xi_t=b-\kappa\,C^h_{ij}(x_t)+s\,e_t,\qquad e_t\sim N(0,1)
 \text{ independent},
 \end{equation}
 where $\kappa>0$ is a loss and $\kappa<0$ a gain of strength, $b$ is a shift,
 and $s$ a change of the spread. With the prior $s^2\sim\mathrm{InvGamma}(a_0,b_0)$,
-$(b,\kappa)\mid s^2\sim N(0,s^2I)$, $a_0=b_0=2$, the evidence of $A_j$ against
-$N(0,1)$ after $n$ samples is available in closed form. Write $\phi_t=(1,-C_{ij}(x_t))^\top$,
-$P=I+\sum_t\phi_t\phi_t^\top$, $\theta_j=P^{-1}\sum_t\phi_t\xi_t$,
+$(b,\kappa)\mid s^2\sim N(0,s^2I)$, $a_0=b_0=2$, the evidence of $A_{jh}$ against
+$N(0,1)$ after $n$ samples is available in closed form. Write $\phi_t=(1,-C^h_{ij}(x_t))^\top$,
+$P=I+\sum_t\phi_t\phi_t^\top$, $\theta_{jh}=P^{-1}\sum_t\phi_t\xi_t$,
 $S=\sum_t\xi_t^2$, $a_n=a_0+n/2$, and
-$b_n=b_0+\tfrac12(S-\theta_j^\top P\,\theta_j)$. Then
+$b_n=b_0+\tfrac12(S-\theta_{jh}^\top P\,\theta_{jh})$. Then
 \begin{equation}\label{eq:evidence}
-\log\mathcal{E}_j=-\tfrac12\log\lvert P\rvert+a_0\log b_0-a_n\log b_n
+\log\mathcal{E}_{jh}=-\tfrac12\log\lvert P\rvert+a_0\log b_0-a_n\log b_n
 +\log\frac{\Gamma(a_n)}{\Gamma(a_0)}+\tfrac12S .
 \end{equation}
-It needs three running sums for each edge, three shared ones, and $J+1$
-evaluations of one small network for each sample. The
-diagnosis consists of the edge with the largest evidence, the weights
-$w_j=\mathcal{E}_j/\sum_k\mathcal{E}_k$, and the set
+It needs three running sums for each pair, three shared ones, and $J+1$
+evaluations of one small network for each sample, where $J=\lvert\mathrm{pa}(i)\rvert$. The evidence of an edge is the average over its
+shapes, $\mathcal{E}_j=\tfrac12(\mathcal{E}_{j1}+\mathcal{E}_{j2})$. Averaging costs at most $\log2$ against the better shape, so
+the choice need not be made in advance. The
+diagnosis consists of the edge with the largest evidence and the set
 \begin{equation}\label{eq:set}
-\mathcal{C}_n=\Bigl\{j:\;\sup_{b,\kappa,s\ge s_0}\Lambda_j(b,\kappa,s)\;\ge\;
+\mathcal{C}_n=\Bigl\{j:\;\max_{h}\sup_{b,\kappa,s\ge s_0}\Lambda_{jh}(b,\kappa,s)\;\ge\;
 \delta\cdot\frac{1}{J}\sum_{k=1}^{J}\mathcal{E}_k\Bigr\},
 \end{equation}
-where $J=\lvert\mathrm{pa}(i)\rvert$, $\Lambda_j$ is the likelihood ratio of
+where $\Lambda_{jh}$ is the likelihood ratio of
 \eqref{eq:edgealt} to $N(0,1)$ after $n$ samples, and $s_0=0.01$.
 
 \begin{proposition}[Edge diagnosis]\label{prop:edge}
-Start the statistics at the first sample after an alarm. Suppose that the change rescales one learned
-effect, that is, let the law of
-$\xi_t$ given the inputs $x_t$ and the past be \eqref{eq:edgealt} for an edge
-$j^\ast$ and some $b,\kappa$, and $s\ge s_0$.
+Start the statistics at the first sample after an alarm. Suppose that one edge changes with one of its shapes, that is, let the law of
+$\xi_t$ given the inputs $x_t$ and the past be \eqref{eq:edgealt} for a pair
+$(j^\ast,h^\ast)$ and some $b,\kappa$, and $s\ge s_0$.
 \begin{enumerate}
 \item $\Pr(\exists n\ge1:\,j^\ast\notin\mathcal{C}_n)\le\delta$.
-\item Let the $x_t$ in addition be independent and identically distributed, let $V=\mathrm{Var}(C_{ij^\ast}(x))$, and let
-$\rho_k$ be the correlation of $C_{ij^\ast}(x)$ and $C_{ik}(x)$. For every
-other edge $k$ with $\mathrm{Var}(C_{ik}(x))>0$, almost surely,
+\item Let the $x_t$ in addition be independent and identically distributed, let $V=\mathrm{Var}(C^{h^\ast}_{ij^\ast}(x))$, and let
+$\rho_k$ be the correlation of $C^{h^\ast}_{ij^\ast}(x)$ with that shape of edge $k$ for which it is largest in absolute value. For every
+other edge $k$ whose shapes have positive variance, almost surely,
 \begin{equation}\label{eq:rate}
 \frac1n\log\frac{\mathcal{E}_{j^\ast}}{\mathcal{E}_k}\;\longrightarrow\;
 \frac12\log\Bigl(1+\frac{\kappa^2V(1-\rho_k^2)}{s^2}\Bigr).
 \end{equation}
 \item Suppose further that the law of $x$ does not change when the sign of any single
-centred input is reversed. If $C_{ij^\ast}$ is an even function of
+centred input is reversed. If $h^\ast=1$ and $C_{ij^\ast}$ is an even function of
 input $j^\ast$ alone, or a product of odd functions of two inputs, then
 $\mathrm{Cov}(\xi_t,x_{t,k})=0$ for every input $k$. No linear regression
 of the residuals on the inputs then points to an edge, while the rate
@@ -1078,22 +1080,22 @@ of the residuals on the inputs then points to an edge, while the rate
 
 \begin{proof}
 Part 1. Let $\Lambda_{j^\ast}^\circ$ be the likelihood ratio at the true
-parameters. Each $\mathcal{E}_k$ is a mixture, over parameters, of products of
+parameters. Each $\mathcal{E}_k$ is a mixture, over shapes and parameters, of products of
 conditional densities of $\xi_t$ given $x_t$ and the past, divided by the same
 product for $N(0,1)$. So $\tfrac1J\sum_k\mathcal{E}_k/\Lambda_{j^\ast}^\circ$
 is a mixture of likelihood ratios against the true conditional law, hence a nonnegative
 martingale with initial value one, also conditionally on the alarm time. By
 Ville's inequality it ever exceeds $1/\delta$ with probability at most
 $\delta$. If $j^\ast\notin\mathcal{C}_n$, then
-$\Lambda_{j^\ast}^\circ\le\sup\Lambda_{j^\ast}<\tfrac{\delta}{J}\sum_k\mathcal{E}_k$,
+$\Lambda_{j^\ast}^\circ\le\max_h\sup\Lambda_{j^\ast h}<\tfrac{\delta}{J}\sum_k\mathcal{E}_k$,
 and the martingale exceeds $1/\delta$.
 
 Part 2. By \eqref{eq:evidence} and Stirling's formula,
-$\log\mathcal{E}_k=-\tfrac n2\log(b_n/a_n)+c_n+O(\log n)$ almost surely, where
-$c_n$ does not depend on $k$. By the law of large numbers $b_n/a_n$ converges
+$\log\mathcal{E}_{kh}=-\tfrac n2\log(b_n/a_n)+c_n+O(\log n)$ almost surely, where
+$c_n$ does not depend on $k$ or $h$. By the law of large numbers $b_n/a_n$ converges
 to the residual variance of the best affine prediction of $\xi_t$ from
-$C_{ik}(x_t)$. It is $s^2$ for $k=j^\ast$ and $s^2+\kappa^2V(1-\rho_k^2)$
-otherwise.
+$C^h_{ik}(x_t)$. It is $s^2$ for the true pair, and for $k\ne j^\ast$ its smallest value over $h$ is $s^2+\kappa^2V(1-\rho_k^2)$.
+The average over two shapes is within $\log2$ of the larger evidence, which does not affect the rate.
 
 Part 3. The covariance of $\xi_t$ and a centred input $x_k$ is
 $-\kappa\,\E[C_{ij^\ast}(x)\,x_k]$. In both cases there is a single input
@@ -1105,7 +1107,7 @@ factor of the product. By the assumed invariance the expectation is zero.
 Part 1 has the form of universal inference \citep{wasserman2020universal}. It
 rests on the alternative \eqref{eq:edgealt}, which is a strong condition. If several edges change at
 once, or if an influence takes a new form, the true cause may be
-outside every hypothesis. The set can then be wrong with near certainty. Take two inputs with
+outside every hypothesis. The set can then be wrong with near certainty. Take two inputs with learned effects
 $C_1=x_1$ and $C_2=x_2^2-1$, let $x_2$ be nearly equal to $x_1$, and let the fault add
 $-(x_1^2-1)$ to the scores. The fault acts on input $1$, but it has the shape of the effect of
 input $2$, and the $95\%$ set names input $1$ in $4\%$ of $200$ simulations with $50$ samples and in none with
@@ -1118,11 +1120,11 @@ it only roughly. Part 2 says when two edges
 cannot be told apart. If the mechanism is a product of two inputs, cutting
 either factor removes the whole product, so $\rho_k=\pm1$. Weakening one factor or the
 other then has the same consequences, and the set keeps both. For effects that
-are close to linear, Part 2 also shows that the learned effect has no advantage over
-the input itself, since their correlation is close to one.
+are close to linear, the two shapes are nearly the same and the learned one has no advantage.
 
 \paragraph{Repair}
-The posterior mean $\theta_j=(b_j,\kappa_j)$ and the scale $s_j^2=b_n/(a_n-1)$ give a
+For the repair we keep the learned shape. Its posterior mean $\theta_{j1}=(b_j,\kappa_j)$, the scale $s_j^2=b_n/(a_n-1)$, and the weights
+$w_j=\mathcal{E}_{j1}/\sum_k\mathcal{E}_{k1}$ give a
 corrected mechanism without any gradient step,
 \begin{equation}\label{eq:repair}
 \tilde z^i(\tau;x)=\sum_{j}w_j\Bigl[m_i(x)+s_i(x)\bigl(b_j-\kappa_jC_{ij}(x)\bigr)
