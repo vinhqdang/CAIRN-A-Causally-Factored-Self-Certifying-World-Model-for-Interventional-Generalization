@@ -26,7 +26,7 @@ from cairn.envs import wind_tunnel as W
 from cairn.quantile import MEDIAN_IDX
 from cairn.temporal import (TemporalCairn, _pinball_per_node, make_windows)
 from cairn.tolerance import payoff_tolerance
-from experiments.recent_monitors import gate_paths, rca_scores, top1
+from experiments.recent_monitors import gate_paths
 from experiments.scoring import aggregate, matched_scale, score
 
 S = W.STATE
@@ -158,10 +158,6 @@ def run(src, seed, L, steps):
         P.update(gate_paths(ref_u, stream(lambda x: raw(m, x), w),
                             flat(cal), stream(flat, w), DELTA, seed, drop))
         paths.append(P)
-        if e["targets"]:
-            rec["rca_top1"] = top1(rca_scores(
-                [cut(e0, 4400, 7400)], cut(e, 0, POST), DIFF, L, seed),
-                e["shifted"])
         # One gate fed with all PITs in turn: no localization.
         g = run_gate(ud.reshape(-1, 1), "mixture", delta=DELTA, eps=EPS,
                      grid=25 * D)["alarm_time"][0]
@@ -217,9 +213,6 @@ def summary(out):
               f"{a['delay']:.0f} pre {a['pre_alarms']} | matched F1 "
               f"{b['f1']:.3f} healthy {b['healthy_rate']:.3f} delay "
               f"{b['delay']:.0f}")
-    r = [s["rca_top1"] for s in out["streams"] if "rca_top1" in s]
-    print("offline top1", {k: round(float(np.mean([x[k] for x in r])), 2)
-                           for k in r[0]})
     g = [(s["global_alarm"], bool(s["targets"])) for s in out["streams"]]
     print("global gate: detected", sum(a is not None for a, t in g if t),
           "/", sum(t for _, t in g), " null",

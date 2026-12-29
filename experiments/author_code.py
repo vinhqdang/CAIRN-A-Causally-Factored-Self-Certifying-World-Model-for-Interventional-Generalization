@@ -1,14 +1,15 @@
-"""Adapters for code published by the authors of two baselines.
+"""Adapters for code published by the authors of three baselines.
 
-The repositories carry no licence that allows redistribution here, so they
-are not part of this project.  Clone them and point CAIRN_EXTERNAL at the
-folder that holds both:
+The repositories are not part of this project; the first two carry no licence
+that allows redistribution.  Clone them and point CAIRN_EXTERNAL at the
+folder that holds them:
 
     git clone https://github.com/shaersh/cctm            (commit a9feb79)
     git clone https://github.com/DMIRLAB-Group/idol      (commit 1a997f0)
+    git clone https://github.com/CIPHOD/pyCIPHOD
 
 ``ConditionalCTM`` is Shaer et al. (arXiv:2602.13848) and ``IDOL`` is Li et
-al. (ICLR 2025).  Hyperparameters are those of the published scripts except
+al. (ICLR 2025), ``ts_dci`` is Ruer et al. (arXiv:2608.21117).  Hyperparameters are those of the published scripts except
 where a class says otherwise.
 """
 
@@ -17,8 +18,10 @@ from __future__ import annotations
 import os
 import sys
 import warnings
+from itertools import combinations
 
 import numpy as np
+import pandas as pd
 import torch
 
 from cairn.representation import PCABaseline, _mcc_perm
@@ -120,3 +123,91 @@ class IDOL(PCABaseline):
         a = np.tile(self.ma, (len(x) - 1, 1)) if a is None else a
         return (self._latent(self._obs(x, a))[:, self.keep] - self.mz) \
             / self.sz
+
+
+def _moments(df):
+    X = df.to_numpy(float)
+    X = X - X.mean(0)
+    return X.T @ X, len(X), {c: i for i, c in enumerate(df.columns)}
+
+
+def _ols(mom, y, preds):
+    """Residual variance, dof, and (coefficient, standard error) of preds[0]
+    in the regression of y on preds with intercept."""
+    S, n, ix = mom
+    j, P = ix[y], [ix[p] for p in preds]
+    dof = n - len(P) - 1
+    if not P:
+        return S[j, j] / dof, dof, None
+    inv = np.linalg.pinv(S[np.ix_(P, P)])
+    b = inv @ S[P, j]
+    s2 = max(S[j, j] - b @ S[P, j], 0.0) / dof
+    return s2, dof, (b[0], np.sqrt(s2 * inv[0, 0]))
+
+
+def ts_dci(normal, anomalous, L=1, sparsity=0.05, max_set=2, fast=True):
+    """Authors' TsDCI on episode dicts; returns {"score": (d,), "roots"}.
+
+    Their search over conditioning sets is exponential in the number of
+    lagged variables, so we allow sets of at most ``max_set`` variables and,
+    in addition, the full set.  ``fast`` computes their regression statistics
+    from covariance matrices instead of refitting from the raw rows; the
+    p-values are the same.  Actions enter as lagged variables only.
+
+    Their output is a set of root causes, the targets of oriented edges.  We
+    order it by the smallest |z| that an incoming edge reached over all
+    conditioning sets, i.e. by the strength with which it was kept.
+    """
+    _use("pyCIPHOD", "src")
+    from pyciphod.causal_discovery.difference import ts_diff_constraint_based \
+        as T
+    from pyciphod.utils.time_series.data_format import DTimeVar
+    d, m = normal[0]["z"].shape[1], normal[0]["a"].shape[1]
+    cols = [DTimeVar(f"z{i:02d}", -l) for l in range(L + 1)
+            for i in range(d)] \
+        + [DTimeVar(f"a{k:02d}", -l) for l in range(1, L + 1)
+           for k in range(m)]
+
+    def frame(eps):
+        X = []
+        for e in eps:
+            s = np.arange(L, len(e["a"]) + 1)
+            X.append(np.concatenate(
+                [e["z"][s - l] for l in range(L + 1)]
+                + [e["a"][s - l] for l in range(1, L + 1)], 1))
+        return pd.DataFrame(np.concatenate(X), columns=cols)
+
+    f1, f2 = frame(normal), frame([anomalous])
+    M1, M2 = _moments(f1), _moments(f2)
+    kept = {}
+
+    class Test(T.LinearRegressionCoefficientEqualityTest):
+        def get_pvalue(self, df1, df2):
+            pr = [self.x] + list(self.cond_list or [])
+            (b1, s1), (b2, s2) = (_ols(M, self.y, pr)[2] for M in (M1, M2))
+            z = abs(b1 - b2) / np.sqrt(s1 ** 2 + s2 ** 2)
+            e = frozenset((self.x, self.y))
+            kept[e] = min(kept.get(e, np.inf), z)
+            if not fast:
+                return super().get_pvalue(df1, df2)
+            return 2 * (1 - T.stats.norm.cdf(z))
+
+    class Bounded(T.TsDCI):
+        def _powerset(self, nodes, max_set_size=None):
+            nodes = sorted(nodes)
+            for k in range(max_set + 1):
+                yield from combinations(nodes, k)
+            yield tuple(nodes)
+
+        def _ols_residual_variance(self, df, target, regressors):
+            if not fast:
+                return super()._ols_residual_variance(df, target, regressors)
+            return _ols(M1 if df is self._df1 else M2, target,
+                        list(regressors))[:2]
+
+    g = Bounded(sparsity=sparsity, eq_test=Test).run(f1, f2)
+    score = np.full(d, -np.inf)
+    for u, v in g.get_directed_edges():
+        i = int(v.name[1:])
+        score[i] = max(score[i], kept[frozenset((u, v))])
+    return {"score": score, "roots": np.flatnonzero(np.isfinite(score))}

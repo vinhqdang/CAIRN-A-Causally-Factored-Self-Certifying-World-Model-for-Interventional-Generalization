@@ -22,7 +22,7 @@ from cairn.monitor import Monitor
 from cairn.quantile import MEDIAN_IDX
 from cairn.temporal import TemporalCairn, _pinball_per_node, make_windows
 from cairn.tolerance import payoff_tolerance
-from experiments.recent_monitors import gate_paths, rca_scores, top1
+from experiments.recent_monitors import gate_paths
 from experiments.scoring import aggregate, matched_scale, score
 
 D, M = len(H.STATE), 6
@@ -118,11 +118,6 @@ def run(seed, steps):
         # The first D inputs are the current state, i.e. the targets.
         P.update(gate_paths(ref_u, cal["cairn"]._raw(w), ca["x"].numpy(),
                             w["x"].numpy(), DELTA, seed, range(D)))
-        if f is not None:
-            post = {q: v[PRE:] for q, v in e.items()
-                    if q in ("z", "a", "do_mask")}
-            rec["rca_top1"] = top1(rca_scores(cal_eps, post, DIFF, 1, seed),
-                                   rec["tgt"])
         P["cusum"] = cus(e) / np.maximum(h, 1.0)
         paths.append(P)
         out["streams"].append(rec)
@@ -163,9 +158,6 @@ def summary(o):
               f"{a['recall']:.2f} delay {a['delay']:.0f} null "
               f"{a['null_rate']:.3f} | matched F1 {b['f1']:.2f} delay "
               f"{b['delay']:.0f}")
-    r = [s["rca_top1"] for s in o["streams"] if "rca_top1" in s]
-    print("offline top1", {k: round(float(np.mean([x[k] for x in r])), 2)
-                           for k in r[0]})
     for k in ("stale", "local", "full", "dense_stale", "dense_full"):
         a = np.array([x[k] for x in o["adapt"]])
         mask = np.zeros_like(a, bool)

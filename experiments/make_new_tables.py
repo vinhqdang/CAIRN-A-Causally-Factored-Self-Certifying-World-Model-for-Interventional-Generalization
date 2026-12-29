@@ -73,7 +73,7 @@ OFFLINE = [("stable_rca", r"StableRCA \citep{lin2026stablerca} (offline)"),
            ("ts_dci", r"tsDCI \citep{ruer2026root} (offline)")]
 
 
-def detector_rows(runs, d, names, extra=()):
+def detector_rows(runs, d, names, rca):
     rows = []
     for k, lab in names:
         a = [aggregate([s["det"][k] for s in o["streams"]], d) for o in runs]
@@ -86,8 +86,7 @@ def detector_rows(runs, d, names, extra=()):
              ms([x["healthy_rate"] for x in a]),
              ms([x["f1"] for x in b]), delay([x["delay"] for x in b])]))
     for k, lab in OFFLINE:
-        t = [np.mean([s["rca_top1"][k] for s in o["streams"]
-                      if "rca_top1" in s]) for o in runs]
+        t = [np.mean([s[k]["top1"] for s in o["streams"]]) for o in rca]
         rows.append(" & ".join([lab, "--", ms(t)] + ["--"] * 5))
     return rows
 
@@ -107,7 +106,8 @@ def wind():
                         "\\texttt{multi}")):
         runs = load(f"wind_{src}_L1_seed*.json")
         rows += [r"\multicolumn{8}{l}{\emph{" + title.capitalize()
-                 + r"}} \\"] + detector_rows(runs, 11, ONLINE)
+                 + r"}} \\"] + detector_rows(
+                runs, 11, ONLINE, load(f"rca_wind_{src}_seed*.json"))
         if src == "multi":
             rows.append(r"\midrule")
     write("wind.tex", "Hidden parameter changes in the wind tunnel "
@@ -138,7 +138,8 @@ def cheetah():
     write("halfcheetah.tex", f"Silent actuator faults on HalfCheetah "
           f"({len(runs)} seeds, twelve faults and six healthy episodes per "
           "seed). Columns as in Table~\\ref{tab:wind}.", "tab:cheetah",
-          "lccccccc", HEAD, detector_rows(runs, 17, names))
+          "lccccccc", HEAD, detector_rows(
+              runs, 17, names, load("rca_halfcheetah_seed*.json")))
 
 
 def adaptation():

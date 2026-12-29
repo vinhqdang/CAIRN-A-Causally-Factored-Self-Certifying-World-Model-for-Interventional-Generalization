@@ -1201,8 +1201,11 @@ averaged. WATCH also receives the lagged state and the actions as covariates
 for its weights, and we list it without weights as well. StableRCA and tsDCI
 are offline methods. They are given the time of the change and the full
 window after it, which no online method has, and return a ranking of the
-variables. We had no access to code for WATCH, StableRCA, and tsDCI and
-implemented them from the papers; our tsDCI tests lagged coefficients only.
+variables. For tsDCI we use the authors' published code. Its search over conditioning
+sets is exponential in the number of lagged variables, so we allow sets of at
+most two variables and the full set. Its output is an unordered set of root
+causes, which we order by the strength of the evidence for a changed
+coefficient. WATCH and StableRCA are implemented from the papers.
 CUSUM and ensemble thresholds are set on a separate nominal stretch.
 
 %RESULTS-WIND

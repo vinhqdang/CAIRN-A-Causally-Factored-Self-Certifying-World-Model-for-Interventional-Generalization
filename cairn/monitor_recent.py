@@ -1,8 +1,6 @@
-"""Recent (2025-2026) sequential-monitoring and root-cause baselines.
-
-Two methods, each implemented from its paper's method description (the
+"""WATCH, implemented from the method description of its paper (the
 conditional conformal test martingale of Shaer et al. runs from the authors'
-code, see ``experiments/author_code.py``):
+code, see ``experiments/author_code.py``).
 
 * ``watch`` -- weighted-conformal test martingale (Prinster et al., "WATCH:
   Adaptive Monitoring ... via Weighted-Conformal Martingales", arXiv:2505.04608). Randomized weighted-conformal p-values (Eq. 9) are fed to
@@ -10,13 +8,6 @@ code, see ``experiments/author_code.py``):
   composite jumper strategy (Vovk et al. 2022) over the bettor. With covariates
   the weights are a density ratio estimated from the monitored covariates
   (see the ``watch`` docstring for what is and is not guaranteed).
-
-* ``ts_dci`` -- time-series difference-graph root-cause analysis (Ruer et al.,
-  "Root cause analysis via difference graph discovery from linear time-series
-  data", arXiv:2608.21117). Tests, for each candidate lagged parent X of each
-  variable Y, whether the coefficient of X in the regression of Y is the same
-  in normal and anomalous regimes, under conditioning sets S (DCI style); a
-  variable is a root cause when one of its incoming coefficients changed.
 
 Every function is written for a per-column (one nonconformity score per
 monitored mechanism) interface. Columns are independent, so the martingales are
@@ -26,15 +17,13 @@ vectorized over columns; this also lets the caller run many replicates at once.
 from __future__ import annotations
 
 import bisect
-import itertools
 import math
 
 import numpy as np
 from scipy.special import logsumexp
-from scipy.stats import norm
 from sklearn.linear_model import LogisticRegression
 
-__all__ = ["watch", "ts_dci"]
+__all__ = ["watch"]
 
 
 # --------------------------------------------------------------------------- #
@@ -207,117 +196,3 @@ def watch(ref, stream, delta: float = 0.05, seed: int = 0, ref_x=None, stream_x=
     fired = logW >= math.log(1.0 / alpha)
     alarm = np.where(fired.any(axis=0), fired.argmax(axis=0), -1)
     return {"log_wealth": logW, "alarm_time": alarm, "pvalues": p}
-
-
-# --------------------------------------------------------------------------- #
-# tsDCI root-cause analysis (arXiv:2608.21117)
-# --------------------------------------------------------------------------- #
-
-def _episode_design(ep, L):
-    """Rows (targets, parents) for the transitions of one episode.
-
-    Target z_{t+1}; parents z_{t+1-l} (l = 1..L) and exogenous actions a_{t+1-l}
-    (l = 1..L). Actions are exogenous: they can be parents but never children.
-    Within-step edges are not tested, although the original method allows them.
-    """
-    z = np.asarray(ep["z"], dtype=float)
-    a = np.asarray(ep["a"], dtype=float)
-    T = a.shape[0]
-    rows = range(L, T)
-    Y = np.stack([z[t + 1] for t in rows])
-    cols = []
-    names = []
-    for l in range(1, L + 1):
-        cols.append(np.stack([z[t + 1 - l] for t in rows]))
-        names += [("z", j, l) for j in range(z.shape[1])]
-        cols.append(np.stack([a[t + 1 - l] for t in rows]))
-        names += [("a", k, l) for k in range(a.shape[1])]
-    P = np.concatenate(cols, axis=1)
-    return Y, P, names
-
-
-def _moments(P, Y):
-    P, Y = P - P.mean(0), Y - Y.mean(0)
-    return P.T @ P, P.T @ Y, (Y * Y).sum(0), len(P)
-
-
-def _first_coef(mom, idx):
-    """OLS with intercept of every target on each regressor set (rows of idx).
-    Returns coefficient and variance of the first regressor, (sets, targets)."""
-    G, C, yy, n = mom
-    inv = np.linalg.inv(G[idx[:, :, None], idx[:, None, :]])
-    c = C[idx]                                    # (sets, q, targets)
-    b = inv @ c
-    rss = yy - (b * c).sum(1)
-    s2 = rss / (n - idx.shape[1] - 1)
-    return b[:, 0], s2 * inv[:, 0, 0][:, None]
-
-
-def ts_dci(normal_episodes, anomalous_episode, L: int = 1, alpha: float = 0.05,
-           max_cond: int = 2):
-    """Root-cause analysis by changed incoming coefficients (tsDCI-style).
-
-    For a target variable Y = z^k_{t+1} and a candidate parent X (a lagged state or
-    lagged action), we test equality of the coefficient of X between the normal and the
-    anomalous regime, in a regression of Y on X and a conditioning set S. The
-    p-value of "X->Y unchanged" is the largest p-value over S, because DCI removes an
-    edge as soon as one separating set makes the coefficients equal. S ranges over
-    the empty set, all subsets of the other parents of size <= ``max_cond``, and the
-    full remaining parent set (the bound on |S| is a speed trade-off; the paper does
-    not bound it). The coefficient test is a two-sample z-test with OLS standard
-    errors.
-
-    Root decision: variable k is a root cause if its smallest "unchanged" p-value,
-    Bonferroni-corrected over its candidate parents, is at most alpha. The ranking
-    score is -log10 of the smallest uncorrected changed-coefficient p-value.
-
-    Assumptions (from the paper): linear dynamics, causal sufficiency, stationarity,
-    faithfulness of the difference graph. Instantaneous (lag-0) edges are not
-    searched; contemporaneous dependence is outside this implementation.
-
-    Parameters
-    ----------
-    normal_episodes : list of dicts with "z" (T+1, d) and "a" (T, m).
-    anomalous_episode : one such dict.
-
-    Returns dict(roots=set of int, score (d,), changed=list of (parent, child)).
-    Parents are reported as ("z"|"a", index, lag).
-    """
-    if not normal_episodes:
-        raise ValueError("need at least one normal episode")
-    d = np.asarray(normal_episodes[0]["z"]).shape[1]
-    YN, PN, names = [], [], None
-    for ep in normal_episodes:
-        Y, P, names = _episode_design(ep, L)
-        YN.append(Y)
-        PN.append(P)
-    YN = np.concatenate(YN)
-    PN = np.concatenate(PN)
-    YA, PA, names_a = _episode_design(anomalous_episode, L)
-    assert names_a == names
-    n_par = PN.shape[1]
-    score = np.zeros(d)
-    roots = set()
-    changed = []
-    momN, momA = _moments(PN, YN), _moments(PA, YA)
-    p_edge = np.zeros((n_par, d))                 # largest p-value over S
-    for x in range(n_par):
-        others = [j for j in range(n_par) if j != x]
-        sizes = sorted(set(range(min(max_cond, len(others)) + 1))
-                       | {len(others)})
-        for size in sizes:
-            idx = np.array([(x,) + c for c in
-                            itertools.combinations(others, size)])
-            bN, vN = _first_coef(momN, idx)
-            bA, vA = _first_coef(momA, idx)
-            z = (bN - bA) / np.sqrt(vN + vA)
-            p_edge[x] = np.maximum(p_edge[x], (2.0 * norm.sf(np.abs(z))).max(0))
-    for k in range(d):
-        best_p = p_edge[:, k].min()
-        score[k] = -np.log10(max(best_p, 1e-300))
-        # Bonferroni over candidate parents for the root decision.
-        if n_par * best_p <= alpha:
-            roots.add(k)
-            changed += [(names[x], k) for x in range(n_par)
-                        if p_edge[x, k] <= alpha]
-    return {"roots": roots, "score": score, "changed": changed}
