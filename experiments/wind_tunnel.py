@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from cairn.baselines import cusum_path, tune_cusum
 from cairn.egate_mixture import run_gate
 from cairn.envs import wind_tunnel as W
+from cairn.nominal_band import fit_band
 from cairn.quantile import MEDIAN_IDX
 from cairn.temporal import (TemporalCairn, _pinball_per_node, make_windows)
 from cairn.tolerance import payoff_tolerance, tune_tolerance
@@ -35,6 +36,9 @@ D, M = len(S), len(W.ACTION)
 DIFF = [S.index(s) for s in W.DRIFTING]
 PRE, POST, DELTA, EPS = 500, 2000, 0.05, 0.3
 N_ENS = 4
+# One nominal recording: its calibration stretch gives the spread of the
+# payoff means over blocks, the tuning stretch is the single width episode.
+BLOCK, FLOOR = 400, 0.02
 
 
 def cut(e, a, b):
@@ -139,6 +143,13 @@ def run(src, seed, L, steps):
     P0["cairn_exact"] = run_gate(U(m, Cm, tune), "mixture", delta=DELTA,
                                  eps=eps_n)["log_wealth"] / np.log(1 / DELTA)
     out["nominal"] = {k: nominal_scale([p]) for k, p in P0.items()}
+    uc, ut = U(m, Cm, cal), U(m, Cm, tune)
+    band = fit_band([uc[k:k + BLOCK] for k in
+                     range(0, len(uc) - BLOCK + 1, BLOCK)], [ut], FLOOR, DELTA)
+    out["band"] = {"width": band.width, "certified": band.certified,
+                   "alarm_fraction": band.alarm_fraction,
+                   "centre": band.centre.tolist(),
+                   "halfwidth": band.halfwidth().tolist()}
     streams, paths = [], []
     for e in test[1:]:
         w = make_windows([cut(e, 0, POST + L - 1)], L)
@@ -153,6 +164,9 @@ def run(src, seed, L, steps):
 
         P = {f"cairn_eps{eps}": gate(um, "mixture", eps)
              for eps in (0.1, 0.2, 0.3)}
+        P["cairn_band"] = run_gate(um, "mixture", delta=DELTA,
+                                   **band.gate_kwargs())["log_wealth"] \
+            / np.log(1 / DELTA)
         P["cairn_single"] = gate(um, "single", EPS)
         P["dense_gates"] = gate(ud, "mixture", EPS)
         P["cusum"] = cusum_path(std_res(pre, w), h_cus)
@@ -193,7 +207,6 @@ def run(src, seed, L, steps):
             rec["adapt"] = ad
         streams.append(rec)
     # Tolerance chosen on the stretch that also sets the baselines' thresholds.
-    ut = U(m, Cm, tune)
     out["eps_tuned"] = tune_tolerance(lambda eps: float(np.mean(
         run_gate(ut, "mixture", delta=DELTA, eps=eps)["alarm_time"] >= 0)))
     for P in paths:

@@ -9,6 +9,7 @@ deviation over seeds.
 from __future__ import annotations
 
 import glob
+import itertools
 import json
 import os
 import re
@@ -60,7 +61,14 @@ def write(name, caption, label, cols, head, rows, star=False):
 
 CTM = r"Conditional CTM \citep{shaer2026testing}"
 WATCH = r"WATCH \citep{prinster2025watch}"
-GROUPS = [("set on nominal data", [
+GROUPS = [("calibrated per episode, level 5\\%", [
+    ("band", "CAIRN, nominal bands"),
+    ("cctm_episode", CTM),
+    ("watch_episode", WATCH),
+    ("watch_unweighted_episode", "Conformal test martingale"),
+    ("cusum_episode", r"CUSUM \citep{page1954continuous}")]),
+    ("set on nominal data", [
+    ("cairn_band", "CAIRN, nominal bands"),
     ("cairn{}tuned", r"CAIRN, tuned $\varepsilon$"),
     ("cairn{}exact_nominal", r"CAIRN, $\varepsilon_{n,\beta}$, scaled"),
     ("cctm_nominal", CTM + ", scaled"),
@@ -81,18 +89,24 @@ OFFLINE = [("stable_rca", r"StableRCA \citep{lin2026stablerca} (offline)"),
            ("ts_dci", r"tsDCI \citep{ruer2026root} (offline)")]
 
 
-def detector_rows(runs, d, names, rca, sep):
-    """``names`` holds the variants of CAIRN with a fixed tolerance."""
-    rows = []
+def detector_rows(runs, d, names, rca, sep, episodes=False):
+    """``names`` holds the variants of CAIRN with a fixed tolerance.
+    ``episodes`` adds the fraction of null episodes with any alarm."""
+    rows, nc = [], 9 if episodes else 8
     groups = [(t, [(k.format(sep), lab) for k, lab in g])
               for t, g in GROUPS] + [("variants of CAIRN, fixed tolerance",
                                       names)]
     todo = [x for t, g in groups for x in [(None, t)] + g]
+    det = runs[0]["streams"][0]["det"]
+    todo = [x for i, x in enumerate(todo) if x[0] is not None or any(
+        k in det for k, _ in itertools.takewhile(
+            lambda y: y[0] is not None, todo[i + 1:]))]
     for k, lab in todo:
         if k is None:
-            rows.append(r"\multicolumn{8}{l}{\quad\emph{Threshold or tolerance "
+            mc = rf"\multicolumn{{{nc}}}{{l}}{{\quad\emph{{"
+            rows.append(mc + "Threshold or tolerance "
                         + lab + r"}} \\" if "variants" not in lab else
-                        r"\multicolumn{8}{l}{\quad\emph{" + lab.capitalize()
+                        mc + lab.capitalize()
                         .replace("cairn", "CAIRN") + r"}} \\")
             continue
         if k not in runs[0]["streams"][0]["det"]:
@@ -104,11 +118,14 @@ def detector_rows(runs, d, names, rca, sep):
             [lab, ms([x["f1"] for x in a]), ms([x["top1"] for x in a]),
              delay([x["delay"] for x in a]),
              ms([x["null_rate"] for x in a]),
-             ms([x["healthy_rate"] for x in a]),
-             ms([x["f1"] for x in b]), delay([x["delay"] for x in b])]))
+             ms([x["healthy_rate"] for x in a])]
+            + ([ms([np.mean([s["det"][k]["fp"] > 0 for s in o["streams"]
+                             if not s["det"][k]["shifted"]]) for o in runs])]
+               if episodes else [])
+            + [ms([x["f1"] for x in b]), delay([x["delay"] for x in b])]))
     for k, lab in OFFLINE:
         t = [np.mean([s[k]["top1"] for s in o["streams"]]) for o in rca]
-        rows.append(" & ".join([lab, "--", ms(t)] + ["--"] * 5))
+        rows.append(" & ".join([lab, "--", ms(t)] + ["--"] * (nc - 3)))
     return rows
 
 
@@ -153,11 +170,19 @@ def cheetah():
                    ("dense_gates", "Gates on full lagged graph")):
         names += [(f"{m}|{e}", lab + rf", $\varepsilon={e}$")
                   for e in (0.1, 0.2, 0.3)]
+    names += [(f"band|{z}", f"CAIRN, bands of fixed width {z}")
+              for z in (2, 4, 8, 16)]
+    head = HEAD.replace("{2-6}", "{2-7}").replace("{7-8}", "{8-9}") \
+        .replace("{5}{c}", "{6}{c}") \
+        .replace("& healthy alarms", "& healthy alarms & null episodes")
     write("halfcheetah.tex", f"Silent actuator faults on HalfCheetah "
           f"({len(runs)} seeds, twelve faults and six healthy episodes per "
-          "seed). Columns as in Table~\\ref{tab:wind}.", "tab:cheetah",
-          "lccccccc", HEAD, detector_rows(
-              runs, 17, names, load("rca_halfcheetah_seed*.json"), "|"))
+          "seed). Columns as in Table~\\ref{tab:wind}; the additional column "
+          "gives the fraction of healthy episodes in which any gate alarms. "
+          "In the first group one rule, conformal calibration on whole "
+          "nominal episodes, sets every method.", "tab:cheetah",
+          "lcccccccc", head, detector_rows(
+              runs, 17, names, load("rca_halfcheetah_seed*.json"), "|", True))
 
 
 def adaptation():
@@ -199,6 +224,70 @@ def adaptation():
           "local refit touches the mechanisms that had alarmed; on "
           "HalfCheetah it is given the name of the faulty mechanism.",
           "tab:adapt", "lcccccc", head, rows)
+
+
+KINDS = [("monotone", "Monotone effects"), ("even", "Even effects"),
+         ("interaction", "Interaction")]
+
+
+def _attr(kind):
+    """Per seed, the attribution rows."""
+    if kind == "robot":
+        return [[r for s in o["streams"] for r in s.get("attribution", [])]
+                for o in load("halfcheetah_seed*.json")]
+    return [o["attribution"] for o in load(f"edgefault_{kind}_seed*.json")]
+
+
+def attribution():
+    rows, ns = [], (50, 100, 200, 400)
+    for i, (kind, lab) in enumerate(KINDS + [("robot", "HalfCheetah")]):
+        seeds = _attr(kind)
+        at = lambda k, n: [np.mean([r[k] for r in s if r["n"] == n])
+                           for s in seeds if any(r["n"] == n for r in s)]
+        J = np.mean([r["J"] for s in seeds for r in s])
+        count = sum(r["n"] == 50 for s in seeds for r in s)
+        rows += [r"\midrule"] * (i > 0) + [
+            r"\multicolumn{5}{l}{\textbf{" + lab + rf"}} ({count} faults, "
+            rf"{J:.1f} candidate edges on average)}} \\".replace(
+                "}} (", "} (")]
+        for k, l in (("cut", "CAIRN, learned edge effects"),
+                     ("linear", "Same evidence, linear inputs"),
+                     ("ols", "Re-estimated linear effects"),
+                     ("cut_covered", "\\quad true edge in the 95\\% set"),
+                     ("cut_size", "\\quad edges in the set")):
+            rows.append(" & ".join([l] + [ms(at(k, n)) for n in ns]))
+    write("attribution.tex", "Which input edge of the alarming mechanism is "
+          "at fault: fraction of faults for which the correct edge ranks "
+          "first, against the number of samples used. The lower two rows of "
+          "each block describe the confidence set of CAIRN.", "tab:edge",
+          "lcccc", "Method & " + " & ".join(f"$n={n}$" for n in ns), rows)
+
+
+REPAIR = [("refit", "Gradient refit"), ("noedge", "No edge (shift, scale)"),
+          ("linear", "Linear inputs"), ("cut", "Learned edge effects"),
+          ("select", "Selected on held-out data")]
+
+
+def repair():
+    rows, ns = [], (50, 100, 200, 400, 1000)
+    for i, (kind, lab) in enumerate(KINDS + [("robot", "HalfCheetah")]):
+        runs = load("halfcheetah_seed*.json" if kind == "robot"
+                    else f"edgefault_{kind}_seed*.json")
+        R = [[a["repair"] for a in o["adapt"]] if kind == "robot"
+             else o["repair"] for o in runs]
+        st = [np.mean([r["stale"] for r in s]) for s in R]
+        rows += [r"\midrule"] * (i > 0) + [
+            r"\multicolumn{6}{l}{\textbf{" + lab + r"} (loss without "
+            "repair " + ms(st, 3) + r")} \\"]
+        for k, l in REPAIR:
+            rows.append(" & ".join([l] + [
+                ms([np.mean([r[k][j] for r in s]) for s in R], 3)
+                for j in range(len(ns))]))
+    write("repair.tex", "Pinball loss of the faulty mechanism on held-out "
+          "episodes after a repair from the first $n$ samples (standardized "
+          "units).", "tab:repair", "lccccc",
+          "Repair & " + " & ".join(f"$n={n:,}$".replace(",", "{,}")
+                                   for n in ns), rows)
 
 
 METHODS = [("cairn", "CAIRN"),
@@ -348,8 +437,8 @@ def tolerance():
 
 if __name__ == "__main__":
     failed = []
-    for f in (tolerance, wind, cheetah, adaptation, discovery, wind_graph,
-              corruption, unknown):
+    for f in (tolerance, wind, cheetah, adaptation, attribution, repair,
+              discovery, wind_graph,               corruption, unknown):
         try:
             f()
             print("ok     ", f.__name__)

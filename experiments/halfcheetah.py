@@ -18,10 +18,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cairn.baselines import cusum_path, tune_cusum
 from cairn.envs import mujoco_fault as H
+from cairn.egate_mixture import run_gate
 from cairn.monitor import Monitor
+from cairn.nominal_band import fit_band
 from cairn.quantile import MEDIAN_IDX
 from cairn.temporal import TemporalCairn, _pinball_per_node, make_windows
 from cairn.tolerance import payoff_tolerance, tune_tolerance
+from experiments.diagnosis_eval import (attribute, episode_scale,
+                                        repair_curve)
 from experiments.recent_monitors import gate_paths
 from experiments.scoring import (aggregate, matched_scale, nominal_scale,
                                  score)
@@ -29,6 +33,7 @@ from experiments.scoring import (aggregate, matched_scale, nominal_scale,
 D, M = len(H.STATE), 6
 PRE, POST, DELTA = 200, 800, 0.05
 EPSS = (0.1, 0.2, 0.3)
+FLOOR = 0.02  # smallest half-width of a nominal band
 # Positions integrate velocities, so mechanisms predict increments.
 DIFF = list(range(8))
 
@@ -115,6 +120,21 @@ def run(seed, steps):
 
     T0 = [tests(w) for w in tw]
     out["nominal"] = {k: nominal_scale([P[k] for P in T0]) for k in T0[0]}
+    # Bands: centre and spread from 20 of these episodes, width from the rest.
+    ut = [cal["cairn"].pits(w) for w in tw]
+    band = fit_band(ut[:20], ut[20:], FLOOR, DELTA)
+    out["band"] = {"width": band.width, "certified": band.certified,
+                   "alarm_fraction": band.alarm_fraction,
+                   "centre": band.centre.tolist(),
+                   "halfwidth": band.halfwidth().tolist()}
+    # The same episode-level rule applied to the threshold of the others.
+    T1 = [dict(P, cusum=cusum_path(std_res(e), tuned))
+          for P, e in zip(T0, tu)]
+    for P, u in zip(T1, ut):
+        for eps in EPSS:
+            P[f"cairn|{eps}"] = run_gate(u, "mixture", delta=DELTA, eps=eps)[
+                "log_wealth"] / np.log(1 / DELTA)
+    out["episode"] = {k: episode_scale([P[k] for P in T1])[0] for k in T1[0]}
     paths = []
     for f, e in streams:
         w = make_windows([e], 1)
@@ -124,6 +144,23 @@ def run(seed, steps):
         P.update(tests(w))
         P.update({f"{k}_nominal": P[k] / c for k, c in out["nominal"].items()})
         P["cusum"] = cusum_path(std_res(e), tuned)
+        P.update({f"{k}_episode": P[k] / c
+                  for k, c in out["episode"].items()})
+        u = cal["cairn"].pits(w)
+        for z in (2., 4., 8., 16.):
+            P[f"band|{z:g}"] = run_gate(
+                u, "mixture", delta=DELTA, centre=band.centre,
+                eps=band.halfwidth(z))["log_wealth"] / np.log(1 / DELTA)
+        P["band"] = run_gate(u, "mixture", delta=DELTA, **band.gate_kwargs())[
+            "log_wealth"] / np.log(1 / DELTA)
+        if f is not None:
+            # Attribution starts with the first sample after the alarm.
+            i = H.VEL[f]
+            hit = np.nonzero(P["band"][:, i] >= 1)[0]
+            t0 = int(hit[0]) + 1 if len(hit) else None
+            rec["alarm"] = t0
+            rec["attribution"] = [] if t0 is None or t0 <= PRE else attribute(
+                m0, w["x"][t0:], u[t0:, i], i, 2 * D + f)
         paths.append(P)
         out["streams"].append(rec)
     # Tolerance chosen on the episodes that also set the CUSUM thresholds.
@@ -157,6 +194,9 @@ def run(seed, steps):
             with torch.no_grad():
                 for p, o in zip(m._mech_params(), old):
                     p.copy_(o)
+        row["repair"] = repair_curve(m0, fit, ev,
+                                     cal["cairn"].pits(fit)[:, node], node,
+                                     seed)
         out["adapt"].append(row)
     return out
 
@@ -169,6 +209,22 @@ def summary(o):
               f"{a['recall']:.2f} delay {a['delay']:.0f} null "
               f"{a['null_rate']:.3f} | matched F1 {b['f1']:.2f} delay "
               f"{b['delay']:.0f}")
+    print("band width", o["band"]["width"], "certified",
+          o["band"]["certified"])
+    null = [s for s in o["streams"] if not s["tgt"]]
+    for k in o["streams"][0]["det"]:
+        print(f"{k:24s} null episodes with an alarm "
+              f"{np.mean([s['det'][k]['fp'] > 0 for s in null]):.2f}")
+    for n in (50, 100, 200, 400):
+        R = [r for s in o["streams"] for r in s.get("attribution", [])
+             if r["n"] == n]
+        if R:
+            print(n, len(R), {k: round(float(np.mean([r[k] for r in R])), 2)
+                              for k in ("cut", "linear", "ols", "cut_covered",
+                                        "cut_size", "J")})
+    for k in ("cut", "linear", "noedge", "refit", "select"):
+        print("repair", k, np.mean([a["repair"][k] for a in o["adapt"]],
+                                   0).round(4))
     for k in ("stale", "local", "full", "dense_stale", "dense_full"):
         a = np.array([x[k] for x in o["adapt"]])
         mask = np.zeros_like(a, bool)

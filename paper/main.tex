@@ -134,22 +134,14 @@ will happen (dashed) but the spread of what could.}
 \label{fig:imagination}
 \end{figure}
 
-Because of this commitment, three well-documented failure modes follow.
-First, the models are \emph{interventionally brittle}: when one mechanism
-of the environment changes---an object's mass, a joint's gain, the
-collateral rule of one financial protocol---the entire learned transition
-is off-support, so the model cannot localize the change, cannot adapt to
-it without retraining everything, and its rollouts degrade globally even
-though most of the world is unchanged. Second, they carry \emph{no native
-validity semantics}: a monolithic model emits point predictions or
-heuristic ensemble variances \citep{chua2018deep}, but nothing inside it
-can state, with controlled error, that a particular part of its dynamics
-is currently stale. Third, \emph{actions are not treated as
-interventions}: physically and economically an action manipulates specific
-variables and its effects propagate through structure, yet conditioning a
-monolithic map on the action vector discards exactly the sparsity that
-compositional generalization to unseen action--state combinations
-requires \citep{scholkopf2021toward,pearl2009causality}.
+This commitment has three consequences. When one mechanism of the environment
+changes, the whole learned transition is off-support, so the model cannot
+localize the change and cannot adapt without retraining everything. A
+monolithic model emits point predictions or heuristic ensemble variances
+\citep{chua2018deep}, and nothing in it states with controlled error that a
+particular part of its dynamics is stale. And an action, which physically
+manipulates specific variables, is only one more input to the whole map
+\citep{scholkopf2021toward,pearl2009causality}.
 
 Recent causal world-model research addresses the third point by factoring
 the transition over a learned causal graph
@@ -163,7 +155,9 @@ monitoring wrappers such as adaptive conformal inference
 \citep{gibbs2021adaptive} and online randomness testing
 \citep{vovk2021testing} operate outside the model on scalar summaries;
 they can raise a global alarm but cannot say \emph{which} mechanism broke,
-let alone repair it.
+let alone repair it. Methods for fault diagnosis do name a cause, but they
+draw it from a list of faults that someone has prepared or simulated in
+advance.
 
 This paper closes that gap with CAIRN, a world model whose central design
 principle is that \emph{the causal factorization and the validity
@@ -178,35 +172,43 @@ when it breaks, wealth grows exponentially, and by Ville's inequality
 \citep{ville1939etude} the wealth crossing a threshold $1/\delta$ is an
 anytime-valid, per-mechanism alarm at level $\delta$ that needs no
 correction for continuous monitoring.
-Because the alarm names a specific mechanism, the response can be local:
-spawn a fresh copy of that mechanism, refit it on a short recent window,
-and leave the rest of the model untouched; persistent alarms after refit
-indicate a wrong parent set and trigger a local re-search of the graph.
+
+The factorization also answers the question that follows an alarm. The learned
+mechanism says how each of its inputs contributes to the prediction, and
+cutting one input shows what the world would look like if that influence were
+lost. Each learned edge is thus a ready-made fault hypothesis with a definite
+nonlinear shape, and a few dozen samples after the alarm often suffice to
+decide between them. The same calculation yields a repair that rescales the
+affected edge and needs no gradient step. The rest of the model is untouched.
 
 Our contributions are as follows.
 \begin{enumerate}
-\item We specify a world model whose transition kernel factors over a learned
-graph with edges at several lags and within one time step, with quantile
-mechanism heads and interventions as graph surgery
-(Section~\ref{sec:method}).
-\item We remove the assumption that the state variables are given. When
-observations are an unknown linear mixture of the state, the variables and
-their number are recovered from the innovations of the dynamics, and we state
-the conditions under which this is possible
-(Section~\ref{sec:variables}).
-\item We analyse per-mechanism monitoring of learned mechanisms. We derive
-the exact tolerance that finite calibration requires, give a gate that keeps
-lifetime false-alarm control without restarts while reacting to late changes,
-and analyse which errors of a learned graph can damage localization: missing
-parents do, extra parents only through extrapolation (Section~\ref{sec:egate}).
-\item We let the evidence act inside the model through mechanism mixtures,
-uncertainty inflation, local refits, and structure repair
-(Section~\ref{sec:deploy}).
-\item We evaluate on a synthetic benchmark with known ground truth, on
-recordings from a physical wind tunnel, and on a simulated robot with silent
-actuator faults. The comparison includes recent methods for causal discovery,
-sequential monitoring, root-cause analysis, and temporal representation
-learning, and we report where CAIRN does not win
+\item \emph{Edge diagnosis from the model's own causal edges.} After an alarm,
+every learned edge of the affected mechanism becomes a fault hypothesis whose
+shape is the nonlinear effect of cutting that edge. The evidence has a closed
+form and yields a ranking, a confidence set that is valid at every sample size
+when one edge has changed, and a repair without gradient steps. We
+characterize which edges can be told apart, and show that effects without a linear
+trace are visible to it and invisible to methods that re-estimate linear
+effects (Section~\ref{sec:edge}).
+\item \emph{Nominal bands.} Every mechanism and payoff receives its own
+approximate null, and one width is calibrated on whole nominal episodes. The
+probability of any alarm in a further healthy episode is then at most
+$\alpha$ even if the learned mechanisms are wrong (Section~\ref{sec:band}).
+\item \emph{Analysis of monitoring with learned mechanisms and graphs.} We derive the
+exact tolerance that a finite calibration set requires and show which errors of
+a learned graph can damage localization: missing parents do, extra parents
+only through extrapolation (Sections~\ref{sec:egate}
+and~\ref{sec:localtheory}).
+\item \emph{A causal world model that carries these tests.} Its transition kernel
+factors over a learned graph with several lags and within-step edges. If the
+state variables are not given, they and their number are recovered from the
+innovations of the dynamics under stated conditions
+(Sections~\ref{sec:model} and~\ref{sec:variables}).
+\item \emph{Evaluation} on synthetic networks, on recordings from a physical wind
+tunnel, and on a simulated robot with silent actuator faults, against recent
+methods for causal discovery, sequential monitoring, root-cause analysis, and
+temporal representation learning. We report where CAIRN does not win
 (Section~\ref{sec:experiments}).
 \end{enumerate}
 
@@ -362,14 +364,41 @@ monitored quantity is the conditional prediction of a learned mechanism, so
 a change that merely propagates downstream is not blamed on the variables
 it reaches, and the evidence feeds back into the model: it reweights the
 mechanism library, inflates that mechanism's rollout uncertainty, and
-triggers its refit. We do not claim the betting machinery itself as new.
-What we add to it concerns its use on the mechanisms of a learned causal
-model: the tolerance for payoffs of imperfect mechanisms
-(Proposition~\ref{prop:calib}), a lifetime guarantee without restarts
-(Proposition~\ref{prop:mix}), and the effect of errors in the learned graph
-on localization (Proposition~\ref{prop:local}). We compare with WATCH, the
-conditional martingale, StableRCA, and tsDCI in
-Section~\ref{sec:experiments}.
+triggers its refit.
+
+We do not claim the betting machinery itself as new. Mixtures over starting times
+are known from e-detectors, and Liu et al.\ reach a similar construction for
+conditional conformal martingales through parameter-free online learning
+\citep{liu2026monitoring}. Antonov et al.\ let the bets on a quantile forecaster
+depend on features \citep{antonov2026bet}. Conformal risk control calibrates a
+monotone loss without assumptions on the model
+\citep{angelopoulos2024conformal} and has an anytime-valid version
+\citep{hultberg2026anytime}. What we add concerns the mechanisms of a learned
+causal model: bands that are specific to a mechanism and calibrated on whole episodes
+(Proposition~\ref{prop:band}), the exact tolerance for finite calibration
+(Proposition~\ref{prop:calib}), the effect of errors in the learned graph
+(Proposition~\ref{prop:local}), and the step from an alarm to the edge that has
+changed (Proposition~\ref{prop:edge}).
+
+\subsection{Fault diagnosis and adaptation of learned dynamics}
+
+Three recent works diagnose physical faults with a learned dynamics model and
+are closest to our second step. What-If Weights keeps a world model frozen and
+adapts it through a few coefficients, each attached to a package of weights that was
+fine-tuned for one type of fault in a simulator \citep{ansari2026whatif}. The
+faults therefore have to be anticipated. LaplaceDiag re-estimates a linear matrix of
+actuator effects on top of a fixed network and attributes a change to an
+actuator, with alarms calibrated on whole records
+\citep{niggemann2026laplacediag}. Kiet and Binh identify the severity of an
+actuator fault from a calibrated set of faults with active probing
+\citep{kiet2026diagnose}. In CAIRN the hypotheses are the edges
+of the learned causal graph, so they cover influences between state variables as
+well as actuators, they come with the nonlinear shape that the model has learned,
+and nobody has to list them in advance. The price is that a change outside the
+learned edges can be detected but not explained. We have not run the first and the third
+of these methods, because one needs a fault simulator for training and the other chooses its own
+actions. The idea of the second, a re-estimated linear effect for each input, is a
+baseline in Section~\ref{sec:edgeexp}.
 
 \subsection{Causal discovery from time series}
 
@@ -839,6 +868,93 @@ In all experiments with learned mechanisms $G=25$.
 The price of not knowing when the change will come is thus logarithmic in
 the age of the deployment.
 
+\subsection{Nominal bands}\label{sec:band}
+
+One tolerance for all mechanisms has two weaknesses. It is the same for a
+mechanism that fits well and for one that does not, so the worst mechanism
+decides how much evidence is discarded everywhere. And it is centred at zero,
+although a learned mechanism that is slightly wrong has a payoff mean that is
+slightly off zero all the time. That such errors make a martingale alarm on
+healthy data is not special to our setting: Han and Qu report that a
+conformal martingale fired in all of $135$ runs on real forecasting streams
+without contamination \citep{han2026martingale}. We therefore give each
+mechanism and payoff its own null,
+\begin{equation}\label{eq:bandnull}
+H_{i,k}:\quad \bigl\lvert \E[g_k(u^i_t)\mid\mathcal{F}_{t-1}]-c_{ik}\bigr\rvert
+\le r_{ik}\quad\text{for all }t .
+\end{equation}
+The gate bets on $g_k-c_{ik}$ with tolerance $r_{ik}$ in place of
+$g_k$ and $\varepsilon$ in \eqref{eq:wealth} and \eqref{eq:ons}. The centre
+$c_{ik}$ and a spread $\hat\sigma_{ik}$ are the mean and the standard deviation
+over nominal episodes of the average payoff within an episode, and
+\begin{equation}\label{eq:halfwidth}
+r_{ik}(z)=\min\bigl\{\max(z\hat\sigma_{ik},\,r_{\min}),\;0.95-\lvert
+c_{ik}\rvert\bigr\},\qquad r_{\min}=0.02 .
+\end{equation}
+
+One number remains, the width $z$, and it is set by the quantity that matters
+in use: whether any gate raises an alarm during a healthy episode. Let
+$E_1,\dots,E_m$ be nominal episodes that were used neither for the mechanisms
+nor for $c$ and $\hat\sigma$. For $z$ in a finite grid $\mathcal{Z}$ let
+$L_z(E)=1$ if, at the width $z$ or at a larger width of the grid, some gate
+alarms within the episode $E$, and $L_z(E)=0$ otherwise. We take
+\begin{equation}\label{eq:crc}
+\hat z=\min\Bigl\{z\in\mathcal{Z}:\;
+\frac{1+\sum_{e=1}^{m}L_z(E_e)}{m+1}\le\alpha\Bigr\}
+\end{equation}
+and call the band \emph{certified}. If no width qualifies, which is always so
+for $m<1/\alpha-1$, we use the smallest width with the fewest alarms and report the
+band as not certified. This is conformal risk control
+\citep{angelopoulos2024conformal} with a whole episode as the unit.
+
+\begin{proposition}[Nominal bands]\label{prop:band}
+\begin{enumerate}
+\item If \eqref{eq:bandnull} holds for both payoffs of mechanism $i$ with
+$\lvert c_{ik}\rvert+r_{ik}<1$, then its age-mixture gate alarms with probability at
+most $\delta$ over an unbounded deployment.
+\item Let $E_1,\dots,E_m$ and a further episode $E_{m+1}$ be exchangeable
+given the data used for the mechanisms, the recalibration maps, $c$, and
+$\hat\sigma$. Then the probability that the band is certified and that any of
+the $d$ gates alarms during $E_{m+1}$ is at most $\alpha$. This holds whether
+or not the mechanisms are correct and whether or not \eqref{eq:bandnull} holds.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Part 1. With $Y_t=\lambda_t(g_k(u_t)-c_{ik}-r_{ik}\,\mathrm{sign}\,\lambda_t)$
+the null gives $\E[Y_t\mid\mathcal{F}_{t-1}]\le0$ as in
+Proposition~\ref{prop:validity}, and $Y_t\ge-\tfrac12(1+\lvert
+c_{ik}\rvert+r_{ik})>-1$. The rest of that proof and the proof of
+Proposition~\ref{prop:mix} are unchanged.
+
+Part 2. Add to the grid a width $\infty$ at which no gate runs, so that
+$L_\infty=0$, and set $\hat z=\infty$ if \eqref{eq:crc} has no solution in
+$\mathcal{Z}$. For $\alpha\ge1/(m+1)$ this extended $\hat z$ solves \eqref{eq:crc}
+on the extended grid; for smaller $\alpha$ the band is never certified and
+there is nothing to prove. Let $z^\ast$ be the smallest width with
+$\sum_{e=1}^{m+1}L_z(E_e)\le\alpha(m+1)$. Since $L_z(E_{m+1})\le1$, the
+width $\hat z$ satisfies this condition, so $z^\ast\le\hat z$, and $L_z$ is
+nonincreasing in $z$ by definition. Hence $\E L_{\hat z}(E_{m+1})\le\E
+L_{z^\ast}(E_{m+1})$. The width $z^\ast$ is a symmetric function of the $m+1$
+episodes, so by exchangeability the last expectation equals $\E\bigl[
+\tfrac{1}{m+1}\sum_{e}L_{z^\ast}(E_e)\bigr]\le\alpha$. An alarm under a
+certified band implies $L_{\hat z}(E_{m+1})=1$ with $\hat z<\infty$.
+\end{proof}
+
+The two parts cover different situations. Part 1 is a lifetime guarantee under
+a null that cannot be verified. Part 2 needs no such null: errors of the
+mechanisms widen the band and cost power, but they do not invalidate the
+level. In return it speaks about one further episode of the same kind, on average over
+the calibration episodes, and it needs several nominal episodes. Calibrating the maximum of a statistic
+over whole records is an established way to control alarms of a fault detector
+\citep{niggemann2026laplacediag}; what is
+calibrated here is the null of a sequential test, one number for a band with $2d$
+centres and widths. With at least $19$ held-out episodes the
+rule can certify $\alpha=0.05$. A single long recording, as in the wind
+tunnel, cannot be certified in this way.
+
+\subsection{Learned graphs and localization}\label{sec:localtheory}
+
 The next result connects the gates to the learned graph. It says which
 errors of structure learning damage localization and which do not. Write
 $X^i_t$ for the vector of true direct causes of $z^i_{t+1}$ (state
@@ -921,57 +1037,141 @@ extrapolation error is a real source of false alarms, and no recalibration
 on pre-shift data removes it.
 \end{remark}
 
+\subsection{Which edge broke: diagnosis with learned edge effects}
+\label{sec:edge}
+
+An alarm names a mechanism. A mechanism with several inputs can break in
+several ways, and the repair is easier if the input whose influence has changed
+is known: a motor that has lost torque changes the influence of one action on
+one velocity and leaves the influence of the other joints as it was. A learned
+causal model already contains a list of such faults, one for each edge it has
+learned, together with the shape that each fault would have. We use it as the
+set of hypotheses, so that no library of faults, no simulator of faults, and no
+labelled failure is required.
+
+Let $\mathrm{pa}(i)$ be the inputs that the learned masks admit to mechanism
+$i$, let $m_i(x)$ be its predicted median, and let $m_i^{-j}(x)$ be the median
+of the same network with the mask of input $j$ set to zero. The \emph{effect
+of the edge} $j\to i$ is
+\begin{equation}\label{eq:edgeeffect}
+C_{ij}(x)=\frac{m_i(x)-m_i^{-j}(x)}{s_i(x)},\qquad
+s_i(x)=\tfrac12\bigl(\hat z^i(0.9)-\hat z^i(0.1)\bigr)+10^{-3},
+\end{equation}
+a known nonlinear function of the inputs, clipped at $\pm8$. If the edge loses a fraction of its
+strength, the prediction is off by about that fraction of $C_{ij}(x)$. In the
+scale of the normal scores $\xi_t=\Phi^{-1}(u^i_t)$, which are standard normal for a
+correct mechanism, the hypothesis that edge $j$ has changed is
+\begin{equation}\label{eq:edgealt}
+A_j:\quad \xi_t=b-\kappa\,C_{ij}(x_t)+s\,e_t,\qquad e_t\sim N(0,1)
+\text{ independent},
+\end{equation}
+where $\kappa>0$ is a loss and $\kappa<0$ a gain of strength, $b$ is a shift,
+and $s$ a change of the spread. With the prior $s^2\sim\mathrm{InvGamma}(a_0,b_0)$,
+$(b,\kappa)\mid s^2\sim N(0,s^2I)$, $a_0=b_0=2$, the evidence of $A_j$ against
+$N(0,1)$ after $n$ samples is available in closed form. Write $\phi_t=(1,-C_{ij}(x_t))^\top$,
+$P=I+\sum_t\phi_t\phi_t^\top$, $\theta_j=P^{-1}\sum_t\phi_t\xi_t$,
+$S=\sum_t\xi_t^2$, $a_n=a_0+n/2$, and
+$b_n=b_0+\tfrac12(S-\theta_j^\top P\,\theta_j)$. Then
+\begin{equation}\label{eq:evidence}
+\log\mathcal{E}_j=-\tfrac12\log\lvert P\rvert+a_0\log b_0-a_n\log b_n
++\log\frac{\Gamma(a_n)}{\Gamma(a_0)}+\tfrac12S .
+\end{equation}
+It needs three running sums for each edge, three shared ones, and $J+1$
+evaluations of one small network for each sample. The
+diagnosis consists of the edge with the largest evidence, the weights
+$w_j=\mathcal{E}_j/\sum_k\mathcal{E}_k$, and the set
+\begin{equation}\label{eq:set}
+\mathcal{C}_n=\Bigl\{j:\;\sup_{b,\kappa,s\ge s_0}\Lambda_j(b,\kappa,s)\;\ge\;
+\delta\cdot\frac{1}{J}\sum_{k=1}^{J}\mathcal{E}_k\Bigr\},
+\end{equation}
+where $J=\lvert\mathrm{pa}(i)\rvert$, $\Lambda_j$ is the likelihood ratio of
+\eqref{eq:edgealt} to $N(0,1)$ after $n$ samples, and $s_0=0.01$.
+
+\begin{proposition}[Edge diagnosis]\label{prop:edge}
+Start the statistics at the first sample after an alarm, and let the law of
+$\xi_t$ given the inputs $x_t$ and the past be \eqref{eq:edgealt} for an edge
+$j^\ast$ and some $b,\kappa$, and $s\ge s_0$.
+\begin{enumerate}
+\item $\Pr(\exists n\ge1:\,j^\ast\notin\mathcal{C}_n)\le\delta$.
+\item Let the $x_t$ in addition be independent and identically distributed, let $V=\mathrm{Var}(C_{ij^\ast}(x))$, and let
+$\rho_k$ be the correlation of $C_{ij^\ast}(x)$ and $C_{ik}(x)$. For every
+other edge $k$ with $\mathrm{Var}(C_{ik}(x))>0$, almost surely,
+\begin{equation}\label{eq:rate}
+\frac1n\log\frac{\mathcal{E}_{j^\ast}}{\mathcal{E}_k}\;\longrightarrow\;
+\frac12\log\Bigl(1+\frac{\kappa^2V(1-\rho_k^2)}{s^2}\Bigr).
+\end{equation}
+\item Suppose further that the law of $x$ does not change when the sign of any single
+centred input is reversed. If $C_{ij^\ast}$ is an even function of
+input $j^\ast$ alone, or a product of odd functions of two inputs, then
+$\mathrm{Cov}(\xi_t,x_{t,k})=0$ for every input $k$. No linear regression
+of the residuals on the inputs then points to an edge, while the rate
+\eqref{eq:rate} is positive for every $k$ with $\lvert\rho_k\rvert<1$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Part 1. Let $\Lambda_{j^\ast}^\circ$ be the likelihood ratio at the true
+parameters. Each $\mathcal{E}_k$ is a mixture, over parameters, of products of
+conditional densities of $\xi_t$ given $x_t$ and the past, divided by the same
+product for $N(0,1)$. So $\tfrac1J\sum_k\mathcal{E}_k/\Lambda_{j^\ast}^\circ$
+is a mixture of likelihood ratios against the true conditional law, hence a nonnegative
+martingale with initial value one, also conditionally on the alarm time. By
+Ville's inequality it ever exceeds $1/\delta$ with probability at most
+$\delta$. If $j^\ast\notin\mathcal{C}_n$, then
+$\Lambda_{j^\ast}^\circ\le\sup\Lambda_{j^\ast}<\tfrac{\delta}{J}\sum_k\mathcal{E}_k$,
+and the martingale exceeds $1/\delta$.
+
+Part 2. By \eqref{eq:evidence} and Stirling's formula,
+$\log\mathcal{E}_k=-\tfrac n2\log(b_n/a_n)+c_n+O(\log n)$ almost surely, where
+$c_n$ does not depend on $k$. By the law of large numbers $b_n/a_n$ converges
+to the residual variance of the best affine prediction of $\xi_t$ from
+$C_{ik}(x_t)$. It is $s^2$ for $k=j^\ast$ and $s^2+\kappa^2V(1-\rho_k^2)$
+otherwise.
+
+Part 3. The covariance of $\xi_t$ and a centred input $x_k$ is
+$-\kappa\,\E[C_{ij^\ast}(x)\,x_k]$. In both cases there is a single input
+whose sign reversal changes the sign of the product $C_{ij^\ast}(x)\,x_k$:
+input $k$ if $C_{ij^\ast}$ is even in or does not depend on it, and otherwise the other
+factor of the product. By the assumed invariance the expectation is zero.
+\end{proof}
+
+Part 1 has the form of universal inference \citep{wasserman2020universal}. It
+is conditional on the alternative \eqref{eq:edgealt}: if several edges change at
+once, or if the mechanism takes a new functional form, the true cause may be
+outside every hypothesis and the set carries no guarantee. Part 2 says when two edges
+cannot be told apart. If the mechanism is a product of two inputs, cutting
+either factor removes the whole product, so $\rho_k=\pm1$. Weakening one factor or the
+other then has the same consequences, and the set keeps both. For effects that
+are close to linear, Part 2 also shows that the learned effect has no advantage over
+the input itself, since their correlation is close to one.
+
+\paragraph{Repair}
+The posterior mean $\theta_j=(b_j,\kappa_j)$ and the scale $s_j^2=b_n/(a_n-1)$ give a
+corrected mechanism without any gradient step,
+\begin{equation}\label{eq:repair}
+\tilde z^i(\tau;x)=\sum_{j}w_j\Bigl[m_i(x)+s_i(x)\bigl(b_j-\kappa_jC_{ij}(x)\bigr)
++s_j\bigl(\hat z^i(\tau;x)-m_i(x)\bigr)\Bigr],
+\end{equation}
+which rescales the affected edge and keeps everything else the mechanism has
+learned. It estimates three numbers, so few samples suffice, but it can only
+express changes of an existing edge. A gradient refit of the mechanism can
+express any change and needs more data. We fit both on the first three quarters of
+the samples since the alarm, compare their pinball loss on the last quarter,
+and keep the better one.
+
 \subsection{Training objective}\label{sec:training}
 
-The model class is trained in two ways. The first-order benchmark of
-Sections~\ref{sec:rq2} onwards has several labelled regimes and uses the full
-objective below. The other experiments, with longer lags, within-step edges, or
-real recordings, have nominal data from one regime and use only the one-step
-pinball loss and the sparsity term.
-
-With the full objective, CAIRN is trained on trajectory data spanning multiple regimes
-$e\in\mathcal{E}$, each regime differing from the nominal one by a sparse
-mechanism shift, together with a fraction of steps carrying labeled
-do-interventions. The loss combines five terms,
-\begin{equation}\label{eq:loss}
-\mathcal{L}
-=\sum_{i=1}^d \Lpin_i
-+\gamma_1\bigl(\lVert A\rVert_1+\lVert M\rVert_1\bigr)
-+\gamma_2\,\Lint
-+\gamma_3\,\Linv
-+\gamma_4\,\Lcal ,
+The model is trained on nominal data by minimizing
+\begin{equation}\label{eq:train}
+\sum_{i=1}^d\Lpin_i+\gamma_1\bigl(\lVert A\rVert_1+\lVert M\rVert_1\bigr),
 \end{equation}
-whose parts we describe in turn. The pinball term $\Lpin$ is the
-teacher-forced one-step loss \eqref{eq:pinball} plus a multi-step
-latent-overshooting variant in which the predicted median is propagated
-through short segments and penalized at every step, fighting compounding
-error. The sparsity term applies an $\ell_1$ penalty to the edge and
-target probabilities. The interventional-consistency term $\Lint$ applies
-the same multi-step pinball loss on segments containing labeled
-interventions, computed through the do-surgery forward pass, so that both
-$A$ and $M$ receive interventional rather than merely observational
-signal---the ingredient that identifiability results require
-\citep{ahuja2023interventional}. The invariance term
-\begin{equation}\label{eq:inv}
-\Linv=\frac{1}{\lvert\mathcal{E}\rvert}\sum_{e\in\mathcal{E}}
-\sum_{i=1}^d\sqrt{\;\bigl(\bar r_i^{\,e}-\bar r_i\bigr)^2
-+\bigl(\sigma_i^{\,e}-\sigma_i\bigr)^2+\epsilon\;}
-\end{equation}
-penalizes, with a concave square-root relaxation of a count, the number
-of mechanisms whose standardized residual distributions differ across
-regimes: a wrong factorization spreads any regime shift across many
-pseudo-mechanisms and pays more than the true factorization, which
-concentrates it \citep{scholkopf2021toward}. The calibration term $\Lcal$
-is a smoothed-indicator coverage penalty on multi-step intervals,
-\begin{equation}\label{eq:cal}
-\Lcal=\sum_{(k_1,k_2)}\Bigl(\E\bigl[\sigma_s(z-\hat z(\tau_{k_1}))\,
-\sigma_s(\hat z(\tau_{k_2})-z)\bigr]-(\tau_{k_2}-\tau_{k_1})\Bigr)^2,
-\end{equation}
-with $\sigma_s$ a temperature-$s$ sigmoid, so calibration is optimized
-during training rather than patched afterwards. Optimization is
-two-timescale: mechanism parameters move at a fast learning rate,
-structure logits at a slower effective timescale with a delayed start and
-Gumbel temperature annealing.
+the one-step pinball loss \eqref{eq:pinball} with an $\ell_1$ penalty on the edge
+and target probabilities. Mechanism parameters move at a fast learning rate,
+and structure logits at a slower effective one with a delayed start and
+annealing of the Gumbel temperature. After the hard graph has been extracted and pruned, the
+mechanisms are refitted on it. If data from several labelled regimes or labelled interventions are
+available, further terms can use them; \ref{app:first} gives this objective
+and the experiments that use it.
 
 Before monitoring begins in a deployment regime, mechanisms are refit to
 that regime with the learned structure frozen (regime-entry adaptation),
@@ -1025,8 +1225,9 @@ start.
 \caption{CAIRN deployment loop}\label{alg:deploy}
 \begin{algorithmic}[1]
 \State \textbf{offline:} train $(q_\phi,\{f_i\},A,M)$ with
-\eqref{eq:loss} on multi-regime data; regime-entry refit; fit PIT
-recalibrators on held-out data
+\eqref{eq:train}; regime-entry refit; fit PIT
+recalibrators and nominal bands \eqref{eq:halfwidth}, \eqref{eq:crc} on
+held-out data
 \For{$t=1,2,\dots$}
   \State $z_t\gets q_\phi(o_t)$
   \State $a_t\gets$ CEM over CVaR of quantile rollouts with weights
@@ -1034,11 +1235,13 @@ recalibrators on held-out data
   \State execute $a_t$; observe $z_{t+1}$
   \For{$i=1,\dots,d$}
     \State $u\gets$ recalibrated PIT of $z^i_{t+1}$ under mechanism $i$
-    \State update the copies $W^{i,(j)}$ by \eqref{eq:wealth}, their bets by
+    \State update the copies $W^{i,(j)}$ by \eqref{eq:wealth} with the band of $i$, their bets by
     \eqref{eq:ons}, and $\bar W^i$ by \eqref{eq:mixgate}
-    \If{$\bar W^i\ge 1/\delta$} \Comment{anytime-valid local alarm}
-      \State spawn $f_i^{(K_i+1)}$; few-shot refit on recent window;
-      fresh gate
+    \If{$\bar W^i\ge 1/\delta$} \Comment{the alarm names mechanism $i$}
+      \State update \eqref{eq:evidence} for every $j\in\mathrm{pa}(i)$ with
+      each further sample; report $\mathcal{C}_n$ \Comment{which edge}
+      \State spawn $f_i^{(K_i+1)}$: closed form \eqref{eq:repair} or refit,
+      chosen on held-out samples; fresh gate
       \If{repeated alarms at $i$} local re-search over $A_{\cdot i}$
       \EndIf
     \EndIf
@@ -1101,48 +1304,31 @@ with intervals that widen for unhealthy mechanisms.}\label{fig:flow}
 
 \subsection{Benchmark, baselines, and protocol}
 
-The evaluation has two parts. Sections~\ref{sec:tolexp}
-to~\ref{sec:unknownexp} test the gate, the learned graph, and the monitored
-model against published methods on simulated networks, on recordings from a
-physical wind tunnel, and on a simulated robot. The remaining sections use a
-first-order synthetic benchmark on which interventional ground truth is
-known exactly, so that interventions, adaptation, and calibration can be
-scored directly. That benchmark is a nonlinear dynamic Bayesian network:
-$d=8$ variables, $m=3$ action coordinates, mechanisms
-$z^i_{t+1}=\rho_i z^i_t+\tanh(w_i^\top z_t^{\mathrm{pa}(i)}
-+c_i^\top a_t^{\mathrm{tg}(i)}+b_i)+\sigma\xi$ with edge weights bounded
-away from zero, known adjacency and action targets, scriptable per-regime
-mechanism shifts, and do-interventions on individual variables
-(Figure~\ref{fig:graph}). Training data span four regimes (nominal plus
-three sparse shifts) with labeled interventions restricted to variables
-$\{0,1,2,3\}$, so that do-queries on the remaining variables are
-compositionally held out: at evaluation time the model is asked what
-happens under interventions of a kind it has seen applied only to
-\emph{other} variables. Before deployment-time monitoring begins, every
-model undergoes the regime-entry refit of Section~\ref{sec:training},
-and the e-gates receive their conformal calibration on held-out
-deployment-regime episodes, so that all guarantees are evaluated on data
-disjoint from everything used for fitting. The monolithic model and the
-ensemble are fine-tuned on the same deployment data for $2{,}000$ steps, while
-the mechanisms of CAIRN are refitted from scratch for $6{,}000$.
+The networks used for simulation are nonlinear dynamic Bayesian networks with
+$d=8$ variables, $m=3$ action coordinates, and mechanisms
+\begin{equation}\label{eq:bench}
+z^i_{t+1}=\rho_i z^i_t+\tanh\bigl(w_i^\top z_t^{\mathrm{pa}(i)}
++c_i^\top a_t^{\mathrm{tg}(i)}+b_i\bigr)+\sigma\xi ,
+\end{equation}
+with edge weights bounded away from zero, known parents and action targets, and
+mechanism shifts that can be scripted (Figure~\ref{fig:graph}). The two physical
+systems are a wind tunnel, of which we use recordings, and a simulated robot.
+\ref{app:first} uses a first-order network with several training regimes to
+examine interventions, adaptation, and calibration.
 
-The comparison set is chosen so that each claimed capability has a
-baseline designed to take it away. Against prediction and planning we
-compare a monolithic quantile world model of the same
-architecture family---the canonical DreamerV3/TD-MPC2-style commitment,
-instantiated in state space so that the comparison isolates
-factorization rather than encoder quality---and a five-member
-probabilistic ensemble with trajectory sampling in the PETS tradition
-\citep{chua2018deep}. Against detection we compare the classical CUSUM
-procedure \citep{page1954continuous} run per variable on standardized
-residuals, for changes of the mean and of the spread in both directions, with
-thresholds set on held-out null streams. Ensemble disagreement with the same thresholding tests
-whether epistemic uncertainty suffices for shift detection. A global e-gate over the
-monolithic model---identical statistical machinery, no
-factorization---isolates the role of structure, and the CAIRN ablations
-(oracle graph as an upper bound; no invariance term) map each component
-to its contribution. All experiments run on a CPU, and every number below
-regenerates from committed scripts.
+For monitoring
+we compare with conditional conformal test martingales
+\citep{shaer2026testing}, WATCH \citep{prinster2025watch}, the unweighted
+conformal test martingale, CUSUM \citep{page1954continuous} run per variable on
+standardized residuals for changes of the mean and of the spread, and, in the wind tunnel, the
+disagreement of an ensemble \citep{chua2018deep}. For the graph we
+compare with eight structure-learning methods, for root causes with StableRCA
+\citep{lin2026stablerca} and tsDCI \citep{ruer2026root}, for unknown variables
+with IDOL \citep{li2025identification}, and for edges with the estimator of
+LaplaceDiag \citep{niggemann2026laplacediag}. We ran the authors' code where we
+could obtain it and say below where we could not. All
+experiments run on a CPU, and every number regenerates from the published
+scripts.
 
 \begin{figure}[t]
 \centering
@@ -1184,7 +1370,7 @@ the following sections show.
 \subsection{Learned graphs against causal-discovery methods}\label{sec:discovery}
 
 \paragraph{Setup}
-The benchmark network described above is extended to lags one and two and
+The network \eqref{eq:bench} is extended to lags one and two and
 to four within-step edges among $d=8$ variables, with Gaussian or Laplace
 noise; a third setting keeps lag one only. Every method receives the same
 $40$ episodes of $100$ steps; in $10\%$ of the steps a random intervention sets
@@ -1457,134 +1643,6 @@ normally trained on far more data than our $60$ episodes of $200$ steps. The res
 that the variables need not be given when these assumptions hold; it does not
 show that they can be recovered from images.
 
-\subsection{Detection and localization (RQ2)}\label{sec:rq2}
-
-Table~\ref{tab:rq2} reports detection on this benchmark, aggregated over
-three independent benchmark seeds (fresh graphs, mechanisms, and data
-per seed); Figure~\ref{fig:egate} shows a representative episode.
-Across ten unannounced shift scenarios per seed (eight single-mechanism
-sign flips and two two-mechanism shifts), the e-gates detect the shifted
-mechanisms with a median delay of $17.0\pm0.9$ steps and localize them
-with an $F_1$ of $0.90\pm0.08$; over three $6{,}000$-step stationary
-null streams per seed no gate alarms. These gates use a single start and the
-fixed tolerance $\varepsilon=0.3$, and every $300$ steps a quiet gate is
-recalibrated on recent data and restarted. The lifetime bound of
-Proposition~\ref{prop:validity} does not cover such restarts, so the absence of
-alarms is an observation here. In a separate check without restarts, gates
-that receive exact PITs from the true environment also never alarm, which agrees with
-the proposition. The comparison
-detectors have no such guarantee, but their thresholds can be set on simulated
-null data. We use $20$ separate streams of $6{,}000$ steps and a false-alarm
-rate of $5\%$ per variable. CUSUM is then a strong baseline: $6\%$ of its
-statistics alarm on the null streams, and it reacts in about $4$ steps, four
-times faster than the gates. Its localization is less accurate
-($0.77\pm0.18$) and close to that of the gates in one of the three seeds
-($0.91$ against $0.93$). Ensemble
-disagreement rarely raises a false alarm, but it is slow and names the wrong variables
-($F_1=0.25\pm0.08$). The global
-e-gate on the monolithic model---the ablation that removes
-structure---shows the contrast: at the same tolerance, it
-never detects any of the ten shifts within the $900$-step window,
-because the evidence of one broken mechanism among eight is diluted
-below the tolerance when averaged across the whole model.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/fig_egate.png}
-\caption{The e-gate catching a broken mechanism. At step 300 one
-mechanism's dynamics are silently sign-flipped. Healthy mechanisms' log
-wealth stays near zero (grey); the broken mechanism's wealth grows
-exponentially and crosses the anytime-valid threshold 31 steps later. The
-alarm names exactly the variable whose physics changed.}
-\label{fig:egate}
-\end{figure}
-
-\input{tables/rq2}
-
-\subsection{Interventional generalization (RQ1)}
-
-Table~\ref{tab:rq1} evaluates off-support do-queries ($\dt(z^i{=}\pm4)$, far
-outside the reachable range) on held-out and trained do-targets. With the
-oracle graph an intervention leaves the error on non-descendants exactly
-unchanged, as the construction implies and Figure~\ref{fig:surgery}
-illustrates. With the learned graph this holds only as far as the graph is
-right. The average leakage is about half that of the monolithic model on
-held-out targets and smaller on trained ones, but in one of the three seeds
-wrong edges raise the error on non-descendants by $66\%$.
-
-Rollout accuracy shows no advantage for the factored model. On held-out
-targets the monolithic model has the lower mean error at every horizon in the
-table, and the differences between model classes are small compared with the
-spread over seeds. The factorization contributes invariance, when the graph is
-right, and not a smaller prediction error.
-
-\input{tables/rq1}
-
-\subsection{Localized adaptation (RQ3)}\label{sec:rq3}
-
-Table~\ref{tab:rq3} compares refits triggered by the gates with fine-tuning of
-all of CAIRN or of the monolithic model on the same post-shift stream. A local
-refit uses the latest $96$ samples and $300$ gradient steps for each alarm.
-Fine-tuning takes $300$ steps at every checkpoint, so it uses more steps in
-total.
-
-When one mechanism shifts, the local refit lowers the error on the shifted
-variable and on all variables in every seed. Fine-tuning first raises the
-error over all variables several times above its value before adaptation. At
-$n=400$ this interference has mostly disappeared for CAIRN, and its fine-tuned
-version is then more accurate on the shifted variable than the local refit.
-
-When two mechanisms shift, the outcome depends on the seed. In the first seed
-the local refit lowers both errors only at $n=400$, and a healthy mechanism is
-refitted as well. In the second it lowers both at once but loses part of the
-gain later. In the third the refit fails: the error on the shifted variables
-rises from $3.0$ to $9.6$ and stays there. A refit on $96$ samples can
-diverge, and the loop does not detect this reliably. A practical system should
-compare the refitted mechanism with the old one on held-out samples before
-using it.
-
-\input{tables/rq3}
-
-\subsection{Calibration (RQ4)}
-
-Table~\ref{tab:rq4} reports the empirical coverage of nominal $90\%$ rollout
-intervals before a shift, after an unannounced shift, and after adaptation.
-Without a shift the intervals of CAIRN cover $93\%$ to $95\%$, against $86\%$ to
-$88\%$ for the ensemble. After a shift the stale intervals cover the shifted
-variable in only $34\%$ of the cases at horizon one. Inflation by the evidence
-\eqref{eq:inflation} raises this to $84\%$, at the cost of wider intervals
-(Figure~\ref{fig:inflation}). Adaptation does less for the short horizon: the
-refitted mechanism reaches $49\%$ at horizon one, with a large spread over
-seeds, and $79\%$ to $88\%$ at longer ones. Inflation should therefore stay
-active after a refit until the new mechanism has been checked.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/fig_inflation.png}
-\caption{Evidence-driven uncertainty inflation on the shifted variable.
-The stale mechanism's old intervals (grey) miss the actual post-shift
-futures (thin lines); inflating the spread of exactly the alarmed
-mechanism (shaded, capped by \eqref{eq:inflation}) restores most of the
-coverage without touching healthy variables.}\label{fig:inflation}
-\end{figure}
-
-\input{tables/rq4}
-
-\subsection{Structure recovery and regime diversity (RQ6)}
-
-Theory predicts that interventional diversity helps to identify the graph
-\citep{ahuja2023interventional}. Table~\ref{tab:rq6} varies the number of
-training regimes with the total number of episodes held fixed. We do not find a
-clear effect. The $F_1$ of the action targets rises with more regimes in one
-seed and is constant in the other two. The $F_1$ of the adjacency does not
-improve, and in one seed it falls from $0.91$ to $0.67$, possibly because each
-regime then has fewer episodes. Planning with these models gives similar
-returns for CAIRN and the monolithic model without a shift. After a shift the
-results vary so much between seeds and episodes that we draw no conclusion
-from them.
-
-\input{tables/rq6}
-
 \section{Conclusion}\label{sec:conclusion}
 
 This paper asked how a learned world model can notice that one of its
@@ -1659,6 +1717,211 @@ anonymized archive is provided to reviewers. The wind-tunnel recordings are
 part of the public Causal Chambers datasets \citep{gamella2025chamber},
 released under the CC BY 4.0 licence.
 \fi
+
+\appendix
+\section{First-order benchmark with several regimes}\label{app:first}
+
+\subsection{Setup and training objective}
+
+This benchmark follows \eqref{eq:bench} with lag one, and adds mechanism shifts
+between training regimes and do-interventions on single variables, so that
+interventions, adaptation, and calibration can be scored against the truth.
+Training data span four regimes (nominal plus
+three sparse shifts) with labeled interventions restricted to variables
+$\{0,1,2,3\}$, so that do-queries on the remaining variables are
+compositionally held out: at evaluation time the model is asked what
+happens under interventions of a kind it has seen applied only to
+\emph{other} variables. Before deployment-time monitoring begins, every
+model undergoes the regime-entry refit of Section~\ref{sec:training},
+and the e-gates receive their conformal calibration on held-out
+deployment-regime episodes, so that all guarantees are evaluated on data
+disjoint from everything used for fitting. The monolithic model and the
+ensemble are fine-tuned on the same deployment data for $2{,}000$ steps, while
+the mechanisms of CAIRN are refitted from scratch for $6{,}000$.
+
+For prediction we
+compare with a monolithic quantile world model of the same
+size in state space and with a five-member
+probabilistic ensemble with trajectory sampling in the PETS tradition
+\citep{chua2018deep}. For detection we compare with the classical CUSUM
+procedure \citep{page1954continuous} run per variable on standardized
+residuals, for changes of the mean and of the spread in both directions, with
+thresholds set on held-out null streams. Ensemble disagreement with the same thresholding tests
+whether epistemic uncertainty suffices for shift detection. A global e-gate over the
+monolithic model---identical statistical machinery, no
+factorization---isolates the role of structure, and the CAIRN ablations
+(oracle graph as an upper bound; no invariance term) map each component
+to its contribution.
+
+CAIRN is trained here on trajectory data spanning multiple regimes
+$e\in\mathcal{E}$, each regime differing from the nominal one by a sparse
+mechanism shift, together with a fraction of steps carrying labeled
+do-interventions. The loss combines five terms,
+\begin{equation}\label{eq:loss}
+\mathcal{L}
+=\sum_{i=1}^d \Lpin_i
++\gamma_1\bigl(\lVert A\rVert_1+\lVert M\rVert_1\bigr)
++\gamma_2\,\Lint
++\gamma_3\,\Linv
++\gamma_4\,\Lcal ,
+\end{equation}
+The pinball term $\Lpin$ is the
+teacher-forced one-step loss \eqref{eq:pinball} plus a multi-step
+latent-overshooting variant in which the predicted median is propagated
+through short segments and penalized at every step, fighting compounding
+error. The sparsity term applies an $\ell_1$ penalty to the edge and
+target probabilities. The interventional-consistency term $\Lint$ applies
+the same multi-step pinball loss on segments containing labeled
+interventions, computed through the do-surgery forward pass, so that both
+$A$ and $M$ receive interventional rather than merely observational
+signal---the ingredient that identifiability results require
+\citep{ahuja2023interventional}. The invariance term
+\begin{equation}\label{eq:inv}
+\Linv=\frac{1}{\lvert\mathcal{E}\rvert}\sum_{e\in\mathcal{E}}
+\sum_{i=1}^d\sqrt{\;\bigl(\bar r_i^{\,e}-\bar r_i\bigr)^2
++\bigl(\sigma_i^{\,e}-\sigma_i\bigr)^2+\epsilon\;}
+\end{equation}
+penalizes, with a concave square-root relaxation of a count, the number
+of mechanisms whose standardized residual distributions differ across
+regimes: a wrong factorization spreads any regime shift across many
+pseudo-mechanisms and pays more than the true factorization, which
+concentrates it \citep{scholkopf2021toward}. The calibration term $\Lcal$
+is a smoothed-indicator coverage penalty on multi-step intervals,
+\begin{equation}\label{eq:cal}
+\Lcal=\sum_{(k_1,k_2)}\Bigl(\E\bigl[\sigma_s(z-\hat z(\tau_{k_1}))\,
+\sigma_s(\hat z(\tau_{k_2})-z)\bigr]-(\tau_{k_2}-\tau_{k_1})\Bigr)^2,
+\end{equation}
+with $\sigma_s$ a temperature-$s$ sigmoid, so calibration is optimized
+during training.
+
+\subsection{Detection and localization}\label{sec:rq2}
+
+Table~\ref{tab:rq2} reports detection on this benchmark, aggregated over
+three independent benchmark seeds (fresh graphs, mechanisms, and data
+per seed); Figure~\ref{fig:egate} shows a representative episode.
+Across ten unannounced shift scenarios per seed (eight single-mechanism
+sign flips and two two-mechanism shifts), the e-gates detect the shifted
+mechanisms with a median delay of $17.0\pm0.9$ steps and localize them
+with an $F_1$ of $0.90\pm0.08$; over three $6{,}000$-step stationary
+null streams per seed no gate alarms. These gates use a single start and the
+fixed tolerance $\varepsilon=0.3$, and every $300$ steps a quiet gate is
+recalibrated on recent data and restarted. The lifetime bound of
+Proposition~\ref{prop:validity} does not cover such restarts, so the absence of
+alarms is an observation here. In a separate check without restarts, gates
+that receive exact PITs from the true environment also never alarm, which agrees with
+the proposition. The comparison
+detectors have no such guarantee, but their thresholds can be set on simulated
+null data. We use $20$ separate streams of $6{,}000$ steps and a false-alarm
+rate of $5\%$ per variable. CUSUM is then a strong baseline: $6\%$ of its
+statistics alarm on the null streams, and it reacts in about $4$ steps, four
+times faster than the gates. Its localization is less accurate
+($0.77\pm0.18$) and close to that of the gates in one of the three seeds
+($0.91$ against $0.93$). Ensemble
+disagreement rarely raises a false alarm, but it is slow and names the wrong variables
+($F_1=0.25\pm0.08$). The global
+e-gate on the monolithic model---the ablation that removes
+structure---shows the contrast: at the same tolerance, it
+never detects any of the ten shifts within the $900$-step window,
+because the evidence of one broken mechanism among eight is diluted
+below the tolerance when averaged across the whole model.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_egate.png}
+\caption{The e-gate catching a broken mechanism. At step 300 one
+mechanism's dynamics are silently sign-flipped. Healthy mechanisms' log
+wealth stays near zero (grey); the broken mechanism's wealth grows
+exponentially and crosses the anytime-valid threshold 31 steps later. The
+alarm names exactly the variable whose physics changed.}
+\label{fig:egate}
+\end{figure}
+
+\input{tables/rq2}
+
+\subsection{Interventional generalization}
+
+Table~\ref{tab:rq1} evaluates off-support do-queries ($\dt(z^i{=}\pm4)$, far
+outside the reachable range) on held-out and trained do-targets. With the
+oracle graph an intervention leaves the error on non-descendants exactly
+unchanged, as the construction implies and Figure~\ref{fig:surgery}
+illustrates. With the learned graph this holds only as far as the graph is
+right. The average leakage is about half that of the monolithic model on
+held-out targets and smaller on trained ones, but in one of the three seeds
+wrong edges raise the error on non-descendants by $66\%$.
+
+Rollout accuracy shows no advantage for the factored model. On held-out
+targets the monolithic model has the lower mean error at every horizon in the
+table, and the differences between model classes are small compared with the
+spread over seeds. The factorization contributes invariance, when the graph is
+right, and not a smaller prediction error.
+
+\input{tables/rq1}
+
+\subsection{Localized adaptation}\label{sec:rq3}
+
+Table~\ref{tab:rq3} compares refits triggered by the gates with fine-tuning of
+all of CAIRN or of the monolithic model on the same post-shift stream. A local
+refit uses the latest $96$ samples and $300$ gradient steps for each alarm.
+Fine-tuning takes $300$ steps at every checkpoint, so it uses more steps in
+total.
+
+When one mechanism shifts, the local refit lowers the error on the shifted
+variable and on all variables in every seed. Fine-tuning first raises the
+error over all variables several times above its value before adaptation. At
+$n=400$ this interference has mostly disappeared for CAIRN, and its fine-tuned
+version is then more accurate on the shifted variable than the local refit.
+
+When two mechanisms shift, the outcome depends on the seed. In the first seed
+the local refit lowers both errors only at $n=400$, and a healthy mechanism is
+refitted as well. In the second it lowers both at once but loses part of the
+gain later. In the third the refit fails: the error on the shifted variables
+rises from $3.0$ to $9.6$ and stays there. A refit on $96$ samples can
+diverge, and the loop does not detect this reliably. A practical system should
+compare the refitted mechanism with the old one on held-out samples before
+using it.
+
+\input{tables/rq3}
+
+\subsection{Calibration}
+
+Table~\ref{tab:rq4} reports the empirical coverage of nominal $90\%$ rollout
+intervals before a shift, after an unannounced shift, and after adaptation.
+Without a shift the intervals of CAIRN cover $93\%$ to $95\%$, against $86\%$ to
+$88\%$ for the ensemble. After a shift the stale intervals cover the shifted
+variable in only $34\%$ of the cases at horizon one. Inflation by the evidence
+\eqref{eq:inflation} raises this to $84\%$, at the cost of wider intervals
+(Figure~\ref{fig:inflation}). Adaptation does less for the short horizon: the
+refitted mechanism reaches $49\%$ at horizon one, with a large spread over
+seeds, and $79\%$ to $88\%$ at longer ones. Inflation should therefore stay
+active after a refit until the new mechanism has been checked.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_inflation.png}
+\caption{Evidence-driven uncertainty inflation on the shifted variable.
+The stale mechanism's old intervals (grey) miss the actual post-shift
+futures (thin lines); inflating the spread of exactly the alarmed
+mechanism (shaded, capped by \eqref{eq:inflation}) restores most of the
+coverage without touching healthy variables.}\label{fig:inflation}
+\end{figure}
+
+\input{tables/rq4}
+
+\subsection{Structure recovery and regime diversity}
+
+Theory predicts that interventional diversity helps to identify the graph
+\citep{ahuja2023interventional}. Table~\ref{tab:rq6} varies the number of
+training regimes with the total number of episodes held fixed. We do not find a
+clear effect. The $F_1$ of the action targets rises with more regimes in one
+seed and is constant in the other two. The $F_1$ of the adjacency does not
+improve, and in one seed it falls from $0.91$ to $0.67$, possibly because each
+regime then has fewer episodes. Planning with these models gives similar
+returns for CAIRN and the monolithic model without a shift. After a shift the
+results vary so much between seeds and episodes that we draw no conclusion
+from them.
+
+\input{tables/rq6}
+
 
 \bibliographystyle{elsarticle-num}
 \bibliography{references}
