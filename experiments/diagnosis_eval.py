@@ -18,6 +18,7 @@ from scipy.stats import norm
 
 from cairn.diagnosis import (EdgeDiagnosis, edge_effects, repair_quantiles,
                              select_repair)
+from cairn.nominal_band import _WIDTHS, _monotone_losses, crc_select
 
 BUFFERS = (50, 100, 200, 400)
 METHODS = ("cut", "linear", "ols")
@@ -34,6 +35,8 @@ def attribute(model, x, u, node, true_input, buffers=BUFFERS):
     """x (T, D) raw inputs, u (T,) recalibrated PITs since the alarm (or the
     start of the buffer).  Rows ``{n, J, <method>: hit, <method>_covered,
     <method>_size}``; the true input counts as missed when pruned."""
+    if not len(edge_effects(model, x[:2], node)[0]):
+        return []  # a mechanism without inputs has no edge to blame
     idx, C, X, _, _ = regressors(model, x, node)
     y = norm.ppf(np.clip(u, 1e-4, 1 - 1e-4))
     rows = []
@@ -117,3 +120,30 @@ def episode_scale(paths, alpha=0.05):
     k = int(np.ceil((1 - alpha) * (len(m) + 1)))
     ok = k <= len(m)
     return max(1.0, float(np.nextafter(m[min(k, len(m)) - 1], np.inf))), ok
+
+
+GATE_Z = (0.0, 0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0)
+
+
+def gate_thresholds(fit, cal, alpha=0.05, floor=0.1):
+    """One threshold multiple per gate, chosen as the nominal bands are: the
+    mean and the spread of the episode maxima from ``fit``, one width z for all
+    gates from ``cal`` by conformal risk control.  Returns (multiples (d,), z,
+    certified)."""
+    m = np.array([np.max(p, 0) for p in fit])
+    mu, sd = m.mean(0), m.std(0, ddof=1)
+    c = [np.maximum(mu + z * sd, floor) for z in GATE_Z]
+    raw = np.array([[bool((np.max(p, 0) >= ci).any()) for p in cal]
+                    for ci in c], float)
+    k, ok = crc_select(_monotone_losses(raw).sum(1), len(cal), alpha)
+    return c[k], GATE_Z[k], ok
+
+
+def fit_margins(path, stats, cal, widths, alpha=0.05):
+    """Per-score margins |mean| + z spread for a test ``path(u, margin)``; z by
+    conformal risk control on the episodes ``cal``."""
+    mu, sd = stats
+    raw = np.array([[bool((path(u, mu + z * sd) >= 1).any()) for u in cal]
+                    for z in widths], float)
+    k, ok = crc_select(_monotone_losses(raw).sum(1), len(cal), alpha)
+    return mu + widths[k] * sd, widths[k], ok

@@ -27,7 +27,8 @@ from cairn.nominal_band import fit_band
 from cairn.quantile import MEDIAN_IDX
 from cairn.temporal import (TemporalCairn, _pinball_per_node, make_windows)
 from cairn.tolerance import payoff_tolerance, tune_tolerance
-from experiments.recent_monitors import gate_paths
+from experiments.halfcheetah import cached
+from experiments.recent_monitors import ctm_margin_path, gate_paths
 from experiments.scoring import (aggregate, matched_scale, nominal_scale,
                                  score)
 
@@ -39,6 +40,9 @@ N_ENS = 4
 # One nominal recording: its calibration stretch gives the spread of the
 # payoff means over blocks, the tuning stretch is the single width episode.
 BLOCK, FLOOR = 400, 0.02
+EPSS = (0.1, 0.2, 0.3, 0.4, 0.5)
+# A payoff 2u - 1 moves twice as fast as u, the scale of the CTM margin.
+MARGINS = tuple(e / 2 for e in EPSS)
 
 
 def cut(e, a, b):
@@ -72,21 +76,30 @@ def run(src, seed, L, steps):
     tune = make_windows([cut(e0, 7400, 9400)], L)
     pre = make_windows([cut(e0, 9500 - L, 9500 + PRE - 1)], L)
 
-    torch.manual_seed(seed)
-    m = TemporalCairn(D, M, L=L, diff_vars=DIFF)
-    m.fit_structure(tr, steps=steps, gamma=2e-4, seed=seed)
-    m.set_structure(*m.hard_structure())
-    A, Mk = m.prune(va, seed=seed)
-    m.fit_mechanisms(tr, steps=steps, seed=seed)
+    def build():
+        torch.manual_seed(seed)
+        m = TemporalCairn(D, M, L=L, diff_vars=DIFF)
+        m.fit_structure(tr, steps=steps, gamma=2e-4, seed=seed)
+        m.set_structure(*m.hard_structure())
+        m.prune(va, seed=seed)
+        m.fit_mechanisms(tr, steps=steps, seed=seed)
+        return m
+
+    def member(k):
+        f = dense(1000 * seed + k, L)
+        f.fit_mechanisms(tr, steps=steps, seed=1000 * seed + k)
+        return f
+
+    tag = f"wind_{src}_L{L}_{seed}_{steps}"
+    m = cached(tag, build)
+    A, Mk = m.structure()
     G, Mh = W.action_graph(), Mk.max(0)
     out = {"src": src, "dst": dst, "seed": seed, "L": L,
            "A": A.tolist(), "M": Mk.tolist(),
            "val_pinball": float(node_loss(m, va).sum()),
            "action_precision": float((Mh * G).sum() / max(Mh.sum(), 1)),
            "action_recall": float((Mh * G).sum() / G.sum())}
-    ens = [dense(1000 * seed + k, L) for k in range(N_ENS)]
-    for k, f in enumerate(ens):
-        f.fit_mechanisms(tr, steps=steps, seed=1000 * seed + k)
+    ens = [cached(f"{tag}_ens{k}", lambda: member(k)) for k in range(N_ENS)]
     for k, f in enumerate([m] + ens):
         f.fit_mechanisms(ent, steps=1500, lr=5e-4, reinit=False,
                          seed=seed + k)
@@ -163,7 +176,7 @@ def run(src, seed, L, steps):
                 / np.log(1 / DELTA)
 
         P = {f"cairn_eps{eps}": gate(um, "mixture", eps)
-             for eps in (0.1, 0.2, 0.3)}
+             for eps in EPSS}
         P["cairn_band"] = run_gate(um, "mixture", delta=DELTA,
                                    **band.gate_kwargs())["log_wealth"] \
             / np.log(1 / DELTA)
@@ -174,6 +187,8 @@ def run(src, seed, L, steps):
         P["cairn_exact"] = gate(um, "mixture", eps_n)
         P.update(gate_paths(ref_u, stream(lambda x: raw(m, x), w),
                             flat(ent), flat(cal), stream(flat, w), DELTA, seed, drop))
+        P.update({f"cctm_margin{e}": ctm_margin_path(
+            ref_u, stream(lambda x: raw(m, x), w), e, DELTA) for e in MARGINS})
         P.update({f"{k}_nominal": P[k] / c for k, c in out["nominal"].items()})
         paths.append(P)
         # One gate fed with all PITs in turn: no localization.
@@ -207,9 +222,16 @@ def run(src, seed, L, steps):
             rec["adapt"] = ad
         streams.append(rec)
     # Tolerance chosen on the stretch that also sets the baselines' thresholds.
-    out["eps_tuned"] = tune_tolerance(lambda eps: float(np.mean(
-        run_gate(ut, "mixture", delta=DELTA, eps=eps)["alarm_time"] >= 0)))
+    frac = {eps: float(np.mean(run_gate(ut, "mixture", delta=DELTA, eps=eps)[
+        "alarm_time"] >= 0)) for eps in EPSS}
+    fracm = {e: float(np.mean((ctm_margin_path(ref_u, raw(m, tune), e, DELTA)
+                               >= 1).any(0))) for e in MARGINS}
+    out["eps_tuned"] = tune_tolerance(frac.get, EPSS)
+    out["margin_tuned"] = tune_tolerance(fracm.get, MARGINS)
+    out["tune_alarms"] = {"eps": list(frac.items()),
+                          "margin": list(fracm.items())}
     for P in paths:
+        P["cctm_tuned"] = P[f"cctm_margin{out['margin_tuned']}"]
         P["cairn_tuned"] = P[f"cairn_eps{out['eps_tuned']}"]
     null = [P for P, r in zip(paths, streams) if not r["targets"]]
     out["scale"] = {k: matched_scale([P[k] for P in null]) for k in paths[0]}

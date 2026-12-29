@@ -63,13 +63,21 @@ def _load(name, *path):
             sys.modules["utils"] = other
 
 
-def conditional_ctm(ref, stream, ci_delta=0.1, D=0.5, C=0.05, smooth=1e-6):
+def conditional_ctm(ref, stream, ci_delta=0.1, D=0.5, C=0.05, smooth=1e-6,
+                    margin=None):
     """log wealth (T, d) of the authors' CondCTM, one test per column.
-    Defaults are the settings of the authors' synthetic experiments."""
+    Defaults are the settings of the authors' synthetic experiments.
+    ``margin`` (scalar or one value per column) replaces the DKW band where it
+    is larger; the test itself is unchanged."""
     CondCTM = _load("cond_ctm", "cctm").CondCTM
     out = np.empty(np.shape(stream))
     for j in range(out.shape[1]):
         t = CondCTM(ci_delta, ref[:, j], D=D, C=C, smooth_param=smooth)
+        if margin is not None:
+            e = max(float(np.broadcast_to(margin, out.shape[1])[j]),
+                    float(t.interval_eps))
+            t.interval_eps = t.repr_eps = e
+            t.optim = type(t.optim)(e, D)
         # Same function as theirs, by binary search instead of a full scan.
         s = np.sort(ref[:, j])
         t.cal_ecdf = lambda x, s=s: np.searchsorted(s, x, "right") / len(s)

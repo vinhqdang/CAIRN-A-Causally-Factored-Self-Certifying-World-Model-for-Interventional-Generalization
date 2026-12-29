@@ -24,9 +24,11 @@ from cairn.nominal_band import fit_band
 from cairn.quantile import MEDIAN_IDX
 from cairn.temporal import TemporalCairn, _pinball_per_node, make_windows
 from cairn.tolerance import payoff_tolerance, tune_tolerance
-from experiments.diagnosis_eval import (attribute, episode_scale,
+from experiments.diagnosis_eval import (_WIDTHS, attribute, episode_scale,
+                                        fit_margins, gate_thresholds,
                                         repair_curve)
-from experiments.recent_monitors import gate_paths
+from experiments.recent_monitors import (ctm_margin_path, gate_paths,
+                                         nominal_margins)
 from experiments.scoring import (aggregate, matched_scale, nominal_scale,
                                  score)
 
@@ -45,6 +47,19 @@ def physical_order():
     fA[0] = True
     fA[0][8:, :8] = False
     return fA, np.zeros((1, M, D), bool)
+
+
+def cached(name, make):
+    """Reuse a trained model from the directory CAIRN_CACHE, if it is set."""
+    root = os.environ.get("CAIRN_CACHE")
+    if not root:
+        return make()
+    f = os.path.join(root, name + ".pt")
+    if not os.path.exists(f):
+        m = make()
+        torch.save(m, f)
+        return m
+    return torch.load(f, weights_only=False)
 
 
 def build(contemp, tr, va, seed, steps):
@@ -72,15 +87,22 @@ def run(seed, steps):
     ca = make_windows(cal_eps, 1)
     tu = [ep(300 + k) for k in range(40)]
     tr = make_windows(train, 1)
-    models = {"cairn": build(True, tr, va, seed, steps),
-              "cairn_lagged_only": build(False, tr, va, seed, steps)}
-    torch.manual_seed(seed)
-    de = TemporalCairn(D, M, L=1, diff_vars=DIFF, hidden=64)
-    A = np.ones((2, D, D), int)
-    A[0] = 0
-    de.set_structure(A, np.ones((1, M, D), int))
-    de.fit_mechanisms(tr, steps=2 * steps, seed=seed)
-    models["dense_gates"] = de
+    models = {"cairn": cached(f"hc_cairn_{seed}_{steps}", lambda: build(
+                  True, tr, va, seed, steps)),
+              "cairn_lagged_only": cached(f"hc_lagged_{seed}_{steps}",
+                                          lambda: build(False, tr, va, seed,
+                                                        steps))}
+
+    def full_graph():
+        torch.manual_seed(seed)
+        de = TemporalCairn(D, M, L=1, diff_vars=DIFF, hidden=64)
+        A = np.ones((2, D, D), int)
+        A[0] = 0
+        de.set_structure(A, np.ones((1, M, D), int))
+        de.fit_mechanisms(tr, steps=2 * steps, seed=seed)
+        return de
+
+    de = models["dense_gates"] = cached(f"hc_full_{seed}_{steps}", full_graph)
 
     streams = [(None, ep(400 + k)) for k in range(6)]
     for f in range(6):
@@ -134,6 +156,19 @@ def run(seed, steps):
         for eps in EPSS:
             P[f"cairn|{eps}"] = run_gate(u, "mixture", delta=DELTA, eps=eps)[
                 "log_wealth"] / np.log(1 / DELTA)
+    # A threshold per gate, by the procedure that gives the bands.
+    out["gate"], gate_c = {}, {}
+    for k in T1[0]:
+        gate_c[k], z, ok = gate_thresholds([P[k] for P in T1[:20]],
+                                           [P[k] for P in T1[20:]])
+        out["gate"][k] = {"width": z, "certified": ok}
+    # The bands' idea inside conditional CTM: one margin per score.
+    rt = [cal["cairn"]._raw(w) for w in tw]
+    ctm = lambda u, e: ctm_margin_path(ref_u, u, e, DELTA)
+    margin, z, ok = fit_margins(ctm, nominal_margins(ref_u, rt[:20]), rt[20:],
+                                _WIDTHS)
+    out["ctm_margin"] = {"width": z, "certified": ok,
+                         "margin": margin.tolist()}
     out["episode"] = {k: episode_scale([P[k] for P in T1])[0] for k in T1[0]}
     paths = []
     for f, e in streams:
@@ -146,6 +181,8 @@ def run(seed, steps):
         P["cusum"] = cusum_path(std_res(e), tuned)
         P.update({f"{k}_episode": P[k] / c
                   for k, c in out["episode"].items()})
+        P.update({f"{k}_gate": P[k] / c for k, c in gate_c.items()})
+        P["cctm_margin"] = ctm(cal["cairn"]._raw(w), margin)
         u = cal["cairn"].pits(w)
         for z in (2., 4., 8., 16.):
             P[f"band|{z:g}"] = run_gate(
@@ -161,6 +198,18 @@ def run(seed, steps):
             rec["alarm"] = t0
             rec["attribution"] = [] if t0 is None or t0 <= PRE else attribute(
                 m0, w["x"][t0:], u[t0:, i], i, 2 * D + f)
+            # The whole chain: the first gate that alarms is diagnosed.  A
+            # false or missing alarm counts as a failure.
+            al = np.where((P["band"] >= 1).any(0),
+                          (P["band"] >= 1).argmax(0), 10 ** 9)
+            i1, t1 = int(al.argmin()), int(al.min()) + 1
+            rec["chain"] = {"gate": i1, "alarm": t1, "rows": []}
+            if PRE < t1 < len(u) - 10:
+                rec["chain"]["rows"] = [
+                    dict(r, **{k: r[k] and i1 == i for k in
+                               ("cut", "linear", "ols", "cut_covered")})
+                    for r in attribute(m0, w["x"][t1:], u[t1:, i1], i1,
+                                       2 * D + f)]
         paths.append(P)
         out["streams"].append(rec)
     # Tolerance chosen on the episodes that also set the CUSUM thresholds.

@@ -167,8 +167,9 @@ mechanism with a sparse parent set; the monitoring equips every mechanism
 with an internal betting martingale over its own predictive validity, in
 the tradition of game-theoretic statistics
 \citep{shafer2019game,ramdas2023game,waudbysmith2024estimating}. When a
-mechanism is valid, no betting strategy can grow wealth systematically;
-when it breaks, wealth grows exponentially, and by Ville's inequality
+mechanism is valid, no betting strategy can grow wealth systematically.
+When a change moves the mean of a payoff beyond its tolerance, wealth grows
+exponentially. By Ville's inequality
 \citep{ville1939etude} the wealth crossing a threshold $1/\delta$ is an
 anytime-valid, per-mechanism alarm at level $\delta$ that needs no
 correction for continuous monitoring.
@@ -186,8 +187,10 @@ Our contributions are as follows.
 \item \emph{Edge diagnosis from the model's own causal edges.} After an alarm,
 every learned edge of the affected mechanism becomes a fault hypothesis whose
 shape is the nonlinear effect of cutting that edge. The evidence has a closed
-form and yields a ranking, a confidence set that is valid at every sample size
-when one edge has changed, and a repair without gradient steps. We
+form and yields a ranking, a confidence set, and a repair without gradient
+steps. The set is valid at every sample size if the change rescales the learned
+effect of one edge and the normal scores of the residuals are Gaussian, a model that
+our pipeline meets only approximately. We
 characterize which edges can be told apart, and show that effects without a linear
 trace are visible to it and invisible to methods that re-estimate linear
 effects (Section~\ref{sec:edge}).
@@ -196,9 +199,9 @@ approximate null, and one width is calibrated on whole nominal episodes. The
 probability of any alarm in a further healthy episode is then at most
 $\alpha$ even if the learned mechanisms are wrong (Section~\ref{sec:band}).
 \item \emph{Analysis of monitoring with learned mechanisms and graphs.} We derive the
-exact tolerance that a finite calibration set requires and show which errors of
-a learned graph can damage localization: missing parents do, extra parents
-only through extrapolation (Sections~\ref{sec:egate}
+exact tolerance that a finite calibration set requires, and tolerances that
+suffice when the learned graph has extra or missing parents. Experiments then show
+that missing parents damage localization most (Sections~\ref{sec:egate}
 and~\ref{sec:localtheory}).
 \item \emph{A causal world model that carries these tests.} Its transition kernel
 factors over a learned graph with several lags and within-step edges. If the
@@ -214,111 +217,49 @@ temporal representation learning. We report where CAIRN does not win
 
 \section{Related work}\label{sec:related}
 
-CAIRN stands at the intersection of three literatures that have so far
-developed largely independently of one another: world models for
-planning and control, causal representation and dynamics learning, and
-anytime-valid sequential inference. We review each in turn, and close by
-situating our contribution against the small set of works that combine
-any two of the three.
+\subsection{World models and causal dynamics}
 
-\subsection{World models for planning and control}
+Learning a model of the environment and planning inside it goes back to Dyna
+\citep{sutton1991dyna} and PILCO \citep{deisenroth2011pilco}. Current systems learn
+recurrent latent dynamics
+\citep{ha2018world,hafner2019planet,hafner2025mastering}, latent dynamics for
+model-predictive control \citep{hansen2024tdmpc2}, token sequences
+\citep{micheli2023transformers}, or interactive video \citep{bruce2024genie}.
+They share a monolithic transition map. When one mechanism of the environment
+changes, no component of the model corresponds to it, so nothing can be blamed or
+repaired short of tuning the whole network. The usual measure of uncertainty is the
+disagreement of an ensemble \citep{chua2018deep}. It shows where the members were
+trained differently, not where the world has changed since.
 
-The idea that an agent should learn a model of its environment and plan
-inside it is among the oldest in reinforcement learning: Dyna
-\citep{sutton1991dyna} already interleaved learning, planning, and
-acting through a learned model, and PILCO \citep{deisenroth2011pilco}
-demonstrated that a probabilistic dynamics model---there a Gaussian
-process---could make policy search dramatically more data-efficient
-precisely because it propagated model uncertainty through imagined
-rollouts rather than trusting a point estimate. The modern deep-learning
-lineage begins with the recurrent world models of Ha and Schmidhuber \citep{ha2018world},
-in which a learned latent simulator was rich enough for a policy to be
-trained entirely inside it, and with PlaNet \citep{hafner2019planet},
-which showed that latent-space planning from pixels was practical at
-scale. The Dreamer family refined this recipe into imagination-based
-actor--critic learning, culminating in a single configuration that
-masters a wide diversity of control domains \citep{hafner2025mastering};
-TD-MPC2 couples learned latent dynamics with sampling-based
-model-predictive control and scales it across more than a hundred
-continuous-control tasks \citep{hansen2024tdmpc2}; IRIS recasts dynamics
-learning as autoregressive prediction over discrete tokens
-\citep{micheli2023transformers}; and Genie learns generative,
-action-controllable video environments from unlabelled footage alone
-\citep{bruce2024genie}. On the uncertainty side, PETS
-\citep{chua2018deep} established the probabilistic-ensemble recipe that
-remains the de facto standard: several bootstrapped dynamics networks
-whose disagreement serves as an epistemic signal during trajectory
-sampling.
+Causal representation learning holds that models should factor along causal
+lines, because distribution shifts tend to affect few mechanisms at once
+\citep{scholkopf2021toward}. The premise serves as a learning signal in invariant
+prediction \citep{peters2016invariant} and in meta-transfer objectives
+\citep{bengio2020meta}, and interventional data yield identifiability
+\citep{ahuja2023interventional}. Causal dynamics learning recovers a sparse transition
+graph for state abstraction \citep{wang2022causal}, Denoised MDPs separate
+controllable factors \citep{wang2022denoised}, and CausalWorld offers a robotic
+benchmark with known causal structure \citep{ahmed2021causalworld}. Our
+structure learning uses Gumbel-sigmoid masks
+\citep{jang2017categorical,maddison2017concrete} and, for edges within a time step,
+an acyclicity step in the tradition of NOTEARS \citep{zheng2018dags}.
 
-For all their differences in representation---recurrent state, latent
-vector, token sequence, video frame---these systems share the monolithic
-transition map described in the introduction, and they inherit its
-consequences. When one mechanism of the environment changes, there is no
-component of the model that corresponds to the changed mechanism, so
-there is nothing to detect, nothing to blame, and nothing to repair
-short of fine-tuning the whole network, with the catastrophic
-interference that this can cause when data are scarce (Section~\ref{sec:rq3}). Ensemble
-disagreement, the standard uncertainty tool, measures where the members
-were trained differently---not where the world has since changed---and
-our experiments confirm that it neither controls false alarms nor
-localizes genuine shifts. CAIRN differs from this entire line not in how
-well it predicts, but in what it is made of: mechanisms that can be
-individually monitored, individually distrusted, and individually
-replaced.
-
-\subsection{Causal representation and dynamics learning}
-
-That learned models should factor along causal lines is the central
-tenet of causal representation learning \citep{scholkopf2021toward},
-whose core premise---the sparse-mechanism-shift hypothesis---holds that
-naturally occurring distribution shifts affect few of the underlying
-mechanisms at once. This premise has been used as a learning signal in
-several ways. Invariant causal prediction exploits the fact that only
-the true causal parents of a variable yield predictions that are stable
-across environments \citep{peters2016invariant}; the meta-transfer
-objective of Bengio et al.\ \citep{bengio2020meta} identifies causal structure by
-preferring factorizations that adapt fastest to interventions; and
-interventional causal representation learning gives identifiability
-guarantees when data from genuine interventions are available
-\citep{ahuja2023interventional}. On the dynamics side, causal dynamics
-learning recovers a sparse transition graph and uses it for
-task-independent state abstraction \citep{wang2022causal}, Denoised
-MDPs separate controllable from uncontrollable factors of variation
-\citep{wang2022denoised}, and differentiable structure discovery
-descends from NOTEARS \citep{zheng2018dags}, whose continuous
-acyclicity penalty made graph learning amenable to gradient descent.
-In our setting most edges run forward in time, where acyclicity holds by
-construction and structure learning reduces to sparse masking with
-Gumbel-sigmoid relaxations \citep{jang2017categorical,maddison2017concrete};
-only the edges within one time step need an acyclicity step.
-CausalWorld supplies a robotic benchmark whose ground-truth causal
-structure makes such claims testable \citep{ahmed2021causalworld}; our
-synthetic suite plays the same diagnostic role at a scale where every
-quantity of interest---graph, targets, descendants, shifted
-mechanisms---can be scored exactly.
-
-What none of these works provide is any \emph{deployment-time} account
-of mechanism validity. A causal factorization is learned, frozen, and
-then trusted; if a mechanism goes stale, the factored model fails in the
-same silent way a monolithic one does, merely along cleaner seams. The
-premise that shifts are sparse is used as a training-time regularizer,
-never as a run-time diagnostic. CAIRN's position is that the
-factorization earns its keep precisely at deployment: it is the
-addressing scheme that lets statistical evidence about ``something is
-wrong'' become actionable evidence about ``\emph{this} is wrong''.
+Two methods from reinforcement learning also represent where a change acts. AdaRL learns a
+masked dynamic Bayesian network whose low-dimensional change factors encode what
+differs between domains and where, and adapts to a new domain by estimating these factors
+from a few samples \citep{huang2022adarl}. FANS-RL lets such factors evolve over time within
+one environment \citep{feng2022factored}. Both learn the factors from data in which the
+changes occur, and use them to adapt a policy. CAIRN is trained on
+nominal data only, tests online whether a change has occurred at all, with
+control of false alarms, and derives the possible changes from the
+nominal mechanisms.
 
 \subsection{Anytime-valid inference and sequential monitoring}
 
-The statistical machinery we attach to each mechanism descends from the
-oldest rigorous treatment of gambling against a hypothesis:
-Ville \citep{ville1939etude} introduced the inequality by which a nonnegative
-supermartingale exceeds $1/\delta$ with probability at most $\delta$,
-turning betting wealth into a time-uniform certificate. This view has
-been developed into the modern theory of game-theoretic probability and
-safe anytime-valid inference
-\citep{shafer2019game,ramdas2023game}, in which e-processes replace
-p-values wherever data arrive sequentially and stopping rules are
-unknowable in advance. Waudby-Smith and Ramdas \citep{waudbysmith2024estimating} showed that
+By Ville's inequality \citep{ville1939etude}, a nonnegative supermartingale that
+starts at one ever exceeds $1/\delta$ with probability at most $\delta$. Game-theoretic
+statistics builds sequential tests on this fact
+\citep{shafer2019game,ramdas2023game}. Waudby-Smith and Ramdas \citep{waudbysmith2024estimating} showed that
 betting strategies sized by online convex optimization yield
 confidence sequences that are simultaneously valid and nearly optimal,
 with Online Newton Step \citep{hazan2007logarithmic} providing the
@@ -340,8 +281,7 @@ compare with their published code in Section~\ref{sec:experiments}.
 Bhattacharyya and Ramdas analyse the detection delay of conformal martingales
 and propose faster ones \citep{bhattacharyya2026optimal}. Classical sequential
 change detection, embodied by the CUSUM procedure
-\citep{page1954continuous}, remains the standard engineering answer and
-serves as our strongest tuned baseline. Finally, our residuals are
+\citep{page1954continuous}, remains the standard engineering answer. Finally, our residuals are
 probability integral transforms of distributional forecasts, whose role
 in calibration assessment is classical \citep{gneiting2007probabilistic},
 and our mechanism heads are quantile regressions trained with the
@@ -362,9 +302,8 @@ of a linear time series \citep{ruer2026root}. These methods
 monitor given data streams or compare two given samples. In CAIRN, the
 monitored quantity is the conditional prediction of a learned mechanism, so
 a change that merely propagates downstream is not blamed on the variables
-it reaches, and the evidence feeds back into the model: it reweights the
-mechanism library, inflates that mechanism's rollout uncertainty, and
-triggers its refit.
+it reaches, and the evidence feeds back into the model: it inflates that mechanism's rollout
+uncertainty and triggers its diagnosis and repair.
 
 We do not claim the betting machinery itself as new. Mixtures over starting times
 are known from e-detectors, and Liu et al.\ reach a similar construction for
@@ -381,6 +320,15 @@ causal model: bands that are specific to a mechanism and calibrated on whole epi
 changed (Proposition~\ref{prop:edge}).
 
 \subsection{Fault diagnosis and adaptation of learned dynamics}
+
+Model-based fault diagnosis generates residuals from a process model and
+isolates a fault through parameter estimation, observers, or parity equations
+\citep{isermann2005model}. A fault that rescales an influence is a multiplicative fault in
+this literature. Diagnosing it by parameter estimation needs a parametric process model, which
+an engineer supplies. Here the network and the graph are learned, and the
+effect of cutting an edge takes the place of the parameter. Differences between two
+causal graphs can also be estimated directly from two samples of linear systems
+\citep{wang2018direct}, which is the idea behind tsDCI.
 
 Three recent works diagnose physical faults with a learned dynamics model and
 are closest to our second step. What-If Weights keeps a world model frozen and
@@ -430,20 +378,15 @@ intervention targets \citep{lippe2022citris}.
 
 \subsection{Positioning}
 
-Combining two of the three literatures is not new: model-based
-reinforcement learning with ensembles combines world models with
-(heuristic) uncertainty \citep{chua2018deep}; causal dynamics learning
-combines world models with causal structure \citep{wang2022causal};
-conformal monitoring combines deployed predictors with valid sequential
-inference \citep{gibbs2021adaptive,vovk2021testing}. The three-way
-combination is, to our knowledge, new, and Section~\ref{sec:experiments}
-examines what each part contributes: the localization
-guarantee (Proposition~\ref{prop:local}) is available \emph{only} to a
-factored model, the tolerance null (Proposition~\ref{prop:validity}) is
-what lets the bets tolerate imperfect learned mechanisms, and the
-ablation that removes structure---a single e-gate over a monolithic
-model---detects none of the localized shifts on the synthetic benchmark and
-$57$ of the $153$ in the wind tunnel.
+We looked for work that combines a learned causal world model with sequential tests
+of its mechanisms and with diagnosis of the edge that has changed, and found none. The parts have
+close relatives, named above: change factors in AdaRL and FANS-RL, multiplicative faults in
+model-based diagnosis, and martingale tests with a fixed calibration set. What is specific to
+CAIRN is that the learned edges serve as fault hypotheses with nonlinear shapes, without labelled
+domains, simulated faults, or a parametric process model, and that the null of each mechanism is
+calibrated on whole episodes. The factorization matters for the first step as well: a single
+e-gate over a monolithic model detects none of the localized shifts on the synthetic benchmark
+and $57$ of the $153$ in the wind tunnel, and cannot name a variable.
 
 \section{The CAIRN world model}\label{sec:method}
 
@@ -573,6 +516,17 @@ rescaling variables relabels these parents without adding or removing one. A
 strictly increasing map of $z^i_{t+1}$ leaves its PIT unchanged and a strictly
 decreasing one maps $u$ to $1-u$.
 \end{proof}
+
+That innovations are better inputs to independent component analysis than the observations
+is an old observation \citep{hyvarinen1998independent}, and the combination of a vector
+autoregression with component analysis of its residuals has been used to separate sources in
+electroencephalograms \citep{gomezherrero2008measuring}. The proposition applies the same argument to
+nonlinear mechanisms and adds what the gates need, the lagged graph and the PITs.
+
+Each recovered variable keeps its own mechanism and gate, so an alarm still points to one variable.
+Its meaning is not supplied by the method and has to be read from its loadings, the column of $G$ that belongs
+to it. Each variable is a scalar; groups of components that form one vector-valued variable are
+not covered.
 
 The payoff $g_2$ of Section~\ref{sec:egate} is invariant under
 $u\mapsto1-u$ and $g_1$ only changes sign, so a gate on a recovered variable
@@ -758,7 +712,8 @@ martingale needs. A Dvoretzky--Kiefer--Wolfowitz (DKW) band
 \citep{massart1990tight} instead controls the whole distribution function and
 yields $3\bigl(\sqrt{\log(2/\beta)/(2n)}+1/(n+1)\bigr)$ through a
 total-variation argument. At $\beta=0.05$ and $n=1000$ this is $0.132$,
-against $\varepsilon_{n,\beta}=0.037$.
+against $\varepsilon_{n,\beta}=0.037$. The band is wider because it covers every bet of bounded
+variation, while $\varepsilon_{n,\beta}$ covers our two payoffs only.
 
 The term $\eta$ collects everything that recalibration cannot repair: a
 mechanism that is right on average but wrong in parts of its input space
@@ -772,12 +727,12 @@ one. Neither the
 proposition nor the calibration set certifies such a margin.
 
 Where no bands are used (Section~\ref{sec:band}), we therefore choose the
-tolerance empirically: the smallest value in $\{0.1,0.2,0.3\}$ for which at most a
+tolerance empirically: the smallest value of a grid for which at most a
 fraction $\delta$ of the gates alarms on nominal data that are used
-neither for calibration nor for testing, or $0.3$ if there is none. The proposition does not turn this
+neither for calibration nor for testing, or the largest value if there is none. The proposition does not turn this
 choice into a guarantee. It relies on the nominal stretch being
 representative, as any tuned threshold does. We added the rule after seeing
-results with fixed tolerances, so we report all three values beside it. The
+results with fixed tolerances, so we report fixed values beside it. The
 rule itself uses no test stream.
 
 \begin{proposition}[Detection delay]\label{prop:delay}
@@ -875,9 +830,10 @@ mechanism that fits well and for one that does not, so the worst mechanism
 decides how much evidence is discarded everywhere. And it is centred at zero,
 although a learned mechanism that is slightly wrong has a payoff mean that is
 slightly off zero all the time. That such errors make a martingale alarm on
-healthy data is not special to our setting: Han and Qu report that a
-conformal martingale fired in all of $135$ runs on real forecasting streams
-without contamination \citep{han2026martingale}. We therefore give each
+healthy data is not special to our setting. Han and Qu report that
+conformal martingales fired in all of $135$ runs, over three variants of the gate, on real forecasting streams
+without contamination, which they trace to scores that are not exchangeable
+\citep{han2026martingale}. We therefore give each
 mechanism and payoff its own null,
 \begin{equation}\label{eq:bandnull}
 H_{i,k}:\quad \bigl\lvert \E[g_k(u^i_t)\mid\mathcal{F}_{t-1}]-c_{ik}\bigr\rvert
@@ -955,8 +911,9 @@ tunnel, cannot be certified in this way.
 
 \subsection{Learned graphs and localization}\label{sec:localtheory}
 
-The next result connects the gates to the learned graph. It says which
-errors of structure learning damage localization and which do not. Write
+The next result connects the gates to the learned graph. It gives tolerances that suffice for a healthy mechanism
+when the graph is wrong. It does not say that these tolerances are
+necessary; how much each kind of error costs is measured in Section~\ref{sec:discovery}. Write
 $X^i_t$ for the vector of true direct causes of $z^i_{t+1}$ (state
 variables at any modelled lag, contemporaneous parents, and actions), and
 $\hat X^i_t$ for the inputs that the learned masks admit.
@@ -1088,7 +1045,8 @@ where $J=\lvert\mathrm{pa}(i)\rvert$, $\Lambda_j$ is the likelihood ratio of
 \eqref{eq:edgealt} to $N(0,1)$ after $n$ samples, and $s_0=0.01$.
 
 \begin{proposition}[Edge diagnosis]\label{prop:edge}
-Start the statistics at the first sample after an alarm, and let the law of
+Start the statistics at the first sample after an alarm. Suppose that the change rescales one learned
+effect, that is, let the law of
 $\xi_t$ given the inputs $x_t$ and the past be \eqref{eq:edgealt} for an edge
 $j^\ast$ and some $b,\kappa$, and $s\ge s_0$.
 \begin{enumerate}
@@ -1105,7 +1063,7 @@ centred input is reversed. If $C_{ij^\ast}$ is an even function of
 input $j^\ast$ alone, or a product of odd functions of two inputs, then
 $\mathrm{Cov}(\xi_t,x_{t,k})=0$ for every input $k$. No linear regression
 of the residuals on the inputs then points to an edge, while the rate
-\eqref{eq:rate} is positive for every $k$ with $\lvert\rho_k\rvert<1$.
+\eqref{eq:rate} is positive for every $k$ with $\lvert\rho_k\rvert<1$ if $\kappa\ne0$ and $V>0$.
 \end{enumerate}
 \end{proposition}
 
@@ -1136,9 +1094,18 @@ factor of the product. By the assumed invariance the expectation is zero.
 \end{proof}
 
 Part 1 has the form of universal inference \citep{wasserman2020universal}. It
-is conditional on the alternative \eqref{eq:edgealt}: if several edges change at
-once, or if the mechanism takes a new functional form, the true cause may be
-outside every hypothesis and the set carries no guarantee. Part 2 says when two edges
+rests on the alternative \eqref{eq:edgealt}, which is a strong condition. If several edges change at
+once, or if an influence takes a new form, the true cause may be
+outside every hypothesis. The set can then be wrong with near certainty. Take two inputs with
+$C_1=x_1$ and $C_2=x_2^2-1$, let $x_2$ be nearly equal to $x_1$, and let the fault add
+$-(x_1^2-1)$ to the scores. The fault acts on input $1$, but it has the shape of the effect of
+input $2$, and the $95\%$ set names input $1$ in $4\%$ of $200$ simulations with $50$ samples and in none with
+$200$. Our own pipeline meets \eqref{eq:edgealt} only approximately as well: large errors are truncated,
+because the PIT carries no information beyond the outer quantiles, and an input that is multiplied by $0.3$ inside
+a nonlinear function changes the effect in more than its scale. The coverage reported in
+Section~\ref{sec:edgeexp} is therefore an empirical finding and not a consequence of Part 1. The symmetry
+in Part 3 is an idealization too. It explains why linear effects fail, but learned effects and dependent states satisfy
+it only roughly. Part 2 says when two edges
 cannot be told apart. If the mechanism is a product of two inputs, cutting
 either factor removes the whole product, so $\rho_k=\pm1$. Weakening one factor or the
 other then has the same consequences, and the set keeps both. For effects that
@@ -1168,7 +1135,7 @@ The model is trained on nominal data by minimizing
 the one-step pinball loss \eqref{eq:pinball} with an $\ell_1$ penalty on the edge
 and target probabilities. Mechanism parameters move at a fast learning rate,
 and structure logits at a slower effective one with a delayed start and
-annealing of the Gumbel temperature. After the hard graph has been extracted and pruned, the
+annealing of the Gumbel temperature (\ref{app:hyper}). After the hard graph has been extracted and pruned, the
 mechanisms are refitted on it. If data from several labelled regimes or labelled interventions are
 available, further terms can use them; \ref{app:first} gives this objective
 and the experiments that use it.
@@ -1180,42 +1147,24 @@ gates then certify \emph{continued} validity, which is their job. This
 train--monitor separation is enforced throughout: wealth carries
 guarantees only on data never used for fitting.
 
-\subsection{Deployment: adaptation, inflation, repair, planning}
+\subsection{Deployment}
 \label{sec:deploy}
 
-Wealth enters the model in three places, which is what makes the e-gate
-an algorithmic component rather than a monitor. First, each variable
-keeps a small library $\{f_i^{(1)},\dots,f_i^{(K_i)}\}$ of mechanism
-copies; rollouts combine the members' quantile functions with evidence
-weights
-\begin{equation}\label{eq:mixture}
-\pi_i^{(k)}\;\propto\;1/W^{i,(k)}_t,
-\end{equation}
-so members accumulating evidence of invalidity are smoothly
-down-weighted. When a gate alarms, a fresh copy is spawned and fitted on
-the earlier three quarters of a short recent window (the held-out tail is
-reserved for recalibrating the new gate), which is a few-shot problem by
-construction because each mechanism is small and its parent set sparse;
-the rest of the graph is untouched. Second, during $h$-step imagination
-each mechanism's predictive spread is inflated around its median by a
-factor
+When a gate alarms, the mechanism is repaired by \eqref{eq:repair} or refitted on recent
+data. The refit uses the earlier three quarters of the window, and the held-out tail serves to compare the two and to
+recalibrate the new gate. The rest of the graph is untouched. Until the new mechanism has been checked, the
+predictive spread of the suspected one is inflated around its median in every rollout, by the factor
 \begin{equation}\label{eq:inflation}
 c_i \;=\; \min\Bigl\{c_{\max},\;
-1+\alpha\,\frac{\max(0,\log W^i_t)}{\log(1/\delta)}\Bigr\},
+1+\frac{\max(0,\log W^i_t)}{\log(1/\delta)}\Bigr\},\qquad c_{\max}=4,
 \end{equation}
-so an invalid-looking mechanism contributes extra uncertainty to
-exactly the variable it generates (we use $\alpha=1$ and $c_{\max}=4$), propagating structurally to
-descendants (Figure~\ref{fig:inflation}). Third, persistent alarms at a
-node \emph{after} refit indicate a wrong parent set and trigger a local
-re-search over $A_{\cdot i}$: candidate single-edge flips are scored by
-held-out pinball loss on the recent window and adopted when they beat the
-current set by a margin---online causal-structure repair driven by
-anytime-valid evidence. Planning uses any sampling-based planner on
-quantile-propagated returns; we use the cross-entropy method scored by
-conditional value-at-risk, so candidate action sequences whose effects
-flow through low-wealth (healthy) mechanisms should be preferred.
-We describe repair and planning for completeness; the experiments do not
-establish a benefit from either. Algorithm~\ref{alg:deploy} summarizes the loop, and
+so that an invalid-looking mechanism adds uncertainty to
+the variable it generates and to its descendants (Figure~\ref{fig:inflation}).
+
+The published code contains three further uses of the wealth that we have not evaluated separately and do
+not count as contributions: a library that keeps the old copies of a mechanism and weights them by
+$1/W$, a local search over the parents of a mechanism whose alarms persist after a refit, and a sampling-based planner on the
+quantile rollouts. Algorithm~\ref{alg:deploy} summarizes the loop, and
 Figure~\ref{fig:flow} the architecture. In the experiments the two parts of the
 loop are tested separately: age-mixture gates monitor without adaptation, and
 the adaptation experiments on the first-order benchmark use gates with a single
@@ -1230,9 +1179,7 @@ recalibrators and nominal bands \eqref{eq:halfwidth}, \eqref{eq:crc} on
 held-out data
 \For{$t=1,2,\dots$}
   \State $z_t\gets q_\phi(o_t)$
-  \State $a_t\gets$ CEM over CVaR of quantile rollouts with weights
-  \eqref{eq:mixture} and inflation \eqref{eq:inflation}
-  \State execute $a_t$; observe $z_{t+1}$
+  \State execute $a_t$, chosen by any planner on rollouts with inflation \eqref{eq:inflation}; observe $z_{t+1}$
   \For{$i=1,\dots,d$}
     \State $u\gets$ recalibrated PIT of $z^i_{t+1}$ under mechanism $i$
     \State update the copies $W^{i,(j)}$ by \eqref{eq:wealth} with the band of $i$, their bets by
@@ -1240,10 +1187,8 @@ held-out data
     \If{$\bar W^i\ge 1/\delta$} \Comment{the alarm names mechanism $i$}
       \State update \eqref{eq:evidence} for every $j\in\mathrm{pa}(i)$ with
       each further sample; report $\mathcal{C}_n$ \Comment{which edge}
-      \State spawn $f_i^{(K_i+1)}$: closed form \eqref{eq:repair} or refit,
-      chosen on held-out samples; fresh gate
-      \If{repeated alarms at $i$} local re-search over $A_{\cdot i}$
-      \EndIf
+      \State replace $f_i$ by the closed form \eqref{eq:repair} or a refit,
+      chosen on held-out samples; start a fresh gate
     \EndIf
   \EndFor
   \State every $G$ steps: start a new wealth copy for every mechanism
@@ -1272,10 +1217,10 @@ held-out data
 \node[gate, right=6mm of f2] (g2) {$W^2$};
 \node[gate, right=6mm of fd] (gd) {$W^d$};
 \node[box, right=8mm of g2, align=center] (plan)
-  {CVaR--CEM planner\\quantile rollouts,\\weights $\pi$, inflation $c$};
+  {planner on\\quantile rollouts,\\inflation $c$};
 \node[box, below=8mm of fd, xshift=14mm] (adapt)
-  {alarm $\Rightarrow$ spawn + few-shot refit $f_i$;\\
-   repeated alarms $\Rightarrow$ repair $A_{\cdot i}$};
+  {alarm $\Rightarrow$ which edge of $f_i$ broke?\\
+   closed-form repair or refit of $f_i$};
 \draw[arr] (obs) -- (enc);
 \draw[arr] (enc) -- (f1.west);
 \draw[arr] (enc) -- (f2.west);
@@ -1294,10 +1239,9 @@ held-out data
 \caption{CAIRN architecture. Observations are encoded into a factored
 latent state; each variable's mechanism sees only its masked parents and
 action targets and outputs quantiles. Each mechanism's PIT residuals feed
-its own betting wealth $W^i$, which weights the mechanism library, inflates
-rollout uncertainty, and---upon anytime-valid alarms---triggers localized
-refits and structure repair. The planner acts through quantile rollouts
-with intervals that widen for unhealthy mechanisms.}\label{fig:flow}
+its own betting wealth $W^i$, which inflates
+rollout uncertainty and, upon an alarm, starts the diagnosis of the edge and a
+local repair or refit.}\label{fig:flow}
 \end{figure}
 
 \section{Experimental evaluation}\label{sec:experiments}
@@ -1416,7 +1360,8 @@ noise the graph learned by CAIRN localizes the shifted mechanism better than
 those of the other baselines ($p<0.05$ for each of the Gumbel--Sinkhorn SVAR,
 the transformer, DYNOTEARS, VAR-LiNGAM, PCMCI$^+$, and the Granger lasso),
 except neural Granger ($p=0.059$) and SC3D, with which it is tied ($p=0.63$). Under Laplace noise SC3D has the higher mean and
-the difference to CAIRN is again not significant. CAIRN's own contribution is
+the difference to CAIRN is again not significant. After a Holm correction over the eight comparisons, only the
+advantage over VAR-LiNGAM under Gaussian noise remains significant. CAIRN's own contribution is
 therefore not a better graph than the best current discovery method, and a
 graph from SC3D can be used with the same gates. Within-step edges and the
 second lag, which the first-order version of the model did not have, raise
@@ -1625,8 +1570,8 @@ Two alternatives see the same residuals and the same candidates, the learned par
 mechanism. The first replaces the learned effect $C_{ij}$ in \eqref{eq:edgealt} by the
 input $x_j$ and keeps the rest. The second is the estimator of
 LaplaceDiag \citep{niggemann2026laplacediag}, a joint linear regression of the
-residuals on the inputs, with the largest $t$-statistic naming the edge. Their
-code is written for their own network, so we apply the estimator to ours.
+residuals on the inputs, with the largest $t$-statistic naming the edge. This takes over the idea of LaplaceDiag and not the method: their
+healthy reference and calibration are left out, since only the ranking is compared, and their network is replaced by ours.
 
 \input{tables/attribution}
 
@@ -1749,8 +1694,8 @@ cover a slow drift of healthy conditions or an unbounded deployment; the lifetim
 guarantee needs a null that cannot be verified on learned mechanisms. In the wind
 tunnel neither the bands nor the tolerance are certified, and the
 false-alarm rates are measured. The confidence set for edges assumes that exactly one
-learned edge has changed and that the change is a rescaling of its effect. It does not detect that this
-assumption is wrong, and a parent that the graph misses cannot be named.
+learned edge has changed, that the change is a rescaling of its effect, and that the scores are Gaussian. It does not detect that
+an assumption is wrong, Section~\ref{sec:edge} gives an example in which it then almost always names the wrong input, and a parent that the graph misses cannot be named.
 
 \emph{What diagnosis can separate.} Two factors of a product are indistinguishable by
 Proposition~\ref{prop:edge}, and strongly correlated inputs are hard to separate.
@@ -1771,7 +1716,10 @@ innovations, as Table~\ref{tab:unknown} shows, and we have not tested images.
 The wind tunnel gives three seeds per direction on two recordings, so these
 seeds vary the training and not the physical data. The robot is simulated, and
 the actuator faults were introduced by us. A refit on few samples can fail, as
-Table~\ref{tab:rq3} shows. We do not establish a benefit for planning. The $p$-values are not corrected for multiple comparisons.
+Table~\ref{tab:rq3} shows. In the first-order benchmark of \ref{app:first} the factored model predicts
+interventions no better than a monolithic one, and in one of three seeds a wrong edge raised the error on
+variables that the intervention should not reach by $66\%$. The gain of the factorization lies in finding
+and repairing changes and not in more accurate rollouts. We do not establish a benefit for planning. The $p$-values are not corrected for multiple comparisons.
 
 \section*{Funding}
 This research did not receive any specific grant from funding agencies
@@ -1802,6 +1750,37 @@ released under the CC BY 4.0 licence.
 \fi
 
 \appendix
+\section{Training details}\label{app:hyper}
+
+Every mechanism has two hidden layers with SiLU activations. Mechanism parameters are
+trained with Adam at a learning rate of $2\times10^{-3}$ and batches of $512$, and the structure logits at $10^{-2}$, or at
+$3\times10^{-2}$ for the synthetic networks of Section~\ref{sec:discovery}, for
+Section~\ref{sec:unknownexp}, and for HalfCheetah. Their updates start after $300$ steps, and the
+temperature falls linearly from $1$ to $0.3$. The refit on the final graph uses a cosine decay to
+$10^{-4}$. An edge is pruned if a one-sided paired $z$-test on held-out transitions
+does not find an increase of the pinball loss under permutation at level $10^{-3}$. CUSUM uses the drift $0.25$ on the
+standardized residual and on its standardized absolute value. All gates start a new copy every
+$G=25$ steps. Table~\ref{tab:hyper} lists what differs between the experiments.
+
+\begin{table}[t]
+\centering
+\caption{Settings and nominal data of each experiment, in transitions unless noted. ``Steps'' are the optimization steps
+for the structure and for the final mechanisms. Calibration data serve for the PIT recalibration, tuning data for
+bands, tolerances, and thresholds.}\label{tab:hyper}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrr}
+\toprule
+Experiment & Hidden & $\gamma_1$ & Steps & Training & Pruning & Calibration & Tuning \\
+\midrule
+Learned graphs (Sec.~\ref{sec:discovery}) & 48 & $5\times10^{-4}$ & 3000/3000 & $32\times100$ (graph), $20\times400$ (mechanisms) & $8\times100$ & $5\times400$ & none \\
+Wind tunnel (Sec.~\ref{sec:wind}) & 48 & $2\times10^{-4}$ & 4000/4000, 1500 at entry & nominal regimes; $5{,}000$ at entry & last nominal regime & 2400 & 2000 \\
+HalfCheetah (Sec.~\ref{sec:cheetah}) & 64 & $2\times10^{-4}$ & 4000/8000 & $60\times1000$ & $5\times1000$ & $5\times1000$ & $40\times1000$ \\
+Edge faults (Sec.~\ref{sec:edgeexp}) & 64 & $2\times10^{-4}$ & 2500/2500 & $20\times500$ & 2000 & 2000 & none \\
+Unknown variables (Sec.~\ref{sec:unknownexp}) & 48 & $5\times10^{-4}$ & 2000/2000 & $60\times200$ & not pruned & $10\times200$ & none \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
 \section{First-order benchmark with several regimes}\label{app:first}
 
 \subsection{Setup and training objective}
