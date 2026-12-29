@@ -1,6 +1,6 @@
 \begin{table}[t]
 \centering
-\caption{Actuator edges learned from the nominal regimes of the wind-tunnel recordings (1 seeds; methods without random elements show no spread), against the published graph of the device.}\label{tab:windgraph}
+\caption{Actuator edges learned from the nominal regimes of the wind-tunnel recordings (3 seeds; methods without random elements show no spread), against the published graph of the device.}\label{tab:windgraph}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccccc}
 \toprule
@@ -8,8 +8,8 @@
 \cmidrule(lr){2-4}\cmidrule(lr){5-7}
 Method & precision & recall & $F_1$ & precision & recall & $F_1$ \\
 \midrule
-CAIRN & $1.00\pm0.00$ & $0.60\pm0.00$ & $0.75\pm0.00$ & $1.00\pm0.00$ & $0.65\pm0.00$ & $0.79\pm0.00$ \\
-CAIRN, graph used for monitoring & $1.00\pm0.00$ & $0.65\pm0.00$ & $0.79\pm0.00$ & $1.00\pm0.00$ & $0.60\pm0.00$ & $0.75\pm0.00$ \\
+CAIRN & $1.00\pm0.00$ & $0.58\pm0.03$ & $0.74\pm0.02$ & $1.00\pm0.00$ & $0.62\pm0.03$ & $0.76\pm0.02$ \\
+CAIRN, graph used for monitoring & $1.00\pm0.00$ & $0.65\pm0.00$ & $0.79\pm0.00$ & $1.00\pm0.00$ & $0.63\pm0.03$ & $0.78\pm0.02$ \\
 SC3D \citep{das2026sc3d} & $1.00\pm0.00$ & $0.35\pm0.00$ & $0.52\pm0.00$ & $1.00\pm0.00$ & $0.40\pm0.00$ & $0.57\pm0.00$ \\
 Gumbel--Sinkhorn SVAR \citep{zhao2026learning} & $0.81\pm0.00$ & $0.65\pm0.00$ & $0.72\pm0.00$ & $0.78\pm0.00$ & $0.70\pm0.00$ & $0.74\pm0.00$ \\
 Transformer gradients \citep{wang2026transformer} & $0.83\pm0.00$ & $0.50\pm0.00$ & $0.62\pm0.00$ & $0.91\pm0.00$ & $0.50\pm0.00$ & $0.65\pm0.00$ \\
