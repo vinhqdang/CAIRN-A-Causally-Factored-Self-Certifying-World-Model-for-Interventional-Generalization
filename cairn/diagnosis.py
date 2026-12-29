@@ -209,12 +209,17 @@ def average_shapes(diags, delta: float = 0.05):
             [j for j in range(le.shape[1]) if lm[j] >= thr])
 
 
+_Z90 = 1.2815515655446004
+
+
 def repair_quantiles(diag: EdgeDiagnosis, q, sd, C) -> np.ndarray:
     """Repaired standardised quantiles (N, 7):
 
-        sum_j w_j [median + sd (b_j - kappa_j C_j) + s_j (q - median)],
+        sum_j w_j [median + sd / z (b_j - kappa_j C_j) + s_j (q - median)],
 
-    with w_j the evidence weights and (b_j, kappa_j, s_j) the posterior mean and
+    with z the 0.9 quantile of N(0,1), since ``sd`` is half of the 10-90%
+    range while b_j and kappa_j are in units of the normal scores, w_j the
+    evidence weights and (b_j, kappa_j, s_j) the posterior mean and
     scale of edge j.  Ablations: C = zeros (N, 1) with a one-edge diagnosis
     gives a repair without edges; C = standardised inputs gives linear features.
     """
@@ -231,7 +236,7 @@ def repair_quantiles(diag: EdgeDiagnosis, q, sd, C) -> np.ndarray:
     mean, scale = diag.posterior
     w = diag.weights
     med = q[:, 3:4]
-    shift = sd[:, None] * (mean[:, 0][None, :] - mean[:, 1][None, :] * Cc)  # (N, J)
+    shift = sd[:, None] / _Z90 * (mean[:, 0][None, :] - mean[:, 1][None, :] * Cc)  # (N, J)
     return med + (shift @ w)[:, None] + float(w @ scale) * (q - med)
 
 

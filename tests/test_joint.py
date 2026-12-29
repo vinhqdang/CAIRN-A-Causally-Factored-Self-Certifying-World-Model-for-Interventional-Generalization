@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import torch
 
-from cairn.joint import JointModel
+from cairn.joint import JointModel, SharedModel
 from cairn.quantile import N_TAUS
 from cairn.temporal import _pinball_per_node, make_windows
 
@@ -89,5 +89,80 @@ def test_reinit_redraws_from_seed_and_continue_keeps_parameters():
 def test_nodes_argument_raises():
     win = _linear_system(T=50)
     m = JointModel(2, 1, L=1, hidden=8)
+    with pytest.raises(NotImplementedError):
+        m.fit_mechanisms(win, steps=1, nodes=[0])
+
+
+def _pinball(model, win):
+    q = model.predict(win["x"])
+    return float(_pinball_per_node(q, win["y"]).mean())
+
+
+def _lagged_structure(model):
+    A = np.ones((2, 2, 2), dtype=int)
+    A[0] = 0
+    model.set_structure(A, np.ones((1, 1, 2), dtype=int))
+
+
+def test_shared_shapes_and_monotone_quantiles():
+    win = _linear_system()
+    m = SharedModel(2, 1, L=1, hidden=16, contemporaneous=False)
+    _lagged_structure(m)
+    q = m.predict(win["x"])
+    assert q.shape == (win["x"].shape[0], 2, N_TAUS)
+    assert torch.all(q[..., 1:] - q[..., :-1] >= 0)
+    assert not hasattr(m, "W1")
+
+
+def test_shared_masked_inputs_do_not_reach_the_node():
+    win = _linear_system()
+    m = SharedModel(2, 1, L=1, hidden=16, contemporaneous=False)
+    A = np.ones((2, 2, 2), dtype=int)
+    A[0] = 0
+    A[1, 1, 0] = 0  # z1 at lag 1 does not feed node 0
+    m.set_structure(A, np.ones((1, 1, 2), dtype=int))
+    m.fit_mechanisms(win, steps=20, lr=5e-3, seed=0)
+    x = win["x"]
+    base = m.predict(x)
+    for col in (0, 1, 3):  # z0, z1 at lag 0 and z1 at lag 1: masked for node 0
+        x2 = x.clone()
+        x2[:, col] += 5.0
+        assert torch.equal(m.predict(x2)[:, 0], base[:, 0])
+    x3 = x.clone()
+    x3[:, 2] += 5.0  # z0 at lag 1: admitted for node 0
+    assert not torch.equal(m.predict(x3)[:, 0], base[:, 0])
+
+
+def test_shared_fit_reduces_loss_and_pits_are_uniform_range():
+    win = _linear_system()
+    m = SharedModel(2, 1, L=1, hidden=32, contemporaneous=False)
+    _lagged_structure(m)
+    m._set_stats(win["x"], win["y"])
+    before = _pinball(m, win)
+    m.fit_mechanisms(win, steps=400, lr=5e-3, seed=0)
+    after = _pinball(m, win)
+    assert after < 0.5 * before
+    u = m.pits(win["x"], win["y"], generator=torch.Generator().manual_seed(0))
+    assert u.shape == (win["x"].shape[0], 2)
+    assert bool(((u > 0) & (u < 1)).all())
+
+
+def test_shared_same_seed_gives_identical_parameters():
+    win = _linear_system(T=200)
+
+    def fit(seed):
+        m = SharedModel(2, 1, L=1, hidden=16, contemporaneous=False)
+        _lagged_structure(m)
+        m.fit_mechanisms(win, steps=20, seed=seed)
+        return [p.detach().clone() for p in m._mech_params()]
+
+    a, b, c = fit(7), fit(7), fit(8)
+    assert all(torch.equal(x, y) for x, y in zip(a, b))
+    assert not all(torch.equal(x, y) for x, y in zip(a, c))
+
+
+def test_shared_nodes_argument_raises():
+    win = _linear_system(T=50)
+    m = SharedModel(2, 1, L=1, hidden=8, contemporaneous=False)
     with pytest.raises(NotImplementedError):
         m.fit_mechanisms(win, steps=1, nodes=[0])

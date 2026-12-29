@@ -4,7 +4,9 @@ needs, and whether a single shared network does as well as per-node mechanisms.
 Models: "cairn" (learned structure), "lagged" (no within-step edges), "full"
 (dense graph), "ordered" (all lagged and action edges plus the within-step
 edges allowed by physical_order() that agree with the topological order of
-the learned within-step graph), and "joint" (one shared network, JointModel).
+the learned within-step graph), "joint" (one shared network, JointModel), and
+"shared" (one shared network conditioned on the node and on its masks,
+SharedModel, with the structure of "ordered").
 Streams: 6 healthy, 12 faults at gain 0.3 and 12 faults at gain 0.6.
 
     OMP_NUM_THREADS=1 CAIRN_CACHE=... python experiments/structure_ablation.py --seed 1 --steps 2500
@@ -24,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cairn.envs import mujoco_fault as H
 from cairn.egate_mixture import run_gate
-from cairn.joint import JointModel
+from cairn.joint import JointModel, SharedModel
 from cairn.monitor import Monitor
 from cairn.nominal_band import fit_band
 from cairn.temporal import TemporalCairn, _topo_order, make_windows
@@ -74,6 +76,17 @@ def joint(tr, seed, steps):
     return m
 
 
+def shared(ord_model, tr, seed, steps):
+    """SharedModel with the structure of ``ordered``: all nodes share one
+    network, each node sees only its own admitted inputs."""
+    torch.manual_seed(seed)
+    m = SharedModel(D, M, L=1, diff_vars=DIFF, contemporaneous=True,
+                    forbid=physical_order())
+    m.set_structure(*ord_model.structure())
+    m.fit_mechanisms(tr, steps=2 * steps, seed=seed)
+    return m
+
+
 def run(seed, steps):
     ep = lambda k, **kw: H.rollout(1000, seed=100_000 * (seed + 1) + k, **kw)
     train = [ep(k) for k in range(60)]
@@ -93,6 +106,8 @@ def run(seed, steps):
                   cairn, tr, seed, steps)),
               "joint": cached(f"hc_joint_{seed}_{steps}", lambda: joint(
                   tr, seed, steps))}
+    models["shared"] = cached(f"hc_shared_{seed}_{steps}", lambda: shared(
+        models["ordered"], tr, seed, steps))
 
     streams = [(None, None, ep(400 + k)) for k in range(6)]
     streams += [(f, 0.3, ep(500 + 10 * f + r, fault=f, gain=0.3, start=PRE))

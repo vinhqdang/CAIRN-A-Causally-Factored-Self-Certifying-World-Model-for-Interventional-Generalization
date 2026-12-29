@@ -290,3 +290,20 @@ def test_average_shapes():
     le, cs = average_shapes([a])
     assert np.allclose(le, a.log_evidence) and cs == a.confidence_set(0.05)
     assert miss <= 10
+
+
+def test_repair_recovers_a_gaussian_change():
+    """Exact Gaussian mechanism N(m, sg^2) that loses 70% of one effect: the
+    repaired median follows the changed one."""
+    rng = np.random.default_rng(3)
+    n, sg = 20000, 0.3
+    x = rng.normal(size=n)
+    med, z90 = np.tanh(x), norm.ppf(0.9)
+    y = 0.3 * med + sg * rng.normal(size=n)
+    sd = np.full(n, sg * z90)
+    taus = np.array([0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95])
+    q = med[:, None] + sg * norm.ppf(taus)[None]
+    C = (med / sd)[:, None]
+    dg = EdgeDiagnosis(1).update(norm.cdf((y - med) / sg), C)
+    rep = repair_quantiles(dg, q, sd, C)
+    assert np.abs(rep[:, 3] - 0.3 * med).max() < 0.03
