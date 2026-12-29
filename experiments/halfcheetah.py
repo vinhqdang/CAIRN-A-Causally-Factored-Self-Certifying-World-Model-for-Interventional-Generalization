@@ -1,0 +1,171 @@
+"""Silent actuator faults on HalfCheetah-v5: detection, localization and
+adaptation, with and without contemporaneous edges.
+
+    python experiments/halfcheetah.py --seed 0
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+import numpy as np
+import torch
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from cairn.baselines import CusumDetector
+from cairn.envs import mujoco_fault as H
+from cairn.monitor import Monitor
+from cairn.quantile import MEDIAN_IDX
+from cairn.temporal import TemporalCairn, _pinball_per_node, make_windows
+from experiments.scoring import aggregate, matched_scale, score
+
+D, M = len(H.STATE), 6
+PRE, POST, DELTA = 200, 800, 0.05
+EPSS = (0.1, 0.2, 0.3)
+# Positions integrate velocities, so mechanisms predict increments.
+DIFF = list(range(8))
+
+
+def physical_order():
+    """Within a step a velocity may drive a position, never the reverse.
+    This is the simulator's semi-implicit Euler integration."""
+    fA = np.zeros((2, D, D), bool)
+    fA[0] = True
+    fA[0][8:, :8] = False
+    return fA, np.zeros((1, M, D), bool)
+
+
+def build(contemp, tr, va, seed, steps):
+    torch.manual_seed(seed)
+    m = TemporalCairn(D, M, L=1, contemporaneous=contemp, diff_vars=DIFF,
+                      hidden=64, forbid=physical_order() if contemp else None)
+    m.fit_structure(tr, steps=steps, gamma=2e-4, lr_struct=3e-2, seed=seed)
+    m.set_structure(*m.hard_structure())
+    m.prune(va, seed=seed)
+    m.fit_mechanisms(tr, steps=2 * steps, seed=seed)
+    return m
+
+
+def node_loss(m, w):
+    with torch.no_grad():
+        q = m._mlp(m._std_x(w["x"]), m._mask_in(*m._eval_masks()))
+        return _pinball_per_node(q, m._std_y(w["x"], w["y"])).mean(0).numpy()
+
+
+def run(seed, steps):
+    ep = lambda k, **kw: H.rollout(1000, seed=100_000 * (seed + 1) + k, **kw)
+    train = [ep(k) for k in range(60)]
+    va = make_windows([ep(100 + k) for k in range(5)], 1)
+    ca = make_windows([ep(200 + k) for k in range(5)], 1)
+    tu = [ep(300 + k) for k in range(40)]
+    tr = make_windows(train, 1)
+    models = {"cairn": build(True, tr, va, seed, steps),
+              "cairn_lagged_only": build(False, tr, va, seed, steps)}
+    torch.manual_seed(seed)
+    de = TemporalCairn(D, M, L=1, diff_vars=DIFF, hidden=64)
+    A = np.ones((2, D, D), int)
+    A[0] = 0
+    de.set_structure(A, np.ones((1, M, D), int))
+    de.fit_mechanisms(tr, steps=2 * steps, seed=seed)
+    models["dense_gates"] = de
+
+    streams = [(None, ep(400 + k)) for k in range(6)]
+    for f in range(6):
+        for r in range(2):
+            streams.append((f, ep(500 + 10 * f + r, fault=f, gain=0.3,
+                                  start=PRE)))
+    out = {"seed": seed, "streams": [], "adapt": [], "val": {}}
+    cal = {}
+    for k, m in models.items():
+        out["val"][k] = node_loss(m, va).tolist()
+        cal[k] = Monitor(m, ca, seed)
+    m0 = models["cairn"]
+
+    def res(w):
+        with torch.no_grad():
+            return (w["y"] - m0.predict(w["x"])[..., MEDIAN_IDX]).numpy()
+
+    r = res(ca)
+    mu, sd = r.mean(0), r.std(0)
+
+    def cus(e):
+        c, p = CusumDetector(D, threshold=np.inf), []
+        for x in (res(make_windows([e], 1)) - mu) / sd:
+            c.update(x)
+            p.append(c.pos.copy())
+        return np.array(p)
+
+    # Per-gate threshold at the same level as the e-gates.
+    h = np.quantile([cus(e).max(0) for e in tu], 1 - DELTA, axis=0,
+                    method="higher")
+    paths = []
+    for f, e in streams:
+        w = make_windows([e], 1)
+        rec = {"fault": f, "tgt": [] if f is None else [H.VEL[f]]}
+        P = {f"{k}|{eps}": cal[k].gate(w, eps, DELTA)["log_wealth"]
+             / np.log(1 / DELTA) for k in models for eps in EPSS}
+        P["cusum"] = cus(e) / np.maximum(h, 1.0)
+        paths.append(P)
+        out["streams"].append(rec)
+    null = [P for P, r in zip(paths, out["streams"]) if not r["tgt"]]
+    out["scale"] = {k: matched_scale([P[k] for P in null]) for k in paths[0]}
+    for P, rec in zip(paths, out["streams"]):
+        rec["det"] = {k: score(P[k], 1.0, PRE, rec["tgt"]) for k in P}
+        rec["matched"] = {k: score(P[k], out["scale"][k], PRE,
+                                   rec["tgt"]) for k in P}
+
+    # Localized refit against full fine-tuning after a fault.
+    for f in range(6):
+        fit = make_windows([ep(700 + f, fault=f, gain=0.3)], 1)
+        ev = make_windows([ep(800 + 10 * f + r, fault=f, gain=0.3)
+                           for r in range(3)], 1)
+        node = H.VEL[f]
+        row = {"fault": f, "stale": node_loss(m0, ev).tolist()}
+        for name, m, nodes in (("local", m0, [node]), ("full", m0, None),
+                               ("dense_full", de, None)):
+            old = [p.detach().clone() for p in m._mech_params()]
+            if name == "dense_full":
+                row["dense_stale"] = node_loss(m, ev).tolist()
+            m.fit_mechanisms(fit, steps=400, lr=1e-3, reinit=False,
+                             nodes=nodes, seed=seed)
+            row[name] = node_loss(m, ev).tolist()
+            with torch.no_grad():
+                for p, o in zip(m._mech_params(), old):
+                    p.copy_(o)
+        out["adapt"].append(row)
+    return out
+
+
+def summary(o):
+    for k in o["streams"][0]["det"]:
+        a = aggregate([s["det"][k] for s in o["streams"]], D)
+        b = aggregate([s["matched"][k] for s in o["streams"]], D)
+        print(f"{k:24s} F1 {a['f1']:.2f} top1 {a['top1']:.2f} rec "
+              f"{a['recall']:.2f} delay {a['delay']:.0f} null "
+              f"{a['null_rate']:.3f} | matched F1 {b['f1']:.2f} delay "
+              f"{b['delay']:.0f}")
+    for k in ("stale", "local", "full", "dense_stale", "dense_full"):
+        a = np.array([x[k] for x in o["adapt"]])
+        mask = np.zeros_like(a, bool)
+        for r, x in enumerate(o["adapt"]):
+            mask[r, H.VEL[x["fault"]]] = True
+        print(f"adapt {k:12s} faulty {a[mask].mean():.4f} "
+              f"healthy {a[~mask].mean():.4f}")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--steps", type=int, default=4000)
+    a = ap.parse_args()
+    torch.set_num_threads(1)
+    res_ = run(a.seed, a.steps)
+    p = os.path.join(os.path.dirname(__file__), "..", "results",
+                     f"halfcheetah_seed{a.seed}.json")
+    with open(p, "w") as f_:
+        json.dump(res_, f_)
+    summary(res_)
