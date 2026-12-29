@@ -1,0 +1,22 @@
+\begin{table}[t]
+\centering
+\caption{Structure learning (lag one only, Gaussian noise; 10 seeds). The first three columns are edge $F_1$ scores. Localization uses the same mechanisms, data and gates on each graph.}\label{tab:disc-first}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+Graph from & lagged & within step & action & localization $F_1$ & healthy alarms & time (s) \\
+\midrule
+CAIRN & $0.98\pm0.04$ & -- & $0.92\pm0.12$ & $0.94\pm0.06$ & $0.02\pm0.03$ & $33$ \\
+SC3D \citep{das2026sc3d} & $0.99\pm0.02$ & -- & $0.88\pm0.14$ & $0.94\pm0.06$ & $0.02\pm0.03$ & $30$ \\
+Gumbel--Sinkhorn SVAR \citep{zhao2026learning} & $1.00\pm0.00$ & -- & $0.95\pm0.08$ & $0.94\pm0.07$ & $0.02\pm0.03$ & $4$ \\
+Transformer gradients \citep{wang2026transformer} & $0.99\pm0.02$ & -- & $0.83\pm0.21$ & $0.93\pm0.09$ & $0.02\pm0.04$ & $41$ \\
+DYNOTEARS \citep{pamfil2020dynotears} & $1.00\pm0.00$ & -- & $0.96\pm0.08$ & $0.94\pm0.07$ & $0.02\pm0.03$ & $0$ \\
+VAR-LiNGAM \citep{hyvarinen2010estimation} & $0.99\pm0.02$ & -- & $0.96\pm0.07$ & $0.94\pm0.07$ & $0.02\pm0.03$ & $0$ \\
+PCMCI / PCMCI$^+$ \citep{runge2020discovering} & $0.79\pm0.15$ & -- & $0.94\pm0.06$ & $0.88\pm0.08$ & $0.04\pm0.04$ & $1$ \\
+Neural Granger \citep{tank2021neural} & $0.96\pm0.06$ & -- & $0.86\pm0.20$ & $0.92\pm0.10$ & $0.03\pm0.04$ & $7$ \\
+Granger lasso \citep{granger1969investigating} & $1.00\pm0.00$ & -- & $0.96\pm0.06$ & $0.94\pm0.07$ & $0.02\pm0.03$ & $0$ \\
+Full lagged graph & $0.25\pm0.00$ & -- & $0.31\pm0.05$ & $0.63\pm0.15$ & $0.14\pm0.07$ & $0$ \\
+True graph & $1.00\pm0.00$ & -- & $1.00\pm0.00$ & $0.94\pm0.07$ & $0.02\pm0.03$ & $0$ \\
+\bottomrule
+\end{tabular}}
+\end{table}

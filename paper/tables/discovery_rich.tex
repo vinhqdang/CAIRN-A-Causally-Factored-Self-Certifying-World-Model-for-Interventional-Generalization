@@ -1,0 +1,24 @@
+\begin{table}[t]
+\centering
+\caption{Structure learning (lag two and within-step edges, Gaussian noise; 10 seeds). The first three columns are edge $F_1$ scores. Localization uses the same mechanisms, data and gates on each graph.}\label{tab:disc-rich}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+Graph from & lagged & within step & action & localization $F_1$ & healthy alarms & time (s) \\
+\midrule
+CAIRN & $0.84\pm0.12$ & $0.72\pm0.25$ & $0.82\pm0.32$ & $0.82\pm0.11$ & $0.06\pm0.04$ & $36$ \\
+CAIRN, lagged edges only & $0.72\pm0.08$ & $0.00\pm0.00$ & $0.79\pm0.29$ & $0.78\pm0.08$ & $0.07\pm0.04$ & $26$ \\
+CAIRN, first order only & $0.48\pm0.06$ & $0.00\pm0.00$ & $0.74\pm0.29$ & $0.74\pm0.10$ & $0.08\pm0.03$ & $25$ \\
+SC3D \citep{das2026sc3d} & $0.86\pm0.13$ & $0.51\pm0.14$ & $0.73\pm0.29$ & $0.81\pm0.13$ & $0.06\pm0.05$ & $35$ \\
+Gumbel--Sinkhorn SVAR \citep{zhao2026learning} & $0.75\pm0.14$ & $0.54\pm0.25$ & $0.72\pm0.32$ & $0.67\pm0.19$ & $0.08\pm0.05$ & $15$ \\
+Transformer gradients \citep{wang2026transformer} & $0.76\pm0.11$ & $0.00\pm0.00$ & $0.71\pm0.32$ & $0.75\pm0.16$ & $0.07\pm0.03$ & $522$ \\
+DYNOTEARS \citep{pamfil2020dynotears} & $0.79\pm0.18$ & $0.72\pm0.28$ & $0.70\pm0.28$ & $0.75\pm0.16$ & $0.06\pm0.04$ & $0$ \\
+VAR-LiNGAM \citep{hyvarinen2010estimation} & $0.66\pm0.13$ & $0.31\pm0.24$ & $0.63\pm0.31$ & $0.71\pm0.14$ & $0.09\pm0.04$ & $0$ \\
+PCMCI / PCMCI$^+$ \citep{runge2020discovering} & $0.57\pm0.15$ & $0.60\pm0.31$ & $0.46\pm0.32$ & $0.69\pm0.17$ & $0.09\pm0.04$ & $3$ \\
+Neural Granger \citep{tank2021neural} & $0.53\pm0.11$ & $0.00\pm0.00$ & $0.59\pm0.13$ & $0.75\pm0.10$ & $0.08\pm0.04$ & $8$ \\
+Granger lasso \citep{granger1969investigating} & $0.70\pm0.09$ & $0.00\pm0.00$ & $0.70\pm0.32$ & $0.70\pm0.18$ & $0.08\pm0.04$ & $0$ \\
+Full lagged graph & $0.18\pm0.00$ & $0.00\pm0.00$ & $0.18\pm0.03$ & $0.60\pm0.15$ & $0.17\pm0.09$ & $0$ \\
+True graph & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.83\pm0.13$ & $0.05\pm0.04$ & $0$ \\
+\bottomrule
+\end{tabular}}
+\end{table}

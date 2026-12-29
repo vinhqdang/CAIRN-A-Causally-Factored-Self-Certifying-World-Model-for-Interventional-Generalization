@@ -1,0 +1,16 @@
+\begin{table}[t]
+\centering
+\caption{State variables not given (10 seeds; 64-dimensional observations of eight variables). MCC is the mean absolute correlation after matching.}\label{tab:unknown}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Representation & $\hat d$ & MCC & cross-edge $F_1$ & localization $F_1$ & null alarms \\
+\midrule
+CAIRN (innovation unmixing) & 8 & $1.00\pm0.00$ & $0.70\pm0.21$ & $0.77\pm0.16$ & $0.00\pm0.00$ \\
+IDOL \citep{li2025identification} & 8 & $0.75\pm0.14$ & $0.24\pm0.14$ & $0.20\pm0.07$ & $0.00\pm0.00$ \\
+ICA on the observations & 8 & $0.41\pm0.11$ & $0.28\pm0.11$ & $0.38\pm0.07$ & $0.00\pm0.00$ \\
+PCA & 8 & $0.39\pm0.09$ & $0.26\pm0.07$ & $0.26\pm0.06$ & $0.00\pm0.00$ \\
+True state given & 8 & $1.00\pm0.00$ & $0.68\pm0.26$ & $0.76\pm0.21$ & $0.00\pm0.00$ \\
+\bottomrule
+\end{tabular}}
+\end{table}

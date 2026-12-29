@@ -219,7 +219,8 @@ def discovery():
         write(f"discovery_{setting}.tex", f"Structure learning ({title.lower()}"
               f"; {len(runs)} seeds). The first three columns are edge $F_1$ "
               "scores. Localization uses the same mechanisms, data and gates "
-              "on each graph.".replace("gaussian", "Gaussian"),
+              "on each graph.".replace("gaussian", "Gaussian")
+              .replace("laplace noise", "Laplace noise"),
               f"tab:disc-{setting}".replace("_", "-"), "lcccccc",
               r"Graph from & lagged & within step & action & localization "
               r"$F_1$ & healthy alarms & time (s)", rows)

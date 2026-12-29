@@ -1175,8 +1175,53 @@ use the \texttt{tigramite} package for PCMCI. We found no public
 code for the Gumbel--Sinkhorn SVAR and the transformer method, and the
 repository given for SC3D could no longer be reached. We implemented these
 three from their papers; the differences are listed in the repository.
+If the oriented within-step edges of PCMCI$^+$ form a cycle, we drop the
+weakest edges that close it, since no model can be built otherwise.
+Comparisons below are paired by seed with Wilcoxon signed-rank tests, and
+the $p$-values are not corrected for the number of comparisons.
 
-%RESULTS-DISCOVERY
+\input{tables/discovery_rich}
+\input{tables/discovery_rich_laplace}
+\input{tables/discovery_first}
+
+\paragraph{Graph recovery}
+With lag one only, the problem is easy: nearly every method recovers the
+lagged graph, and there is no reason to prefer CAIRN
+(Table~\ref{tab:disc-first}). Differences appear with a second lag and
+within-step edges (Tables~\ref{tab:disc-rich}
+and~\ref{tab:disc-rich-laplace}). Under Gaussian noise CAIRN and SC3D recover
+the lagged edges best and do not differ reliably. CAIRN finds the within-step edges
+better than SC3D under Gaussian noise ($p=0.020$), and as well as DYNOTEARS.
+Under Laplace noise SC3D has the best lagged $F_1$, and CAIRN and DYNOTEARS
+follow close together. Each mechanism of the benchmark is a saturating
+function of a weighted sum, which linear methods approximate well. The spread
+across seeds is large for all methods.
+
+\paragraph{Localization}
+A better graph gives better localization, up to a point. Under Gaussian
+noise the graph learned by CAIRN localizes the shifted mechanism better than
+those of the other baselines ($p<0.05$ for each of the Gumbel--Sinkhorn SVAR,
+the transformer, DYNOTEARS, VAR-LiNGAM, and PCMCI$^+$), except SC3D, with
+which it is tied ($p=0.63$). Under Laplace noise SC3D has the higher mean and
+the difference to CAIRN is again not significant. CAIRN's own contribution is
+therefore not a better graph than the best current discovery method, and a
+graph from SC3D can be used with the same gates. Within-step edges and the
+second lag, which the first-order version of the model did not have, raise
+the lagged $F_1$ from $0.48$ to $0.84$; the gain in localization, from
+$0.74$ to $0.82$, is smaller and not significant ($p=0.055$). A full graph
+localizes clearly worst.
+
+\input{tables/corruption}
+
+\paragraph{Effect of graph errors}
+Table~\ref{tab:corrupt} starts from the true graph and introduces errors at
+random. Adding up to eight wrong edges changes little, since the refitted
+mechanism learns to ignore an irrelevant input. Removing edges does the
+damage: with eight true edges removed the localization $F_1$ falls from
+$0.83$ to $0.54$, and healthy mechanisms alarm twice as often, as
+Proposition~\ref{prop:local} predicts for omitted causes. When in doubt, a
+learned graph should therefore err towards keeping edges. The full graph
+marks the limit of this advice.
 
 \subsection{Wind-tunnel recordings}\label{sec:wind}
 
@@ -1241,11 +1286,27 @@ Section~\ref{sec:variables} with IDOL \citep{li2025identification}, run with
 the authors' published code, with independent component analysis of the
 observations themselves, and with principal components. IDOL has no input for
 actions, so we append them to its observations and drop the latents that
-match them. It receives the dimension selected by the PCA rule. A CAIRN model
+match them. Its learning rate and number of epochs were chosen on three seeds
+that are not reported. It receives the dimension selected by the PCA rule. A CAIRN model
 is then trained on each representation, and single latent mechanisms are
 shifted.
 
-%RESULTS-UNKNOWN
+\input{tables/unknown}
+
+Table~\ref{tab:unknown} gives the results. The PCA rule finds the correct
+number of variables in all ten seeds. Innovation unmixing recovers the
+variables almost exactly (the lowest MCC over the seeds is $0.993$), and the
+CAIRN model trained on them localizes shifts as well as one that is given the
+true state ($0.77$ against $0.76$, $p=0.81$). Methods that ignore the
+dynamics fail here because the state variables themselves are correlated. IDOL
+recovers the variables in part (MCC $0.75$), but its remaining mixing spreads
+a single shift over several learned coordinates, and localization is lost.
+The comparison favours our method in one respect. The benchmark has linear
+mixing and independent non-Gaussian innovations, which is exactly what
+innovation unmixing assumes, whereas IDOL is built for nonlinear mixing and is
+normally trained on far more data than our $60$ episodes of $200$ steps. The result shows
+that the variables need not be given when these assumptions hold; it does not
+show that they can be recovered from images.
 
 \subsection{Detection and localization (RQ2)}\label{sec:rq2}
 
