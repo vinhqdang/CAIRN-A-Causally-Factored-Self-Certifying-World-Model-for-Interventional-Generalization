@@ -60,7 +60,7 @@ learned sparse causal graph and tests its own predictions with bets. An alarm na
 the mechanism that has changed. CAIRN then looks for the
 input at fault: each learned edge becomes a hypothesis whose shape is
 the nonlinear effect of cutting that edge. No library of faults is needed. The
-evidence has a closed form and also gives a confidence set and a repair without gradient steps.
+evidence has a closed form and yields a confidence set and a gradient-free repair.
 When influences leave no linear trace, the faulty edge ranks first in $92\%$ of the faults after $100$ samples,
 against $63\%$ for linear effects. When they are nearly linear there is no
 advantage, and an edge that the learned graph misses cannot be named.
