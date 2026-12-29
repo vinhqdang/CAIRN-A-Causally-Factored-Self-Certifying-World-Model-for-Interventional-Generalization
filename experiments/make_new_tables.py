@@ -77,7 +77,6 @@ GROUPS = [("calibrated per episode, level 5\\%", [
     ("cairn|exact_gate", r"CAIRN, $\varepsilon_{n,\beta}$, threshold"),
     ("cusum_gate", r"CUSUM \citep{page1954continuous}, threshold")]),
     ("set on nominal data", [
-    ("cairn_band", "CAIRN, nominal bands"),
     ("cairn{}tuned", r"CAIRN, tuned $\varepsilon$"),
     ("cctm_tuned", CTM + ", tuned tolerance"),
     ("cairn{}exact_nominal", r"CAIRN, $\varepsilon_{n,\beta}$, scaled"),
@@ -265,61 +264,137 @@ KINDS = [("monotone", "Monotone effects"), ("even", "Even effects"),
          ("interaction", "Interaction")]
 
 
-def _attr(kind):
-    """Per seed, the attribution rows."""
-    if kind == "robot":
-        return [[r for s in o["streams"] for r in s.get("attribution", [])]
-                for o in load("halfcheetah_seed*.json")]
-    return [o["attribution"] for o in load(f"edgefault_{kind}_seed*.json")]
+# Runs made after the method had been fixed (see the protocol section).
+FRESH = "seed1[0-9].json"
+ATTR = [("mix", "CAIRN, both shapes"),
+        ("cut", "\\quad learned effect only"),
+        ("linear", "\\quad linear shape only"),
+        ("ols", r"Joint linear regression \citep{niggemann2026laplacediag}"),
+        ("poly", "Cubic polynomial of each input"),
+        ("pairs", "Quadratic and pairwise products"),
+        ("gam", "Joint additive cubic regression")]
 
 
-def chain_rows(ns):
-    """The first gate that alarms is diagnosed; a false or missing alarm and
-    a wrong mechanism count as failures at every sample size."""
-    runs = load("halfcheetah_seed*.json")
-    S = [[s["chain"] for s in o["streams"] if s["tgt"]] for o in runs
-         if "chain" in o["streams"][-1]]
-    if not S:
-        return []
+def row(cells):
+    """A table row; one that starts with a macro carries its own ending."""
+    s = " & ".join(cells)
+    return s + r" \\" if s.startswith("\\") else s
 
-    def at(k, n):
-        # A stream that ends early is scored on all samples it has.
-        return [np.mean([next((r[k] for r in reversed(c["rows"])
-                               if r["n"] <= n), False) for c in s]) for s in S]
-    out = [r"\midrule", r"\multicolumn{5}{l}{\textbf{HalfCheetah, whole chain} "
-           rf"(all {sum(map(len, S))} faults, mechanism not given)}} \\"]
-    for k, l in (("cut", "CAIRN, learned edge effects"),
-                 ("linear", "Same evidence, linear inputs"),
-                 ("ols", r"Re-estimated linear effects \citep{niggemann2026laplacediag}")):
-        out.append(" & ".join([l] + [ms(at(k, n)) for n in ns]))
-    return out
+
+def chain_at(streams, k, n):
+    """Fraction of streams whose chain ends at the right edge.  The first gate
+    that alarms is diagnosed; a missing, early or wrong alarm is a failure.  A
+    stream that ends early is scored on all samples it has."""
+    return np.mean([next((r[k] for r in reversed(rows) if r["n"] <= n), False)
+                    for rows in streams])
 
 
 def attribution():
-    rows, ns = [], (50, 100, 200, 400)
-    for i, (kind, lab) in enumerate(KINDS + [("robot", "HalfCheetah")]):
-        seeds = _attr(kind)
+    out, ns = [], (50, 100, 200, 400)
+    for kind, lab in KINDS:
+        seeds = [o["attribution"] for o in load(f"edgefault_{kind}_{FRESH}")]
         at = lambda k, n: [np.mean([r[k] for r in s if r["n"] == n])
-                           for s in seeds if any(r["n"] == n for r in s)]
-        J = np.mean([r["J"] for s in seeds for r in s])
-        count = sum(r["n"] == 50 for s in seeds for r in s)
-        rows += [r"\midrule"] * (i > 0) + [
-            r"\multicolumn{5}{l}{\textbf{" + lab + rf"}} ({count} faults, "
-            rf"{J:.1f} candidate edges on average)}} \\".replace(
-                "}} (", "} (")]
-        for k, l in (("cut", "CAIRN, learned edge effects"),
-                     ("linear", "Same evidence, linear inputs"),
-                     ("ols", r"Re-estimated linear effects \citep{niggemann2026laplacediag}"),
-                     ("cut_covered", "\\quad true edge in the 95\\% set"),
-                     ("cut_size", "\\quad edges in the set")):
-            rows.append(" & ".join([l] + [ms(at(k, n)) for n in ns])
-                        + (r" \\" if l.startswith("\\") else ""))
-    rows += chain_rows(ns)
+                           for s in seeds]
+        one = [r for s in seeds for r in s if r["n"] == 50]
+        out += [r"\midrule"] * bool(out) + [
+            r"\multicolumn{5}{l}{\textbf{" + lab + rf"}} ({len(one)} faults, "
+            rf"mechanism given, chance {np.mean([1 / r['J'] for r in one]):.2f})}} \\"]
+        out += [row([l] + [ms(at(k, n)) for n in ns]) for k, l in ATTR + [
+            ("mix_covered", "\\quad true edge in the 95\\% set"),
+            ("mix_size", "\\quad edges in the set")]]
+    blocks = []
+    for g in (0.3, 0.6):
+        blocks.append((f"HalfCheetah, torque times {g}", [
+            [s["chain"]["rows"] for s in o["streams"] if s["gain"] == g]
+            for o in hcstruct(FRESH_HC)]))
+    for src, dst in (("multi", "single"), ("single", "multi")):
+        blocks.append((f"Wind-tunnel responses, \\texttt{{{dst}}}", [
+            [f["rows"] for f in o["c2"]["fault"]]
+            for o in load(f"windstruct_{src}_seed*.json")]))
+    for lab, seeds in blocks:
+        J = [1 / r[0]["J"] for s in seeds for r in s if r]
+        out += [r"\midrule", r"\multicolumn{5}{l}{\textbf{" + lab
+                + rf"}} (whole chain, {sum(map(len, seeds))} faults, "
+                rf"chance {np.mean(J):.2f} after a correct alarm)}} \\"]
+        out += [row([l] + [ms([chain_at(s, k, n) for s in seeds]) for n in ns])
+                for k, l in ATTR]
     write("attribution.tex", "Which input edge of the alarming mechanism is "
           "at fault: fraction of faults for which the correct edge ranks "
-          "first, against the number of samples used. The lower two rows of "
-          "each block describe the confidence set of CAIRN.", "tab:edge",
-          "lcccc", "Method & " + " & ".join(f"$n={n}$" for n in ns), rows)
+          "first, against the number of samples used. All methods see the same "
+          "scores and candidates. In the last four blocks the mechanism is not given, and a missed "
+          "fault or a wrong first alarm counts as a failure.", "tab:edge",
+          "lcccc", "Method & " + " & ".join(f"$n={n}$" for n in ns), out)
+
+
+FRESH_HC = range(6, 11)
+
+
+def hcstruct(seeds):
+    return [load(f"hcstruct_seed{s}.json")[0] for s in seeds]
+
+
+def structure():
+    rows = []
+    names = [("cairn_band", "CAIRN, learned graph"),
+             ("ordered_band", "Full graph in the learned within-step order"),
+             ("lagged_band", "Learned graph, lagged edges only"),
+             ("full_band", "Full lagged graph"),
+             ("joint_band", "One network for all variables"),
+             ("cctm_margin", "CAIRN, bands in conditional CTM"),
+             ("cctm_episode", "Conditional CTM, one threshold"),
+             ("cairn_eps0.2", r"CAIRN, one tolerance $\varepsilon=0.2$")]
+    for i, (seeds, lab) in enumerate((
+            (range(1, 6), "Seeds 1--5, on which the bands had been compared before"),
+            (FRESH_HC, "Seeds 6--10, run after all settings were fixed"))):
+        R = hcstruct(seeds)
+        rows += [r"\midrule"] * (i > 0) + [
+            r"\multicolumn{8}{l}{\textbf{" + lab + r"}} \\"]
+        for k, l in names:
+            c = [l]
+            for g in (0.3, 0.6):
+                a = [aggregate([s["det"][k] for s in o["streams"]
+                                if s["gain"] in (None, g)], 17) for o in R]
+                c += [ms([x["f1"] for x in a]), ms([x["top1"] for x in a]),
+                      delay([x["delay"] for x in a])]
+            c.append(ms([np.mean([s["det"][k]["fp"] > 0 for s in o["streams"]
+                                  if s["fault"] is None]) for o in R]))
+            rows.append(" & ".join(c))
+    write("structure.tex", "HalfCheetah with different models under the same "
+          "monitor. The torque of one motor is multiplied by $0.3$ or by "
+          "$0.6$. The first five rows of each block use nominal bands. The last column is the "
+          "fraction of healthy episodes with an alarm (six per seed).",
+          "tab:structure", "lccccccc",
+          r" & \multicolumn{3}{c}{torque $\times0.3$} & "
+          r"\multicolumn{3}{c}{torque $\times0.6$} & \\" "\n"
+          r"\cmidrule(lr){2-4}\cmidrule(lr){5-7}" "\n"
+          "Model and test" + r" & $F_1$ & top-1 & delay" * 2
+          + " & healthy episodes", rows)
+
+
+def wind_structure():
+    rows = []
+    R = {s: load(f"windstruct_{s}_seed*.json") for s in ("multi", "single")}
+    for m, lab in (("cairn", "Learned graph"), ("full", "Full lagged graph"),
+                   ("joint", "One network for all variables")):
+        for v, l in (("tuned", r"tuned $\varepsilon$"), ("band", "nominal bands")):
+            c = [f"{lab}, {l}"]
+            for s in R:
+                a = [aggregate([x["det"][f"{m}_{v}"] for x in o["c1"]], 11)
+                     for o in R[s]]
+                c += [ms([x["f1"] for x in a]), delay([x["delay"] for x in a]),
+                      ms([x["null_rate"] for x in a]),
+                      ms([x["healthy_rate"] for x in a])]
+            rows.append(" & ".join(c))
+    write("wind_structure.tex", "Wind tunnel with different models under the "
+          "same monitor. For the bands, centres and spreads come from four "
+          "blocks of $300$ steps and the width from the remaining nominal "
+          "steps, all disjoint from the recalibration data. Columns as in "
+          "Table~\\ref{tab:wind}.", "tab:windstructure", "lcccccccc",
+          r" & \multicolumn{4}{c}{deployed on \texttt{single}} & "
+          r"\multicolumn{4}{c}{deployed on \texttt{multi}} \\" "\n"
+          r"\cmidrule(lr){2-5}\cmidrule(lr){6-9}" "\n"
+          "Model and tolerance" + " & $F_1$ & delay & null alarms & healthy alarms" * 2,
+          rows)
 
 
 REPAIR = [("refit", "Gradient refit"), ("noedge", "No edge (shift, scale)"),
@@ -330,33 +405,29 @@ REPAIR = [("refit", "Gradient refit"), ("noedge", "No edge (shift, scale)"),
 FAULTS = [("drive", r"Weak driver", r"$V\to i$"),
           ("backemf", r"Back-EMF", r"$\omega\to i$"),
           ("torque", r"Torque constant", r"$i\to\omega$"),
-          ("coupling", r"Heat from the other motor", r"$T'\to T$"),
+          ("coupling", "Mutual heating", r"$T'\to T$"),
           ("heating", r"Winding resistance", r"$i\to T$"),
           ("cooling", r"Failed fan", r"$\omega\to T$")]
 
 
 def motor(n=100):
-    R = {g: load(f"motorfault_{g}_seed*.json") for g in ("known", "learned")}
-
-    def cell(g, k, name=None):
-        return ms([np.mean([r[k] for r in o["attribution"] if r["n"] == n
-                            and (name is None or r["fault"] == name)])
-                   for o in R[g]])
-    rows = [" & ".join([lab, e] + [cell(g, k, f) for g in R for k in
-                                   ("cut", "linear", "ols")])
-            for f, lab, e in FAULTS]
-    rows += [r"\midrule", " & ".join(["All faults", ""] + [
-        cell(g, k) for g in R for k in ("cut", "linear", "ols")])]
+    rows = []
+    for g, lab in (("known", "Parents from the motor equations"),
+                   ("learned", "Learned graph")):
+        R = [[r for r in o["attribution"] if r["n"] == n]
+             for o in load(f"motorfault_{g}_{FRESH}")]
+        rows += [r"\midrule"] * bool(rows) + [
+            r"\multicolumn{8}{l}{\textbf{" + lab + r"} (chance "
+            + f"{np.mean([1 / r['J'] for s in R for r in s]):.2f}" + r")} \\"]
+        for k, l in ATTR + [("present", "Faulty edge in the graph")]:
+            rows.append(row([l] + [
+                ms([np.mean([r[k] for r in s if f is None or r["fault"] == f])
+                    for s in R]) for f in [x[0] for x in FAULTS] + [None]]))
     write("motor.tex", "Two coupled DC motors: fraction of runs in which the "
           f"faulty edge ranks first after ${n}$ samples "
-          f"({len(R['known'])} seeds, both motors in turn). The parents are "
-          "taken from the motor equations or learned from data. "
-          "``Re-est.'' is the re-estimated linear effect "
-          r"\citep{niggemann2026laplacediag}.", "tab:motor", "llcccccc",
-          r" & & \multicolumn{3}{c}{known graph} & "
-          r"\multicolumn{3}{c}{learned graph} \\" "\n"
-          r"\cmidrule(lr){3-5}\cmidrule(lr){6-8}" "\n"
-          "Fault & Edge" + " & CAIRN & Linear & Re-est." * 2, rows)
+          f"({len(R)} seeds, both motors in turn).", "tab:motor", "lccccccc",
+          "Method & " + " & ".join(l for _, l, _ in FAULTS) + " & all \\\\\n & "
+          + " & ".join(e for _, _, e in FAULTS) + " & ", rows)
 
 
 def repair():
@@ -365,8 +436,8 @@ def repair():
             ("known", "Two DC motors, known graph"),
             ("robot", "HalfCheetah")]):
         runs = load("halfcheetah_seed*.json" if kind == "robot"
-                    else "motorfault_known_seed*.json" if kind == "known"
-                    else f"edgefault_{kind}_seed*.json")
+                    else f"motorfault_known_{FRESH}" if kind == "known"
+                    else f"edgefault_{kind}_{FRESH}")
         R = [[a["repair"] for a in o["adapt"]] if kind == "robot"
              else o["repair"] for o in runs]
         st = [np.mean([r["stale"] for r in s]) for s in R]
@@ -533,7 +604,8 @@ if __name__ == "__main__":
     failed = []
     for f in (tolerance, wind, lambda: wind(False), cheetah,
               lambda: cheetah(False), adaptation, attribution, repair,
-              motor, discovery, wind_graph, corruption, unknown):
+              motor, structure, wind_structure, discovery, wind_graph,
+              corruption, unknown):
         try:
             f()
             print("ok     ", f.__name__)
