@@ -95,6 +95,9 @@ WIND = [("cairn_eps0.1", r"CAIRN, $\varepsilon=0.1$"),
         ("cairn_eps0.3", r"CAIRN, $\varepsilon=0.3$"),
         ("cairn_eps0.4", r"CAIRN, $\varepsilon=0.4$"),
         ("cairn_eps0.5", r"CAIRN, $\varepsilon=0.5$"),
+        ("cctm_margin0.1", CTM + ", tolerance 0.10"),
+        ("cctm_margin0.15", CTM + ", tolerance 0.15"),
+        ("cctm_margin0.2", CTM + ", tolerance 0.20"),
         ("cairn_single", r"Single-start gate, $\varepsilon=0.3$"),
         ("dense_gates", r"Gates on full graph, $\varepsilon=0.3$")]
 OFFLINE = [("stable_rca", r"StableRCA \citep{lin2026stablerca} (offline)"),
@@ -106,7 +109,7 @@ def detector_rows(runs, d, names, rca, sep, episodes=False):
     ``episodes`` adds the fraction of null episodes with any alarm."""
     rows, nc = [], 9 if episodes else 8
     groups = [(t, [(k.format(sep), lab) for k, lab in g])
-              for t, g in GROUPS] + [("variants of CAIRN, fixed tolerance",
+              for t, g in GROUPS] + [("variants with a fixed tolerance",
                                       names)]
     todo = [x for t, g in groups for x in [(None, t)] + g]
     det = runs[0]["streams"][0]["det"]

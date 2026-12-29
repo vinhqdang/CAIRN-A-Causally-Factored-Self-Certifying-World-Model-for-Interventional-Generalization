@@ -386,7 +386,7 @@ CAIRN is that the learned edges serve as fault hypotheses with nonlinear shapes,
 domains, simulated faults, or a parametric process model, and that the null of each mechanism is
 calibrated on whole episodes. The factorization matters for the first step as well: a single
 e-gate over a monolithic model detects none of the localized shifts on the synthetic benchmark
-and $57$ of the $153$ in the wind tunnel, and cannot name a variable.
+and $56$ of the $153$ in the wind tunnel, and cannot name a variable.
 
 \section{The CAIRN world model}\label{sec:method}
 
@@ -1441,28 +1441,31 @@ $\varepsilon_{n,\beta}$, which would suffice for perfect mechanisms, about
 half of the gates alarm on streams without any change. The learned
 mechanisms are not exactly valid on this device, and a test that is sharp
 enough reports it. Conditional CTM, WATCH, and the unweighted martingale have
-no tolerance for such errors, and as published between $40\%$ and $95\%$ of
-their gates alarm on unshifted streams. The tolerance chosen on the nominal
-stretch is $0.3$ in all six runs. It gives an $F_1$ of $0.73$ and $0.74$ in the
-two directions, with null alarm rates of $0.01$ and $0.05$.
+no tolerance for such errors, and as published between $40\%$ and $94\%$ of
+their gates alarm on unshifted streams.
 
-Setting the thresholds of the other tests on the same nominal data removes this
-difference. Scaled conditional CTM reaches $0.77$ and $0.76$, and the scaled
-unweighted martingale $0.75$ and $0.77$, slightly more than CAIRN. WATCH stays
+The tolerance chosen on the nominal stretch is $0.4$ in all six runs, the smallest value of the grid $0.1,\dots,0.5$
+at which no gate alarms there; at $0.3$, two or three of the eleven gates do. It gives an $F_1$ of $0.74$ and $0.71$ in the
+two directions without an alarm on the unshifted streams. The delay is $456$ and $383$ steps. The scaled thresholds give
+conditional CTM $0.77$ and $0.76$ and the unweighted martingale $0.75$ and $0.77$, slightly more than CAIRN,
+but these tests need between $920$ and $1{,}344$ steps. WATCH stays
 below, with $0.45$ and $0.65$, because its scaled threshold still gives many
-false alarms on the test streams. What remains is speed. The two
-accurate tests need between $921$ and $1{,}342$ steps to alarm, and CAIRN needs
-$235$ and $170$. A high threshold has to be reached by accumulated evidence,
-while a tolerance removes the small persistent error from every step. When the
-thresholds are instead matched on the test streams with the help of labels, the
-picture is the same.
+false alarms on the test streams. A high threshold has to be reached by accumulated evidence,
+while a tolerance removes the small persistent error from every step.
+
+The advantage in speed belongs to the tolerance and not to our bets. To see this we gave conditional CTM a tolerance of the
+same kind, by widening the band in which its calibrated scores may lie. With a fixed tolerance of $0.15$ it reaches $0.71$ and $0.77$
+after about $260$ steps in both directions, close to CAIRN with $\varepsilon=0.3$ ($0.73$ and $0.74$ after $234$ and $170$ steps).
+Tuned by our rule on a grid up to $0.25$, it is slower than CAIRN in one direction with the same $F_1$ ($586$ steps, $0.71$). In the other direction no value of the
+grid keeps the nominal stretch quiet in two of three runs, and the largest one misses most shifts. A stretch with eleven gates is a coarse basis for this
+choice, for CAIRN as well. With thresholds matched on test labels no method leads in both directions: scaled conditional CTM has
+$0.74$ and $0.77$, CAIRN with the tuned tolerance $0.71$ and $0.65$, and CUSUM $0.37$ and $0.73$.
 
 The nominal bands do not help here. The device has one nominal stretch and no
 separate episodes. We take centres and spreads from the $2{,}400$ calibration
 transitions, cut into six blocks of $400$, and the width from the single stretch that also
 sets the tolerance, so nothing can be certified. With widths between $4$ and
-$12$ the $F_1$ is $0.56$ and $0.64$, below that of one tolerance, and the delay is
-longer. Six blocks give a poor estimate of the spread, and some bands become so wide
+$12$ the $F_1$ is $0.57$ and $0.63$, below that of one tolerance. Six blocks give a poor estimate of the spread, and some bands become so wide
 that they hide a change. Bands should be used when whole nominal episodes are
 available, and one tolerance otherwise. We state this advice after having seen
 both results.
@@ -1483,19 +1486,19 @@ wrong ones. On this device CAIRN is thus not the best way to learn the graph,
 and a missing edge is the more harmful error for localization. We have not run
 the monitor on the PCMCI graph.
 
-Two of our own components help less here than in the simulations. The gate
+Two of our own components help less here than in the simulations. We compare them at $\varepsilon=0.3$. The gate
 with a single start has a higher $F_1$ in one direction and an equal one in
-the other. The mixture is faster ($235$ against $312$ steps, and $170$
+the other. The mixture is faster ($234$ against $314$ steps, and $170$
 against $244$), at the price of slightly more alarms on healthy gates. Gates
 on the full graph reach nearly the same $F_1$ as those on the learned graph,
 with more healthy alarms ($0.14$ against $0.09$, and $0.23$ against $0.14$).
 Extra parents are thus not entirely free once a shift moves them outside the
 training range. The single gate on the monolithic model raises no false alarm
-but detects only $15$ of the $78$ shifts in one direction and $42$ of $75$ in
+but detects only $14$ of the $78$ shifts in one direction and $42$ of $75$ in
 the other, and it cannot name a variable.
 
 StableRCA, which is told when the change happened, ranks a shifted variable
-first about as often as CAIRN does online ($0.92$ against $0.92$, and $1.00$
+first about as often as CAIRN does online ($0.92$ against $1.00$, and $1.00$
 against $0.96$).
 
 
@@ -1642,7 +1645,7 @@ that ignores the edges in all systems and at all sample sizes.
 
 Table~\ref{tab:adapt} compares a refit of the suspected mechanisms with a refit
 of the whole model. The local refit repairs the shifted mechanisms as well as
-the full one. In the wind tunnel it changes only the mechanisms that alarmed,
+the full one. In the wind tunnel it changes only the mechanisms that alarmed at $\varepsilon=0.3$,
 a median of three out of eleven. In contrast to the synthetic benchmark of
 Section~\ref{sec:rq3}, the full refit does not damage the healthy mechanisms:
 with $1{,}000$ samples there is enough data to fit all of them. On these
