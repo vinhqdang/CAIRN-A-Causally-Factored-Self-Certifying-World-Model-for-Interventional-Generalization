@@ -55,7 +55,7 @@
 \begin{abstract}
 When a single mechanism of an environment changes, such as a worn actuator, a
 learned world model becomes wrong and cannot say where. We present CAIRN, a
-world model in which every state variable has its own neural mechanism over a
+world model in which every state variable has a neural mechanism over a
 learned sparse causal graph, and every mechanism bets against its own
 predictions. An alarm names the mechanism that has changed. CAIRN then finds the
 input that is at fault: each learned edge becomes a hypothesis whose shape is
@@ -63,16 +63,16 @@ the nonlinear effect of cutting that edge. No library of faults is needed. The
 evidence has a closed form, gives a confidence set valid at every sample
 size if one edge has changed, and repairs the mechanism without gradient steps.
 Nominal bands, one null for each mechanism, are calibrated on healthy episodes and bound the
-alarm probability of a further one even if the mechanisms are wrong. On a simulated robot with
-silent actuator faults, the bands localize about as accurately as recent sequential
+alarm probability of a further one even if the mechanisms are wrong. On a robot simulator with
+actuator faults, the bands localize about as accurately as recent sequential
 tests calibrated by the same rule ($F_1$ of $0.89$ against $0.90$ to $0.93$)
 with less than a third of their delay. When influences leave no linear trace,
 CAIRN ranks the faulty edge first in $92\%$ of the faults after $100$ samples,
 against $63\%$ for linear effects; when they are nearly linear it has no
 advantage. The closed-form repair beats retraining for small samples.
 On wind-tunnel recordings, where the bands cannot be certified, one
-tolerance set on nominal data nearly matches these tests in accuracy and reacts at
-least five times faster.
+tolerance set on nominal data is nearly as accurate and at least five times
+faster.
 \end{abstract}
 
 \begin{keyword}
@@ -771,9 +771,9 @@ conditional distribution functions that stay within about $0.05$ of a common
 one. Neither the
 proposition nor the calibration set certifies such a margin.
 
-On the wind tunnel and the robot we therefore choose the tolerance
-empirically: the smallest value in $\{0.1,0.2,0.3\}$ for which at most a
-fraction $\delta$ of the gates alarms on a nominal stretch that is used
+Where no bands are used (Section~\ref{sec:band}), we therefore choose the
+tolerance empirically: the smallest value in $\{0.1,0.2,0.3\}$ for which at most a
+fraction $\delta$ of the gates alarms on nominal data that are used
 neither for calibration nor for testing, or $0.3$ if there is none. The proposition does not turn this
 choice into a guarantee. It relies on the nominal stretch being
 representative, as any tuned threshold does. We added the rule after seeing
