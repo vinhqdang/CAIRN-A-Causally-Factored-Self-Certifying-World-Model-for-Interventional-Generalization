@@ -22,7 +22,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cairn.monitor import Monitor
 from cairn.temporal import TemporalCairn, make_windows
-from experiments.diagnosis_eval import attribute, repair_curve
+from experiments.diagnosis_eval import (ADDED, attribute, merge_attribution,
+                                        repair_curve)
 
 D, M = 6, 4
 BURN = 100
@@ -108,7 +109,7 @@ def rollout(T, rng, fault=None):
     return {"z": Z, "a": a, "do_mask": np.zeros((T, D)), "regime": 0}
 
 
-def run(seed, steps, graph):
+def run(seed, steps, graph, attribution_only=False):
     rng = np.random.default_rng([seed, 78])
     ep = lambda T, f=None: make_windows([rollout(T, rng, f)], 1)
     tr = make_windows([rollout(500, rng) for _ in range(20)], 1)
@@ -145,9 +146,10 @@ def run(seed, steps, graph):
             out["attribution"].append({"fault": f["name"],
                                        "motor": f["motor"], "node": i,
                                        "edge": j, **r})
-        out["repair"].append({"fault": f["name"], "motor": f["motor"],
-                              **repair_curve(m, w, ep(2000, f), u, i,
-                                             seed)})
+        ev = ep(2000, f)  # drawn in both modes, keeps the stream
+        if not attribution_only:
+            out["repair"].append({"fault": f["name"], "motor": f["motor"],
+                                  **repair_curve(m, w, ev, u, i, seed)})
     return out
 
 
@@ -157,22 +159,29 @@ if __name__ == "__main__":
     ap.add_argument("--steps", type=int, default=2500)
     ap.add_argument("--graph", default="learned", choices=["learned", "known"],
                     help="known: parents taken from the motor equations")
+    ap.add_argument("--attribution-only", action="store_true",
+                    help="skip repair; add the new attribution keys to the "
+                         "stored results after checking the old ones agree")
     a = ap.parse_args()
     torch.set_num_threads(1)
-    res = run(a.seed, a.steps, a.graph)
+    res = run(a.seed, a.steps, a.graph, a.attribution_only)
     p = os.path.join(os.path.dirname(__file__), "..", "results",
                      f"motorfault_{a.graph}_seed{a.seed}.json")
-    with open(p, "w") as f:
-        json.dump(res, f)
+    if a.attribution_only:
+        merge_attribution(p, res)
+    else:
+        with open(p, "w") as f:
+            json.dump(res, f)
     print("motor", a.graph, a.seed, "graph P/R", round(res["precision"], 2),
           round(res["recall"], 2))
     for n in (50, 100, 200, 400):
         R = [r for r in res["attribution"] if r["n"] == n]
         print(n, {k: round(float(np.mean([r[k] for r in R])), 2) for k in
-                  ("cut", "linear", "ols", "cut_covered", "cut_size")})
-    for k in ("cut", "linear", "noedge", "refit", "select"):
-        print(k, np.mean([r[k] for r in res["repair"]], 0).round(4))
-    print("stale", round(np.mean([r["stale"] for r in res["repair"]]), 4))
+                  ("cut", "linear", "ols", *ADDED, "cut_covered", "cut_size")})
+    if not a.attribution_only:
+        for k in ("cut", "linear", "noedge", "refit", "select"):
+            print(k, np.mean([r[k] for r in res["repair"]], 0).round(4))
+        print("stale", round(np.mean([r["stale"] for r in res["repair"]]), 4))
     names = [f["name"] for f in fault_list()[:len(FAULT_SPECS)]]
     for n in (100, 400):
         for name in names:
@@ -180,4 +189,4 @@ if __name__ == "__main__":
                  if r["n"] == n and r["fault"] == name]
             print("hit", n, name,
                   {k: round(float(np.mean([r[k] for r in R])), 2)
-                   for k in ("cut", "linear", "ols")})
+                   for k in ("cut", "linear", "ols", *ADDED)})

@@ -21,7 +21,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cairn.monitor import Monitor
 from cairn.temporal import TemporalCairn, make_windows
-from experiments.diagnosis_eval import attribute, repair_curve
+from experiments.diagnosis_eval import (ADDED, attribute, merge_attribution,
+                                        repair_curve)
 
 D, M, NPAR, KEEP = 6, 2, 3, 0.3
 
@@ -59,7 +60,7 @@ class System:
         return {"z": z, "a": a, "do_mask": np.zeros((T, D)), "regime": 0}
 
 
-def run(kind, seed, steps):
+def run(kind, seed, steps, attribution_only=False):
     rng = np.random.default_rng([seed, 77])
     S = System(kind, rng)
     ep = lambda T, f=None: make_windows([S.rollout(T, rng, f)], 1)
@@ -92,8 +93,9 @@ def run(kind, seed, steps):
             tgt = int(D + j if j < D else 2 * D + j - D)
             for r in attribute(m, w["x"], u, i, tgt):
                 out["attribution"].append({"node": i, "edge": p, **r})
-            out["repair"].append(repair_curve(m, w, ep(2000, (i, p)), u, i,
-                                              seed))
+            ev = ep(2000, (i, p))  # drawn in both modes, keeps the stream
+            if not attribution_only:
+                out["repair"].append(repair_curve(m, w, ev, u, i, seed))
     return out
 
 
@@ -103,19 +105,26 @@ if __name__ == "__main__":
                     choices=["monotone", "even", "interaction"])
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--steps", type=int, default=2500)
+    ap.add_argument("--attribution-only", action="store_true",
+                    help="skip repair; add the new attribution keys to the "
+                         "stored results after checking the old ones agree")
     a = ap.parse_args()
     torch.set_num_threads(1)
-    res = run(a.kind, a.seed, a.steps)
+    res = run(a.kind, a.seed, a.steps, a.attribution_only)
     p = os.path.join(os.path.dirname(__file__), "..", "results",
                      f"edgefault_{a.kind}_seed{a.seed}.json")
-    with open(p, "w") as f:
-        json.dump(res, f)
+    if a.attribution_only:
+        merge_attribution(p, res)
+    else:
+        with open(p, "w") as f:
+            json.dump(res, f)
     print(a.kind, a.seed, "graph P/R", round(res["precision"], 2),
           round(res["recall"], 2))
     for n in (50, 100, 200, 400):
         R = [r for r in res["attribution"] if r["n"] == n]
         print(n, {k: round(float(np.mean([r[k] for r in R])), 2) for k in
-                  ("cut", "linear", "ols", "cut_covered", "cut_size")})
-    for k in ("cut", "linear", "noedge", "refit", "select"):
-        print(k, np.mean([r[k] for r in res["repair"]], 0).round(4))
-    print("stale", round(np.mean([r["stale"] for r in res["repair"]]), 4))
+                  ("cut", "linear", "ols", *ADDED, "cut_covered", "cut_size")})
+    if not a.attribution_only:
+        for k in ("cut", "linear", "noedge", "refit", "select"):
+            print(k, np.mean([r[k] for r in res["repair"]], 0).round(4))
+        print("stale", round(np.mean([r["stale"] for r in res["repair"]]), 4))

@@ -1,0 +1,122 @@
+import numpy as np
+import torch
+from scipy import stats
+from scipy.stats import norm
+
+from cairn.diagnosis import EdgeDiagnosis
+from cairn.temporal import TemporalCairn, make_windows
+from experiments.diagnosis_eval import (attribute, group_log_evidence, hermite,
+                                        partial_f)
+
+torch.set_num_threads(1)
+
+
+def test_group_evidence_k1_matches_edge_diagnosis():
+    rng = np.random.default_rng(0)
+    u = rng.uniform(0.01, 0.99, 300)
+    x = rng.normal(size=300)
+    ref = EdgeDiagnosis(1).update(u, x).log_evidence[0]
+    y = norm.ppf(np.clip(u, 1e-4, 1 - 1e-4))
+    assert np.isclose(group_log_evidence(y, x), ref, rtol=1e-9, atol=1e-9)
+    assert np.isclose(group_log_evidence(y, -x), ref, rtol=1e-9, atol=1e-9)
+
+
+def test_group_evidence_prefers_quadratic_group():
+    rng = np.random.default_rng(1)
+    x1, x2 = rng.normal(size=(2, 400))
+    y = hermite(x1)[:, 1] + 0.3 * rng.normal(size=400)
+    quad1 = group_log_evidence(y, hermite(x1)[:, 1])
+    quad2 = group_log_evidence(y, hermite(x2)[:, 1])
+    lin1 = group_log_evidence(y, x1)
+    assert quad1 > quad2 + 5
+    assert quad1 > lin1 + 5
+
+
+def test_partial_f_matches_direct_computation():
+    rng = np.random.default_rng(2)
+    n = 80
+    g1, g2 = rng.normal(size=(n, 1)), rng.normal(size=(n, 2))
+    y = 0.5 * g1[:, 0] + 0.8 * g2[:, 1] + rng.normal(size=n)
+    lp = partial_f(y, [g1, g2])
+
+    def rss(X):
+        b = np.linalg.solve(X.T @ X, X.T @ y)
+        return float(np.sum((y - X @ b) ** 2))
+
+    one = np.ones((n, 1))
+    full = np.c_[one, g1, g2]
+    rf = rss(full)
+    for k, cols in enumerate([(one, g2), (one, g1)]):
+        red = np.concatenate(cols, axis=1)
+        df1, df2 = 1 if k == 0 else 2, n - 4
+        F = ((rss(red) - rf) / df1) / (rf / df2)
+        assert np.isclose(lp[k], stats.f.logsf(F, df1, df2), rtol=1e-8)
+    assert lp[0] < np.log(0.01) and lp[1] < np.log(0.01)
+
+
+def test_partial_f_duplicated_column():
+    rng = np.random.default_rng(3)
+    n = 120
+    g = rng.normal(size=(n, 1))
+    h = rng.normal(size=(n, 1))
+    y = g[:, 0] + 0.5 * h[:, 0] + rng.normal(size=n)
+    lp = partial_f(y, [g, g.copy(), h])
+    # dropping either copy leaves the other: no numerator df, log p = 0
+    assert lp[0] == 0.0 and lp[1] == 0.0
+    # dropping h: reduced fit on [1, g]; full column space [1, g, h]
+    X = np.c_[np.ones(n), g]
+    b = np.linalg.lstsq(X, y, rcond=None)[0]
+    rss_r = np.sum((y - X @ b) ** 2)
+    Xf = np.c_[X, h]
+    bf = np.linalg.lstsq(Xf, y, rcond=None)[0]
+    rss_f = np.sum((y - Xf @ bf) ** 2)
+    F = (rss_r - rss_f) / 1 / (rss_f / (n - 3))
+    assert np.isclose(lp[2], stats.f.logsf(F, 1, n - 3), rtol=1e-8)
+
+
+def test_partial_f_residual_df_guard():
+    rng = np.random.default_rng(4)
+    y = rng.normal(size=5)
+    lp = partial_f(y, [rng.normal(size=(5, 3)), rng.normal(size=(5, 3))])
+    assert np.all(lp == 0.0)
+
+
+def _roll(rng, T):
+    D = 3
+    z = np.zeros((T + 1, D))
+    z[0] = rng.normal(0, 0.5, D)
+    a = rng.normal(0, 1, (T, 1))
+    for t in range(T):
+        z[t + 1, 0] = 0.5 * z[t, 0] + 0.8 * np.tanh(a[t, 0]) + 0.2 * rng.normal()
+        z[t + 1, 1] = 0.4 * z[t, 1] + 1.2 * np.tanh(1.5 * z[t, 0]) + 0.2 * rng.normal()
+        z[t + 1, 2] = 0.5 * z[t, 2] + 0.8 * np.tanh(z[t, 0]) + 0.2 * rng.normal()
+    return dict(z=z, a=a, do_mask=np.zeros((T, D)), regime=0)
+
+
+def test_attribute_keeps_old_keys_and_values():
+    torch.manual_seed(0)
+    tr = make_windows([_roll(np.random.default_rng(1), 300) for _ in range(10)], 1)
+    model = TemporalCairn(3, 1, L=1, hidden=16)
+    A = np.zeros((2, 3, 3), dtype=int)
+    Mk = np.zeros((1, 1, 3), dtype=int)
+    for i in range(3):
+        A[1, i, i] = 1
+    A[1, 0, 1] = 1  # z0 at lag 1 -> node 1
+    model.set_structure(A, Mk)
+    model.fit_mechanisms(tr, steps=300, seed=0)
+    w = make_windows([_roll(np.random.default_rng(2), 400)], 1)
+    u = model.pits(w["x"], w["y"], torch.Generator().manual_seed(0)).numpy()[:, 1]
+    rows = attribute(model, w["x"], u, 1, true_input=3)
+    assert rows, "node 1 has an edge, so rows are expected"
+    old = {"n", "J", "present", "cut", "cut_covered", "cut_size",
+           "linear", "linear_covered", "linear_size", "ols"}
+    new = {"quad", "poly", "pairs", "gam"}
+    for r in rows:
+        assert set(r) == old | new
+        assert all(isinstance(r[k], bool) for k in new | {"cut", "linear", "ols"})
+    # the old statistics are unchanged: recompute cut directly
+    from experiments.diagnosis_eval import regressors
+    idx, C, X, _, _ = regressors(model, w["x"], 1)
+    n = rows[0]["n"]
+    dg = EdgeDiagnosis(len(idx)).update(u[:n], C[:n])
+    assert rows[0]["cut"] == (idx[dg.best] == 3)

@@ -7,13 +7,26 @@ in the statistic:
 * ``cut``       evidence with the learned effect of cutting an edge;
 * ``linear``    the same evidence with the standardized input instead;
 * ``ols``       largest |t| in a joint regression of the normal scores on the
-                inputs, i.e. a re-estimated linear effect per input.
+                inputs, i.e. a re-estimated linear effect per input;
+* ``quad``      evidence of a group holding only He2 of each input, the
+                nonlinear change of one input (no learned mechanism used);
+* ``poly``      as ``quad`` with the Hermite columns He1, He2, He3;
+* ``pairs``     as ``poly`` with He1, He2 and the products with every other
+                candidate;
+* ``gam``       partial F test, per input, of its Hermite columns in a joint
+                regression on all inputs' Hermite columns.
 """
 
 from __future__ import annotations
 
+import json
+import sys
+from collections import Counter
+
 import numpy as np
 import torch
+from scipy import stats
+from scipy.special import gammaln
 from scipy.stats import norm
 
 from cairn.diagnosis import (EdgeDiagnosis, edge_effects, repair_quantiles,
@@ -21,7 +34,8 @@ from cairn.diagnosis import (EdgeDiagnosis, edge_effects, repair_quantiles,
 from cairn.nominal_band import _WIDTHS, _monotone_losses, crc_select
 
 BUFFERS = (50, 100, 200, 400)
-METHODS = ("cut", "linear", "ols")
+ADDED = ("quad", "poly", "pairs", "gam")
+METHODS = ("cut", "linear", "ols", "quad", "poly", "pairs", "gam")
 _TAU = torch.tensor([0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95])
 
 
@@ -29,6 +43,61 @@ def regressors(model, x, node):
     idx, C, q, sd = edge_effects(model, x, node)
     X = model._std_x(torch.as_tensor(x)).numpy()[:, idx]
     return list(idx), np.asarray(C), X, np.asarray(q), np.asarray(sd)
+
+
+def hermite(x):
+    """(N, 3) columns x, He2(x), He3(x) of the input clipped to [-4, 4],
+    normalised to unit variance under N(0, 1)."""
+    x = np.clip(np.asarray(x, dtype=float).reshape(-1), -4.0, 4.0)
+    return np.c_[x, (x ** 2 - 1) / np.sqrt(2), (x ** 3 - 3 * x) / np.sqrt(6)]
+
+
+def group_log_evidence(y, B, a0=2.0, b0=2.0):
+    """log marginal likelihood relative to N(0, 1) of y = b + B w + s e, with
+    s^2 ~ InvGamma(a0, b0) and (b, w) | s^2 ~ N(0, s^2 diag(1, 1/K, ..., 1/K)),
+    K = B.shape[1].  Same closed form as ``EdgeDiagnosis._closed``."""
+    y = np.asarray(y, dtype=float).reshape(-1)
+    B = np.asarray(B, dtype=float)
+    if B.ndim == 1:
+        B = B[:, None]
+    n, K = B.shape
+    X = np.c_[np.ones(n), B]
+    P0 = np.diag(np.r_[1.0, np.full(K, float(K))])
+    Pn = P0 + X.T @ X
+    r = X.T @ y
+    bn = b0 + 0.5 * (y @ y - r @ np.linalg.solve(Pn, r))
+    an = a0 + n / 2.0
+    return float(0.5 * (np.linalg.slogdet(P0)[1] - np.linalg.slogdet(Pn)[1])
+                 + a0 * np.log(b0) - an * np.log(bn)
+                 + gammaln(an) - gammaln(a0) + 0.5 * (y @ y))
+
+
+def _rss(X, y):
+    coef = np.linalg.lstsq(X, y, rcond=None)[0]
+    return float(np.sum((y - X @ coef) ** 2)), np.linalg.matrix_rank(X)
+
+
+def partial_f(y, groups):
+    """log p-values of the F test for dropping each group from the least
+    squares fit of y on an intercept and all groups.  Rank deficiency is
+    handled through the rank differences; a group with numerator df 0 or
+    residual df < 1 gets log p = 0."""
+    y = np.asarray(y, dtype=float).reshape(-1)
+    G = [np.asarray(g, dtype=float).reshape(y.size, -1) for g in groups]
+    cols = [np.ones((y.size, 1))] + G
+    full = np.concatenate(cols, axis=1)
+    rss_f, rk_f = _rss(full, y)
+    df2 = y.size - rk_f
+    out = np.zeros(len(G))
+    for g in range(len(G)):
+        keep = [c for c in range(len(cols)) if c != g + 1]
+        rss_r, rk_r = _rss(np.concatenate([cols[c] for c in keep], axis=1), y)
+        df1 = rk_f - rk_r
+        if df1 < 1 or df2 < 1:
+            continue
+        F = max(rss_r - rss_f, 0.0) / df1 / max(rss_f / df2, 1e-300)
+        out[g] = stats.f.logsf(F, df1, df2)
+    return out
 
 
 def attribute(model, x, u, node, true_input, buffers=BUFFERS):
@@ -57,8 +126,47 @@ def attribute(model, x, u, node, true_input, buffers=BUFFERS):
         b = V @ Z.T @ y[:n]
         t = np.abs(b[1:]) / np.sqrt(np.maximum(np.diag(V)[1:], 1e-12))
         r["ols"] = bool(idx[int(np.argmax(t))] == true_input)
+        # Nonlinear changes of each input, without the learned mechanism.
+        Xc = np.clip(X[:n], -4.0, 4.0)
+        H = [hermite(X[:n, j]) for j in range(len(idx))]
+        ev = {"quad": [group_log_evidence(y[:n], h[:, 1]) for h in H],
+              "poly": [group_log_evidence(y[:n], h) for h in H],
+              "pairs": [group_log_evidence(
+                  y[:n], np.c_[h[:, 0], h[:, 1],
+                               Xc[:, j:j + 1] * np.delete(Xc, j, axis=1)])
+                  for j, h in enumerate(H)]}
+        for k in ("quad", "poly", "pairs"):
+            r[k] = bool(idx[int(np.argmax(ev[k]))] == true_input)
+        lp = partial_f(y[:n], H)
+        r["gam"] = bool(idx[int(np.argmin(lp))] == true_input)
         rows.append(r)
     return rows
+
+
+def merge_attribution(path, res, new_keys=ADDED):
+    """Attribution-only rerun: the stored file must agree with ``res`` on
+    every key it holds (rows, and top-level precision and recall).  If so the
+    ``new_keys`` of each row are written into the stored rows; otherwise the
+    differences are printed and the process exits with status 1."""
+    with open(path) as fh:
+        old = json.load(fh)
+    A, B = old["attribution"], res["attribution"]
+    if len(A) != len(B):
+        sys.exit(f"{path}: {len(A)} stored rows, {len(B)} recomputed; not written")
+    top = [k for k in ("precision", "recall") if old[k] != res[k]]
+    keys, bad = Counter(), 0
+    for a, b in zip(A, B):
+        d = [k for k in a if a[k] != b.get(k, object())]
+        bad += bool(d)
+        keys.update(d)
+    if bad or top:
+        sys.exit(f"{bad} of {len(A)} attribution rows differ, keys {dict(keys)}; "
+                 f"top level differs: {top}; not written")
+    for a, b in zip(A, B):
+        a.update({k: b[k] for k in new_keys})
+    with open(path, "w") as fh:
+        json.dump(old, fh)
+    print(f"checked {len(A)} rows, all stored keys identical; wrote {list(new_keys)} to {path}")
 
 
 def pinball(q, y):
