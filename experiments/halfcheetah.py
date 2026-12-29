@@ -16,7 +16,7 @@ import torch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from cairn.baselines import CusumDetector
+from cairn.baselines import cusum_path, tune_cusum
 from cairn.envs import mujoco_fault as H
 from cairn.monitor import Monitor
 from cairn.quantile import MEDIAN_IDX
@@ -95,16 +95,11 @@ def run(seed, steps):
     r = res(ca)
     mu, sd = r.mean(0), r.std(0)
 
-    def cus(e):
-        c, p = CusumDetector(D, threshold=np.inf), []
-        for x in (res(make_windows([e], 1)) - mu) / sd:
-            c.update(x)
-            p.append(c.pos.copy())
-        return np.array(p)
+    def std_res(e):
+        return (res(make_windows([e], 1)) - mu) / sd
 
     # Per-gate threshold at the same level as the e-gates.
-    h = np.quantile([cus(e).max(0) for e in tu], 1 - DELTA, axis=0,
-                    method="higher")
+    tuned = tune_cusum([std_res(e) for e in tu], 1 - DELTA)
     ref_u = cal["cairn"]._raw(ca)
     eps_n = payoff_tolerance(len(ref_u))
     paths = []
@@ -119,7 +114,7 @@ def run(seed, steps):
         P.update(gate_paths(ref_u, cal["cairn"]._raw(w),
                             tr["x"].numpy(), ca["x"].numpy(),
                             w["x"].numpy(), DELTA, seed, range(D)))
-        P["cusum"] = cus(e) / np.maximum(h, 1.0)
+        P["cusum"] = cusum_path(std_res(e), tuned)
         paths.append(P)
         out["streams"].append(rec)
     # Tolerance chosen on the episodes that also set the CUSUM thresholds.

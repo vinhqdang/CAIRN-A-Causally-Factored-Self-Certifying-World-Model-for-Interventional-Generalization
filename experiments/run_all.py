@@ -28,7 +28,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cairn.adapt import OnlineAdapter
-from cairn.baselines import CusumDetector, GlobalEGate
+from cairn.baselines import CusumDetector, GlobalEGate, tune_cusum
 from cairn.envs.synthetic_dbn import Regime
 from cairn.planner import CEMPlanner
 from cairn.quantile import pinball_loss
@@ -167,17 +167,16 @@ def _tune_cusum(model, env, seed):
     mu, sd = standardized_residual_stats(model, env, NOMINAL,
                                          n_steps=150 if SMOKE else 1500,
                                          seed=seed + 11)
-    det = CusumDetector(env.d, threshold=np.inf)
     rng = np.random.default_rng(seed + 12)
-    max_stat = np.zeros(env.d)
+    resid = []
     for z, a, zn in _stream(env, NOMINAL, 200 if SMOKE else 4000, rng):
         with torch.no_grad():
             med = model.median_prediction(_t(z).unsqueeze(0),
                                           _t(a).unsqueeze(0), hard=True)
-        r = (zn - med[0].numpy() - mu) / sd
-        det.update(r)
-        max_stat = np.maximum(max_stat, det.pos)
-    return mu, sd, max_stat * 1.05
+        resid.append((zn - med[0].numpy() - mu) / sd)
+    tuned = tune_cusum([np.array(resid)])
+    tuned["threshold"] = tuned["threshold"] * 1.05
+    return mu, sd, tuned
 
 
 def _oracle_null_check(env, seed=0):
@@ -221,7 +220,7 @@ def run_rq2(env, zoo, seed=0):
     oracle = zoo["cairn_oracle_deploy"]
     mono = zoo["monolithic_deploy"]
     ens = zoo["ensemble_deploy"]
-    mu, sd, cusum_thresh = _tune_cusum(cairn, env, seed)
+    mu, sd, cusum_kw = _tune_cusum(cairn, env, seed)
 
     # Ensemble-disagreement threshold, tuned the same oracle way.
     rng = np.random.default_rng(seed + 13)
@@ -247,7 +246,7 @@ def run_rq2(env, zoo, seed=0):
         mon_o = _make_monitor(oracle)
         gen = torch.Generator().manual_seed(seed + s)
         gen_o = torch.Generator().manual_seed(seed + 50 + s)
-        cus = CusumDetector(env.d)
+        cus = CusumDetector(env.d, **cusum_kw)
         glob = GlobalEGate(mono, delta=DELTA)
         if "_cal" in zoo:
             glob.calibrate(*zoo["_cal"], generator=gen)
@@ -262,10 +261,7 @@ def run_rq2(env, zoo, seed=0):
                 med = cairn.median_prediction(_t(z).unsqueeze(0),
                                               _t(a).unsqueeze(0), hard=True)
             r = (zn - med[0].numpy() - mu) / sd
-            cus.update(r)
-            for i in range(env.d):
-                if cus.pos[i] > cusum_thresh[i]:
-                    alarmed_c.add(i)
+            alarmed_c.update(cus.update(r))
             dis = ens.member_disagreement(_t(z).unsqueeze(0),
                                           _t(a).unsqueeze(0))[0].numpy()
             alarmed_d.update(np.nonzero(dis > dis_thresh)[0].tolist())
@@ -299,7 +295,7 @@ def run_rq2(env, zoo, seed=0):
         mon_o = _make_monitor(oracle)
         gen = torch.Generator().manual_seed(seed + 40 + sc_i)
         gen_o = torch.Generator().manual_seed(seed + 90 + sc_i)
-        cus = CusumDetector(env.d)
+        cus = CusumDetector(env.d, **cusum_kw)
         glob = GlobalEGate(mono, delta=DELTA)
         if "_cal" in zoo:
             glob.calibrate(*zoo["_cal"], generator=gen)
@@ -317,10 +313,8 @@ def run_rq2(env, zoo, seed=0):
                 med = cairn.median_prediction(_t(z).unsqueeze(0),
                                               _t(a).unsqueeze(0), hard=True)
             r = (zn - med[0].numpy() - mu) / sd
-            cus.update(r)
-            for i in range(env.d):
-                if cus.pos[i] > cusum_thresh[i]:
-                    first["cusum"].setdefault(i, t)
+            for i in cus.update(r):
+                first["cusum"].setdefault(i, t)
             dis = ens.member_disagreement(_t(z).unsqueeze(0),
                                           _t(a).unsqueeze(0))[0].numpy()
             for i in np.nonzero(dis > dis_thresh)[0]:

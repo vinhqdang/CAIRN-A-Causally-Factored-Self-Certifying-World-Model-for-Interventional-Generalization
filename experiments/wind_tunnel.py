@@ -20,7 +20,7 @@ import torch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from cairn.baselines import CusumDetector
+from cairn.baselines import cusum_path, tune_cusum
 from cairn.egate_mixture import run_gate
 from cairn.envs import wind_tunnel as W
 from cairn.quantile import MEDIAN_IDX
@@ -113,19 +113,15 @@ def run(src, seed, L, steps):
     rs = resid(m, cal)
     mu, sd = rs.mean(0), rs.std(0)
 
-    def cusum_path(*ws):
-        c, p = CusumDetector(D, threshold=np.inf), []
-        for r in (np.concatenate([resid(m, w) for w in ws]) - mu) / sd:
-            c.update(r)
-            p.append(c.pos.copy())
-        return np.array(p)
+    def std_res(*ws):
+        return (np.concatenate([resid(m, w) for w in ws]) - mu) / sd
 
     def stream(fn, w):
         return np.concatenate([fn(pre), fn(w)])
 
     # Thresholds of the two tuned baselines: maximum over a separate
     # nominal stretch of the deployment recording.
-    h_cus = np.maximum(cusum_path(tune).max(0), 1.0)
+    h_cus = tune_cusum([std_res(tune)])
     h_ens = disagree(tune).max(0)
     n_pre = pre["x"].shape[0]
 
@@ -152,7 +148,7 @@ def run(src, seed, L, steps):
              for eps in (0.1, 0.2, 0.3)}
         P["cairn_single"] = gate(um, "single", EPS)
         P["dense_gates"] = gate(ud, "mixture", EPS)
-        P["cusum"] = cusum_path(pre, w) / h_cus
+        P["cusum"] = cusum_path(std_res(pre, w), h_cus)
         P["ensemble"] = stream(disagree, w) / h_ens
         P["cairn_exact"] = gate(um, "mixture", payoff_tolerance(len(ref_u)))
         P.update(gate_paths(ref_u, stream(lambda x: raw(m, x), w),

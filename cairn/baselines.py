@@ -154,26 +154,74 @@ class GlobalEGate:
 
 
 class CusumDetector:
-    """Two-sided CUSUM per node on standardized residuals (classical
-    baseline).  ``threshold`` must be tuned; RQ2 grants it oracle tuning on
-    a null stream at matched false-alarm rate — CAIRN needs no tuning."""
+    """Two-sided CUSUM per node on standardized residuals, for a change of the
+    mean and for a change of the spread.
 
-    def __init__(self, d: int, drift: float = 0.25, threshold: float = 8.0):
+    Four one-sided sums are kept per node: the residual going up or down, and
+    its standardized absolute value going up or down.  ``stat`` is the largest
+    of the four after division by ``scale``, which :func:`tune_cusum` sets on
+    nominal data so that no component dominates the others.
+
+    ``abs_mean`` and ``abs_sd`` are the moments of the absolute standardized
+    residual on nominal data; the defaults are those of a normal variable.
+    """
+
+    def __init__(self, d: int, drift: float = 0.25, threshold: float = 8.0,
+                 abs_mean=np.sqrt(2 / np.pi), abs_sd=np.sqrt(1 - 2 / np.pi),
+                 scale=1.0):
         self.d = d
         self.drift = drift
         self.threshold = threshold
-        self.pos = np.zeros(d)
-        self.neg = np.zeros(d)
+        self.abs_mean, self.abs_sd, self.scale = abs_mean, abs_sd, scale
+        self.sums = np.zeros((4, d))
+
+    @property
+    def stat(self) -> np.ndarray:
+        return (self.sums / self.scale).max(0)
 
     def update(self, standardized_residual: np.ndarray) -> list[int]:
-        """Feed |resid|-based statistic; returns alarmed node indices."""
-        s = np.abs(standardized_residual) - 1.0 - self.drift
-        self.pos = np.maximum(0.0, self.pos + s)
-        alarmed = [i for i in range(self.d) if self.pos[i] > self.threshold]
-        return alarmed
+        """Feed one residual vector; returns alarmed node indices."""
+        r = np.asarray(standardized_residual)
+        v = (np.abs(r) - self.abs_mean) / self.abs_sd
+        self.sums = np.maximum(
+            0.0, self.sums + np.stack([r, -r, v, -v]) - self.drift)
+        return np.flatnonzero(self.stat > self.threshold).tolist()
 
     def reset(self, i: int | None = None):
-        if i is None:
-            self.pos[:] = 0
-        else:
-            self.pos[i] = 0
+        self.sums[:, slice(None) if i is None else i] = 0
+
+
+def tune_cusum(streams, q: float = 1.0) -> dict:
+    """Constructor arguments and thresholds from nominal residual streams.
+
+    ``streams`` is a list of (T, d) arrays of standardized residuals.  Each
+    component is scaled by the ``q`` quantile over streams of its maximum;
+    the threshold is the same quantile of the combined statistic.
+    """
+    x = np.abs(np.concatenate(streams))
+    mom = {"abs_mean": x.mean(0), "abs_sd": np.maximum(x.std(0), 1e-8)}
+    d = x.shape[1]
+
+    def peak(scale, combined):
+        out = []
+        for s in streams:
+            c = CusumDetector(d, threshold=np.inf, scale=scale, **mom)
+            m = np.zeros(d) if combined else np.zeros((4, d))
+            for r in s:
+                c.update(r)
+                m = np.maximum(m, c.stat if combined else c.sums)
+            out.append(m)
+        return np.quantile(out, q, axis=0, method="higher")
+
+    scale = np.maximum(peak(1.0, False), 1.0)
+    return {**mom, "scale": scale, "threshold": peak(scale, True)}
+
+
+def cusum_path(residuals: np.ndarray, tuned: dict) -> np.ndarray:
+    """(T, d) path of the statistic divided by its threshold."""
+    c = CusumDetector(residuals.shape[1], **tuned)
+    p = []
+    for r in residuals:
+        c.update(r)
+        p.append(c.stat / np.maximum(c.threshold, 1e-8))
+    return np.array(p)
