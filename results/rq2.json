@@ -2,11 +2,11 @@
   "delta": 0.05,
   "detectors": {
     "cusum": {
-      "localization_f1": 0.6799999999999999,
-      "localization_precision": 0.6166666666666667,
-      "localization_recall": 0.8,
-      "mean_delay": 181.3,
-      "median_delay": 2.0
+      "localization_f1": 0.8133333333333332,
+      "localization_precision": 0.7166666666666667,
+      "localization_recall": 1.0,
+      "mean_delay": 5.5,
+      "median_delay": 4.5
     },
     "egate": {
       "localization_f1": 0.9666666666666666,
@@ -23,18 +23,18 @@
       "median_delay": 25.0
     },
     "ensemble": {
-      "localization_f1": 0.28444444444444444,
-      "localization_precision": 0.2369047619047619,
-      "localization_recall": 0.7,
-      "mean_delay": 202.3,
-      "median_delay": 20.5
+      "localization_f1": 0.3285714285714286,
+      "localization_precision": 0.27666666666666667,
+      "localization_recall": 0.6,
+      "mean_delay": 344.8,
+      "median_delay": 144.5
     }
   },
   "global_egate_median_delay": 900.0,
-  "note": "CUSUM/ensemble thresholds oracle-tuned on null streams; e-gates use delta=0.05 with no tuning. egate rows use the deployment-refit models with sliding-holdout maintenance.",
+  "note": "CUSUM/ensemble thresholds set on 20 separate null streams; e-gates use delta=0.05 with no tuning. egate rows use the deployment-refit models with sliding-holdout maintenance.",
   "null": {
     "cusum": {
-      "alarm_fraction": 0.4166666666666667,
+      "alarm_fraction": 0.08333333333333333,
       "unit": "per-gate"
     },
     "egate": {
@@ -46,7 +46,7 @@
       "unit": "per-gate"
     },
     "ensemble": {
-      "alarm_fraction": 0.5,
+      "alarm_fraction": 0.041666666666666664,
       "unit": "per-gate"
     },
     "global_egate": {
