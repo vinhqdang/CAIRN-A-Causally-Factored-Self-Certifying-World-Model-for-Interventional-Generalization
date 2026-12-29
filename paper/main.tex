@@ -1278,8 +1278,8 @@ joint that the motor drives.
 \subsection{Unknown state variables}\label{sec:unknownexp}
 
 \paragraph{Setup}
-Here the eight state variables of a first-order network with Laplace noise
-are not observed. The input is a $64$-dimensional random linear mixture of
+Here the eight state variables of a first-order network with Laplace or
+Gaussian noise are not observed. The input is a $64$-dimensional random linear mixture of
 them plus noise of standard deviation $0.01$, and neither the variables nor
 their number are given. We compare the innovation-based recovery of
 Section~\ref{sec:variables} with IDOL \citep{li2025identification}, run with
@@ -1294,16 +1294,23 @@ shifted.
 \input{tables/unknown}
 
 Table~\ref{tab:unknown} gives the results. The PCA rule finds the correct
-number of variables in all ten seeds. Innovation unmixing recovers the
+number of variables in every run. With Laplace innovations, unmixing recovers the
 variables almost exactly (the lowest MCC over the seeds is $0.993$), and the
 CAIRN model trained on them localizes shifts as well as one that is given the
 true state ($0.77$ against $0.76$, $p=0.81$). Methods that ignore the
 dynamics fail here because the state variables themselves are correlated. IDOL
 recovers the variables in part (MCC $0.75$), but its remaining mixing spreads
 a single shift over several learned coordinates, and localization is lost.
-The comparison favours our method in one respect. The benchmark has linear
-mixing and independent non-Gaussian innovations, which is exactly what
-innovation unmixing assumes, whereas IDOL is built for nonlinear mixing and is
+
+With Gaussian innovations the method fails, as the theory says it must: a
+rotation of independent Gaussian innovations cannot be undone from the
+innovations alone. The MCC falls to $0.82$, close to IDOL's $0.80$, and the
+localization $F_1$ to $0.27$, although the gates still work when the true
+state is given ($0.76$). Raw correlation is thus a poor guide to whether
+shifts can be localized on learned variables.
+
+The first setting favours our method: linear mixing and independent
+non-Gaussian innovations are exactly what innovation unmixing assumes, whereas IDOL is built for nonlinear mixing and is
 normally trained on far more data than our $60$ episodes of $200$ steps. The result shows
 that the variables need not be given when these assumptions hold; it does not
 show that they can be recovered from images.

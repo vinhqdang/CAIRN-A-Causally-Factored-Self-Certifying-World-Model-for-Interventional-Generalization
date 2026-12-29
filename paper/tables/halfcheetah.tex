@@ -1,0 +1,29 @@
+\begin{table}[t]
+\centering
+\caption{Silent actuator faults on HalfCheetah (5 seeds, twelve faults and six healthy episodes per seed). Columns as in Table~\ref{tab:wind}.}\label{tab:cheetah}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+ & \multicolumn{5}{c}{own threshold} & \multicolumn{2}{c}{matched threshold} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-8}
+Method & $F_1$ & top-1 & delay & null alarms & healthy alarms & $F_1$ & delay \\
+\midrule
+CAIRN, $\varepsilon=0.1$ & $0.58\pm0.03$ & $0.97\pm0.05$ & $108$ & $0.06\pm0.02$ & $0.09\pm0.01$ & $0.60\pm0.07$ & $113$ \\
+CAIRN, $\varepsilon=0.2$ & $0.85\pm0.11$ & $0.95\pm0.05$ & $290$ & $0.00\pm0.00$ & $0.01\pm0.01$ & $0.63\pm0.08$ & $204$ \\
+CAIRN, $\varepsilon=0.3$ & $0.15\pm0.04$ & $0.40\pm0.18$ & missed & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.12\pm0.05$ & missed \\
+CAIRN, $\varepsilon=\varepsilon_{n,\beta}$ & $0.22\pm0.04$ & $0.97\pm0.05$ & $64$ & $0.26\pm0.04$ & $0.38\pm0.06$ & $0.50\pm0.06$ & $168$ \\
+CAIRN, lagged edges only, $\varepsilon=0.1$ & $0.63\pm0.02$ & $0.67\pm0.10$ & $108$ & $0.00\pm0.00$ & $0.05\pm0.01$ & $0.50\pm0.05$ & $88$ \\
+CAIRN, lagged edges only, $\varepsilon=0.2$ & $0.61\pm0.08$ & $0.67\pm0.08$ & $296$ & $0.00\pm0.00$ & $0.04\pm0.00$ & $0.48\pm0.08$ & $201$ \\
+CAIRN, lagged edges only, $\varepsilon=0.3$ & $0.10\pm0.04$ & $0.40\pm0.26$ & missed & $0.00\pm0.00$ & $0.01\pm0.00$ & $0.10\pm0.05$ & missed \\
+Gates on full lagged graph, $\varepsilon=0.1$ & $0.64\pm0.03$ & $0.42\pm0.06$ & $112$ & $0.00\pm0.00$ & $0.05\pm0.01$ & $0.51\pm0.05$ & $90$ \\
+Gates on full lagged graph, $\varepsilon=0.2$ & $0.58\pm0.08$ & $0.48\pm0.11$ & $292$ & $0.00\pm0.00$ & $0.04\pm0.00$ & $0.47\pm0.10$ & $222$ \\
+Gates on full lagged graph, $\varepsilon=0.3$ & $0.04\pm0.02$ & $0.23\pm0.15$ & missed & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.09\pm0.04$ & missed \\
+Conditional CTM \citep{shaer2026testing} & $0.28\pm0.04$ & $0.97\pm0.05$ & $78$ & $0.16\pm0.03$ & $0.27\pm0.04$ & $0.54\pm0.10$ & $125$ \\
+WATCH \citep{prinster2025watch} & $0.11\pm0.02$ & $1.00\pm0.00$ & $88$ & $0.52\pm0.06$ & $0.62\pm0.04$ & $0.55\pm0.09$ & $182$ \\
+Conformal test martingale & $0.20\pm0.02$ & $0.97\pm0.05$ & $62$ & $0.30\pm0.04$ & $0.43\pm0.05$ & $0.51\pm0.11$ & $135$ \\
+CUSUM \citep{page1954continuous} & $0.00\pm0.00$ & $0.02\pm0.04$ & missed & $0.05\pm0.03$ & $0.05\pm0.01$ & $0.00\pm0.00$ & missed \\
+StableRCA \citep{lin2026stablerca} (offline) & -- & $0.03\pm0.07$ & -- & -- & -- & -- & -- \\
+tsDCI \citep{ruer2026root} (offline) & -- & $0.00\pm0.00$ & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}}
+\end{table}

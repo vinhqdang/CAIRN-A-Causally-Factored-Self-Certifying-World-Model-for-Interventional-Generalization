@@ -246,19 +246,24 @@ def corruption():
 
 
 def unknown():
-    runs = load("unknown_laplace_0.01_seed*.json")
     rows = []
-    for k, lab in (("innovation", "CAIRN (innovation unmixing)"),
-                   ("idol", r"IDOL \citep{li2025identification}"),
-                   ("ica_levels", "ICA on the observations"),
-                   ("pca", "PCA"), ("true_state", "True state given")):
-        r = [o["methods"][k] for o in runs]
-        dh = [x["d_hat"] for x in r]
-        rows.append(" & ".join(
-            [lab, f"{min(dh)}--{max(dh)}" if min(dh) < max(dh)
-             else str(dh[0])]
-            + [ms([x[q] for x in r]) for q in
-               ("mcc", "graph_f1", "loc_f1", "null_rate")]))
+    for noise in ("laplace", "gaussian"):
+        runs = load(f"unknown_{noise}_0.01_seed*.json")
+        rows += [r"\multicolumn{6}{l}{\emph{" + noise.capitalize()
+                 + r" innovations}} \\"]
+        for k, lab in (("innovation", "CAIRN (innovation unmixing)"),
+                       ("idol", r"IDOL \citep{li2025identification}"),
+                       ("ica_levels", "ICA on the observations"),
+                       ("pca", "PCA"), ("true_state", "True state given")):
+            r = [o["methods"][k] for o in runs]
+            dh = [x["d_hat"] for x in r]
+            rows.append(" & ".join(
+                [lab, f"{min(dh)}--{max(dh)}" if min(dh) < max(dh)
+                 else str(dh[0])]
+                + [ms([x[q] for x in r]) for q in
+                   ("mcc", "graph_f1", "loc_f1", "null_rate")]))
+        if noise == "laplace":
+            rows.append(r"\midrule")
     write("unknown.tex", f"State variables not given ({len(runs)} seeds; "
           "64-dimensional observations of eight variables). MCC is the mean "
           "absolute correlation after matching.", "tab:unknown", "lccccc",
