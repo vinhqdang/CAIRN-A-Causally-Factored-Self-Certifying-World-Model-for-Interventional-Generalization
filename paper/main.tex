@@ -53,36 +53,25 @@
 \fi
 
 \begin{abstract}
-State-of-the-art world models learn a monolithic transition map
-in which every latent variable depends on every other and actions
-condition the entire map at once. Because of this structural commitment,
-a change to a single mechanism of the environment---a damaged actuator, an
-altered friction coefficient, a failing financial protocol---renders the
-whole learned model off-support: the model can neither localize the change
-nor adapt to it, and it fails silently. We introduce CAIRN (Causal
-Action-conditioned Interventional Rollout Network), a world-model
-architecture and training algorithm in which (i) latent dynamics factor
-over a learned sparse causal graph, (ii) actions and exogenous shocks
-enter as interventions on specific mechanisms in the sense of Pearl's
-do-operator, implemented architecturally as graph surgery, and (iii) every
-mechanism carries an internal betting martingale---the \emph{e-gate}---so
-that the model maintains anytime-valid statistical evidence about which
-parts of itself are currently wrong. The e-gate drives three capabilities
-that a monolithic model cannot offer: evidence-triggered localized
-adaptation that refits only the broken mechanism, evidence-proportional
-uncertainty inflation that widens predictive intervals for exactly the
-variables a stale mechanism generates, and online repair of the causal
-graph itself. We prove that each gate controls its false-alarm probability
-uniformly over time under a composite null that absorbs the quantile
-approximation error of learned mechanisms, and we bound its detection
-delay. On a ground-truth causal benchmark, CAIRN detects unannounced
-single-mechanism shifts within a median of seventeen steps at a measured
-false-alarm rate of zero across three independent benchmark seeds,
-localizes the shifted mechanism with an $F_1$ of $0.90\pm0.07$ where an
-oracle-tuned CUSUM reaches $0.69\pm0.12$ and ensemble disagreement
-$0.29\pm0.06$, adapts without any interference on healthy
-mechanisms where full fine-tuning catastrophically degrades them, and
-keeps rollout intervals calibrated before, during, and after the shift.
+When a single mechanism of an environment changes, such as a worn actuator, a
+learned world model becomes wrong and cannot say where. We present CAIRN, a
+world model in which every state variable has its own mechanism over a learned
+sparse causal graph with several lags and within-step edges, and in which every
+mechanism bets against its own predictions. An alarm names the mechanism that
+has changed, and only that mechanism has to be refitted. We derive the exact tolerance that a finite calibration set
+requires, give a mixture gate that keeps lifetime false-alarm control and still
+reacts to late changes, and show that missing graph edges damage localization
+while extra edges do not. If the state variables are not given, they and their
+number can be recovered from a linear mixture with non-Gaussian innovations; we
+show that this fails for Gaussian ones. We evaluate on synthetic networks, on
+recordings from a physical wind tunnel, and on a simulated robot with silent
+actuator faults, against recent methods for causal discovery, sequential
+testing, and root-cause analysis. With a tolerance set on nominal data, CAIRN
+localizes the changes with $F_1$ between $0.73$ and $0.77$ in the wind tunnel
+and on the robot, where recent sequential tests on the same mechanisms reach at
+most $0.43$ at their own thresholds. At matched false-alarm rates the accuracies
+are similar, and in the wind tunnel CAIRN reacts several times faster. The
+learned graphs are on par with those of the best discovery method tested.
 \end{abstract}
 
 \begin{keyword}
@@ -419,12 +408,13 @@ combines world models with causal structure \citep{wang2022causal};
 conformal monitoring combines deployed predictors with valid sequential
 inference \citep{gibbs2021adaptive,vovk2021testing}. The three-way
 combination is, to our knowledge, new, and Section~\ref{sec:experiments}
-is designed to show that it is not a decoration: the localization
+examines what each part contributes: the localization
 guarantee (Proposition~\ref{prop:local}) is available \emph{only} to a
 factored model, the tolerance null (Proposition~\ref{prop:validity}) is
-what makes betting guarantees survive learned mechanisms, and the
+what lets the bets tolerate imperfect learned mechanisms, and the
 ablation that removes structure---a single e-gate over a monolithic
-model---fails to detect localized shifts at all at matched tolerance.
+model---detects none of the localized shifts on the synthetic benchmark and
+$56$ of the $153$ in the wind tunnel.
 
 \section{The CAIRN world model}\label{sec:method}
 
@@ -745,8 +735,17 @@ experiments with learned mechanisms $\eta$ dominates. With the $2{,}400$
 calibration transitions of the wind tunnel the sampling part is only $0.024$,
 so $\varepsilon=0.3$ is a margin for $\eta\approx0.09$, that is, for
 conditional distribution functions that stay within about $0.05$ of a common
-one. It is chosen by the user, and
-neither the proposition nor the calibration set certifies it.
+one. Neither the
+proposition nor the calibration set certifies such a margin.
+
+In the experiments with learned mechanisms we therefore choose the tolerance
+empirically: the smallest value in $\{0.1,0.2,0.3\}$ for which at most a
+fraction $\delta$ of the gates alarms on a nominal stretch that is used
+neither for calibration nor for testing. The proposition does not turn this
+choice into a guarantee. It relies on the nominal stretch being
+representative, as any tuned threshold does. We added the rule after seeing
+results with fixed tolerances, so we report all three values beside it. The
+rule itself uses no test stream.
 
 \begin{proposition}[Detection delay]\label{prop:delay}
 Suppose that after an unannounced change the payoffs are independent and
@@ -1257,7 +1256,42 @@ from then on the calibration set stays fixed. The unweighted conformal test
 martingale is the one in the same code.
 CUSUM and ensemble thresholds are set on a separate nominal stretch.
 
-%RESULTS-WIND
+\input{tables/wind}
+
+\paragraph{Results}
+Table~\ref{tab:wind} shows that the calibration of the mechanisms, more than
+the statistical test, decides the outcome. With the exact tolerance
+$\varepsilon_{n,\beta}$, which would suffice for perfect mechanisms, about
+half of the gates alarm on streams without any change. The learned
+mechanisms are not exactly valid on this device, and a test that is sharp
+enough reports it. Conditional CTM, WATCH, and the unweighted martingale have
+no tolerance for such errors, and between $40\%$ and $95\%$ of their gates
+alarm on unshifted streams. The tolerance chosen on the nominal stretch is
+$0.3$ in all six runs. It gives an $F_1$ of $0.73$ and $0.74$ in the two
+directions, with null alarm rates of $0.01$ and $0.05$.
+
+This advantage is one of calibration and of speed. When every threshold is
+rescaled with the help of test labels to the same false-alarm rate,
+conditional CTM localizes at least as well as CAIRN ($0.74$ against $0.66$,
+and $0.77$ against $0.74$), but it then needs more than $1{,}000$ steps where
+CAIRN needs fewer than $200$. The matched comparison also shows that the
+smaller tolerance $0.1$ has the better $F_1$ and the same long delay.
+
+Two of our own components help less here than in the simulations. The gate
+with a single start has a higher $F_1$ in one direction and an equal one in
+the other. The mixture is faster ($234$ against $314$ steps, and $168$
+against $234$), at the price of slightly more alarms on healthy gates. Gates
+on the full graph reach nearly the same $F_1$ as those on the learned graph,
+with more healthy alarms ($0.14$ against $0.09$, and $0.23$ against $0.14$).
+Extra parents are thus not entirely free once a shift moves them outside the
+training range. The single gate on the monolithic model raises no false alarm
+but detects only $14$ of the $78$ shifts in one direction and $42$ of $75$ in
+the other, and it cannot name a variable.
+
+StableRCA, which is told when the change happened, ranks a shifted variable
+first about as often as CAIRN does online ($0.92$ against $0.92$, and $1.00$
+against $0.96$).
+
 
 \subsection{Silent actuator faults on a simulated robot}\label{sec:cheetah}
 
@@ -1273,7 +1307,45 @@ not the reverse, which is the integration order of the simulator. Each seed has 
 and six healthy episodes. The true location of a fault is the velocity of the
 joint that the motor drives.
 
-%RESULTS-CHEETAH
+The offline methods have no input for the integration order. We give them the
+velocities only, which removes that difficulty and leaves nine candidates
+instead of $17$.
+
+\input{tables/halfcheetah}
+
+\paragraph{Results}
+The tolerance chosen on nominal episodes is $0.2$ in four seeds and $0.1$ in
+one, and the resulting $F_1$ is $0.77$ (Table~\ref{tab:cheetah}). It is higher
+than that of conditional CTM ($0.28$) and of WATCH ($0.11$) in every seed, and
+the reason is again the null alarm rate. At matched false-alarm rates the
+difference is small ($0.60$ against $0.54$ and $0.55$) and within the spread
+over seeds. The statistic of these methods also points to the right joint
+almost always (top-1 of $0.97$ and $1.00$, against $0.95$ for CAIRN), since
+all of them run on the mechanisms that CAIRN learned.
+
+The structure matters more than in the wind tunnel. Without within-step edges
+the largest statistic belongs to the faulty joint in $67\%$ of the faults
+instead of $95\%$, because the fault reaches coupled joints within the same
+simulation step; with a full lagged graph the figure is $42\%$. Neither
+offline method finds the faulty joint reliably on this system.
+
+The tolerance is a real limitation. The value $0.3$ that suits the wind tunnel
+misses most faults on this robot, and the value $0.1$ would be useless in the
+wind tunnel. A tolerance cannot be carried from one system to another and has
+to be set on nominal data from the system at hand.
+
+\subsection{Refits after an alarm on real and simulated systems}\label{sec:adaptreal}
+
+\input{tables/adaptation}
+
+Table~\ref{tab:adapt} compares a refit of the suspected mechanisms with a refit
+of the whole model. The local refit repairs the shifted mechanisms as well as
+the full one. In the wind tunnel it changes only the mechanisms that alarmed,
+usually one or two of eleven. In contrast to the synthetic benchmark of
+Section~\ref{sec:rq3}, the full refit does not damage the healthy mechanisms:
+with $1{,}000$ samples there is enough data to fit all of them. On these
+systems the benefit of the local refit is that less has to be retrained, and
+not that interference is avoided.
 
 \subsection{Unknown state variables}\label{sec:unknownexp}
 
@@ -1375,7 +1447,7 @@ mean-squared error on this benchmark.
 
 \input{tables/rq1}
 
-\subsection{Localized adaptation (RQ3)}
+\subsection{Localized adaptation (RQ3)}\label{sec:rq3}
 
 If detection is to matter, it must change what adaptation costs. The
 promise of a factored model is that repairing a one-mechanism shift
@@ -1457,30 +1529,47 @@ planning numbers as preliminary.
 
 \section{Conclusion}\label{sec:conclusion}
 
-This paper began with a robot whose failing wrist bearing left no trace
-in its own world model, and asked what it would take for that sentence
-to become impossible. The answer we have defended is architectural: give
-every latent variable its own mechanism over a learned sparse parent
-set, treat actions and shocks as surgery on those mechanisms, and make
-each mechanism carry the statistical means to convict itself. We
-introduced CAIRN, a world model that couples a causally factored
-transition kernel with per-mechanism anytime-valid betting martingales,
-and showed that the joint construction produces a qualitatively new
-capability: a model that degrades \emph{locally and detectably} under
-mechanism shifts instead of globally and silently. Neither half suffices
-alone---the ablations show that the statistical machinery without
-structure cannot even detect localized shifts at realistic tolerances,
-while structure without monitoring fails as silently as any monolith. The e-gate's
-guarantees are simple, tuning-free, and---with conformal PIT
-recalibration and a tolerance null---hold for learned mechanisms rather
-than only in theory; on the ground-truth benchmark the gates achieved
-zero false alarms while localizing real shifts within tens of steps,
-where oracle-tuned classical detectors and ensembles fail in one
-direction or the other. Evidence-triggered adaptation repaired exactly
-the broken mechanisms without interference, and evidence-proportional
-inflation kept imagined futures honest while stale.
+This paper asked how a learned world model can notice that one of its
+mechanisms has become wrong, and say which one. CAIRN gives every state
+variable its own mechanism over a learned sparse parent set and lets each
+mechanism bet against its own predictions. An alarm then names a variable, and
+a refit can be confined to it. The wind-tunnel recordings and the simulated
+robot show that this works outside synthetic networks: with a tolerance set on
+nominal data, the shifted variables are localized with an $F_1$ between $0.73$
+and $0.77$, while recent sequential tests applied to the same mechanisms raise
+many false alarms at their nominal level.
 
-%CONCLUSION-LIMITS
+The comparisons also narrow the claim. The learned graphs are as good as those
+of the best recent discovery method we tested, but not better, and a graph from
+that method can be used in their place. At equal false-alarm rates conditional
+CTM localizes about as well as our gates; what remains is a shorter delay and a
+threshold that does not have to be rescaled with labels. On first-order
+dynamics, simple discovery methods suffice.
+
+\subsection*{Limitations}
+
+\emph{The tolerance is not certified.} The lifetime guarantee holds for a
+tolerance that covers the calibration error of the mechanisms. On learned
+mechanisms this error dominates, and we know of no way to bound it from data
+without further assumptions. We set the tolerance on nominal data, so on real
+systems the false-alarm rates are measured and not guaranteed. No single value
+worked on both systems.
+
+\emph{Causal assumptions.} Localization assumes that there is no unobserved
+common cause and that the learned graph misses no important parent. Missing
+parents reduce localization in our tests, and the gates cannot tell a missing
+parent from a shift. The order of the graph is bounded by the largest lag that
+is modelled.
+
+\emph{State variables.} When the variables are not given, our recovery requires
+a linear mixture and non-Gaussian innovations. It fails for Gaussian
+innovations, as Table~\ref{tab:unknown} shows, and we have not tested images.
+
+\emph{Scale of the evidence.} The systems have between $8$ and $17$ variables.
+The wind tunnel gives three seeds per direction on two recordings, so these
+seeds vary the training and not the physical data. The robot is simulated, and
+the actuator faults were introduced by us. The planning results are
+preliminary. The $p$-values are not corrected for multiple comparisons.
 
 \section*{Funding}
 This research did not receive any specific grant from funding agencies
@@ -1497,13 +1586,17 @@ The complete implementation, the ground-truth benchmark, all experiment
 scripts, result files, and the scripts that regenerate every table of
 this paper are available at
 \url{https://github.com/vinhqdang/CAIRN-A-Causally-Factored-Self-Certifying-World-Model-for-Interventional-Generalization}.
+The wind-tunnel recordings are part of the public Causal Chambers datasets
+\citep{gamella2025chamber}, released under the CC BY 4.0 licence.
 \fi
 \ifanon
 \section*{Data availability}
 The complete implementation, the ground-truth benchmark, all experiment
 scripts, result files, and the scripts that regenerate every table of
 this paper will be released in a public repository upon acceptance; an
-anonymized archive is provided to reviewers.
+anonymized archive is provided to reviewers. The wind-tunnel recordings are
+part of the public Causal Chambers datasets \citep{gamella2025chamber},
+released under the CC BY 4.0 licence.
 \fi
 
 \bibliographystyle{elsarticle-num}
