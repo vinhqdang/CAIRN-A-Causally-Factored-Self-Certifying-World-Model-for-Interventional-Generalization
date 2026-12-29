@@ -270,10 +270,45 @@ REPAIR = [("refit", "Gradient refit"), ("noedge", "No edge (shift, scale)"),
           ("select", "Selected on held-out data")]
 
 
+FAULTS = [("drive", r"Weak driver", r"$V\to i$"),
+          ("backemf", r"Back-EMF", r"$\omega\to i$"),
+          ("torque", r"Torque constant", r"$i\to\omega$"),
+          ("coupling", r"Heat from the other motor", r"$T'\to T$"),
+          ("heating", r"Winding resistance", r"$i\to T$"),
+          ("cooling", r"Failed fan", r"$\omega\to T$")]
+
+
+def motor(n=100):
+    R = {g: load(f"motorfault_{g}_seed*.json") for g in ("known", "learned")}
+
+    def cell(g, k, name=None):
+        return ms([np.mean([r[k] for r in o["attribution"] if r["n"] == n
+                            and (name is None or r["fault"] == name)])
+                   for o in R[g]])
+    rows = [" & ".join([lab, e] + [cell(g, k, f) for g in R for k in
+                                   ("cut", "linear", "ols")])
+            for f, lab, e in FAULTS]
+    rows += [r"\midrule", " & ".join(["All faults", ""] + [
+        cell(g, k) for g in R for k in ("cut", "linear", "ols")])]
+    write("motor.tex", "Two coupled DC motors: fraction of runs in which the "
+          f"faulty edge ranks first after ${n}$ samples "
+          f"({len(R['known'])} seeds, both motors in turn). The parents are "
+          "taken from the motor equations or learned from data. "
+          "``Re-est.'' is the re-estimated linear effect "
+          r"\citep{niggemann2026laplacediag}.", "tab:motor", "llcccccc",
+          r" & & \multicolumn{3}{c}{known graph} & "
+          r"\multicolumn{3}{c}{learned graph} \\" "\n"
+          r"\cmidrule(lr){3-5}\cmidrule(lr){6-8}" "\n"
+          "Fault & Edge" + " & CAIRN & Linear & Re-est." * 2, rows)
+
+
 def repair():
     rows, ns = [], (50, 100, 200, 400, 1000)
-    for i, (kind, lab) in enumerate(KINDS + [("robot", "HalfCheetah")]):
+    for i, (kind, lab) in enumerate(KINDS + [
+            ("known", "Two DC motors, known graph"),
+            ("robot", "HalfCheetah")]):
         runs = load("halfcheetah_seed*.json" if kind == "robot"
+                    else "motorfault_known_seed*.json" if kind == "known"
                     else f"edgefault_{kind}_seed*.json")
         R = [[a["repair"] for a in o["adapt"]] if kind == "robot"
              else o["repair"] for o in runs]
@@ -440,7 +475,7 @@ def tolerance():
 if __name__ == "__main__":
     failed = []
     for f in (tolerance, wind, cheetah, adaptation, attribution, repair,
-              discovery, wind_graph,               corruption, unknown):
+              motor, discovery, wind_graph, corruption, unknown):
         try:
             f()
             print("ok     ", f.__name__)
