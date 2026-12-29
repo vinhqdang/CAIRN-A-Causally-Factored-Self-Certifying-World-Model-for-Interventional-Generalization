@@ -87,3 +87,12 @@ def test_all_gates_run_in_one_process():
     assert set(o) == {"cctm", "watch", "watch_unweighted"}
     assert all(v.shape == (100, 2) and np.isfinite(v).all()
                for v in o.values())
+
+
+def test_rescaled_jumper_equals_the_published_one_and_stays_finite():
+    need("watch")
+    M = ac._watch_modules()[1]
+    p = np.random.default_rng(0).random(800) ** 1.5
+    want = np.log(M.composite_jumper_martingale(p, return_alarm=True)[1])
+    np.testing.assert_allclose(ac.composite_jumper(p), want, atol=1e-9)
+    assert np.isfinite(ac.composite_jumper(np.full(5000, 1e-3))).all()

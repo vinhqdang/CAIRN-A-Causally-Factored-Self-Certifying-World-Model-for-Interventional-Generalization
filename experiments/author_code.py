@@ -236,6 +236,22 @@ def ts_dci(normal, anomalous, L=1, sparsity=0.05, max_set=2, fast=True):
     return {"score": score, "roots": np.flatnonzero(np.isfinite(score))}
 
 
+def composite_jumper(p):
+    """Log wealth of the authors' composite_jumper_martingale.  The same
+    recursion, rescaled at each step, because theirs overflows on long
+    streams with a strong shift."""
+    J = np.array([1e-4, 1e-3, 1e-2, 0.1, 1.0])[:, None]
+    e = np.array([-1.0, 0.0, 1.0])
+    S, C, base, out = np.full((5, 3), 1 / 3), 1.0, 0.0, np.empty(len(p))
+    for t, v in enumerate(p):
+        S = ((1 - J) * S + J / 3 * C) * (1 + (v - 0.5) * e)
+        C = S.sum() / 5
+        base += np.log(C)
+        out[t] = base
+        S, C = S / C, 1.0
+    return out
+
+
 def _watch_modules():
     """Their modules import a data-set downloader that is not needed here."""
     sys.modules.setdefault("ucimlrepo", types.SimpleNamespace(
@@ -272,8 +288,7 @@ def watch(ref, stream, train_x, ref_x, stream_x, seed=0, sched=1000):
     out = {m: np.empty((T, k)) for m in ("watch", "watch_unweighted")}
 
     def wealth(p):
-        return np.log(M.composite_jumper_martingale(p[n:],
-                                                    return_alarm=True)[1])
+        return composite_jumper(p[n:])
 
     with open(os.devnull, "w") as f, contextlib.redirect_stdout(f):
         nn = NearestNeighbors(n_neighbors=1).fit(train_x)
