@@ -22,6 +22,12 @@ anytime-valid bound P(exists t: W_mix(t) >= 1/delta) <= delta under the null.
 
 With ``single=True`` there is only one component (weight 1, started at age 0).
 Its wealth is exactly the scalar ``EGate`` wealth.
+
+Composite null with a centre.  A gate may be given a per-node, per-payoff
+centre c (shape (d, 2)) and tolerance eps (scalar or shape (d, 2)).  The
+payoff is then g - c - eps * sign(lam), so the wealth is a supermartingale
+whenever |E[g_k | past] - c_k| <= eps_k.  This is how a nominal band is
+used: c is the healthy payoff mean and eps the band half-width.
 """
 
 from __future__ import annotations
@@ -58,6 +64,9 @@ class AgeMixtureGate:
         components are never dropped; no new component starts beyond the cap.
     single : keyword-only.  If True, use one component started at age 0 with
         weight 1 (the scalar e-gate).  Ignores ``max_components`` and ``grid``.
+    centre : keyword-only.  Payoff centre, scalar or per-node (d, 2) array.
+        Non-zero centres or array tolerances require |centre| + eps < 1
+        elementwise.  eps may also be a (d, 2) array.
     """
 
     def __init__(
@@ -69,13 +78,18 @@ class AgeMixtureGate:
         max_components: int | None = None,
         *,
         single: bool = False,
+        centre=0.0,
     ):
         if int(d) < 1:
             raise ValueError("d must be >= 1")
         if not 0.0 < float(delta) < 1.0:
             raise ValueError("delta must lie in (0, 1)")
-        if float(eps) < 0.0:
+        eps_arr = np.asarray(eps, dtype=float)
+        cen_arr = np.asarray(centre, dtype=float)
+        if np.any(eps_arr < 0.0):
             raise ValueError("eps must be non-negative")
+        if np.any(~np.isfinite(cen_arr)):
+            raise ValueError("centre must be finite")
         if int(grid) < 1:
             raise ValueError("grid must be >= 1")
         if max_components is not None and int(max_components) < 1:
@@ -83,8 +97,21 @@ class AgeMixtureGate:
 
         self.d = int(d)
         self.delta = float(delta)
-        self.eps = float(eps)
         self.grid = int(grid)
+        try:
+            self._eps = np.broadcast_to(eps_arr, (self.d, 2)).copy()
+            self._cent = np.broadcast_to(cen_arr, (self.d, 2)).copy()
+        except ValueError as exc:
+            raise ValueError("eps and centre must be scalars or broadcast to (d, 2)") from exc
+        self.eps = float(eps_arr) if eps_arr.ndim == 0 else eps_arr.copy()
+        self.centre = float(cen_arr) if cen_arr.ndim == 0 else cen_arr.copy()
+        if eps_arr.ndim > 0 or cen_arr.ndim > 0 or np.any(cen_arr != 0.0):
+            if not np.all(np.abs(self._cent) + self._eps < 1.0):
+                raise ValueError("require |centre| + eps < 1 elementwise")
+        # Payoff bounds: |g - c| <= 1 + |c| and eps shifts the bound (zero centre
+        # gives exactly the bounds -1 - eps, 1 + eps of the scalar gate).
+        self._lo = -1.0 - np.abs(self._cent) - self._eps
+        self._hi = 1.0 + np.abs(self._cent) + self._eps
         self.single = bool(single)
         if self.single:
             self.max_components = 1
@@ -181,9 +208,8 @@ class AgeMixtureGate:
 
         g = _bet_payoffs(u)  # (d, 2)
         lam = self._lam
-        eps = self.eps
         sign = np.sign(lam)
-        gg = np.clip(g[None] - eps * sign, -1.0 - eps, 1.0 + eps)
+        gg = np.clip((g - self._cent)[None] - self._eps[None] * sign, self._lo, self._hi)
         new_lw = np.minimum(self._lw + np.log1p(lam * gg), _LOG_WEALTH_CAP)
         grad = gg / (1.0 + lam * gg)
         new_gs = self._gs + grad * grad
@@ -219,7 +245,8 @@ def run_gate(U, kind: str = "mixture", **kw) -> dict:
     """Run a gate over a (T, d) array of PIT values.
 
     kind="mixture" uses the age mixture; kind="single" uses one component.
-    Extra keyword arguments go to AgeMixtureGate (delta, eps, grid, max_components).
+    Extra keyword arguments go to AgeMixtureGate (delta, eps, grid, max_components,
+    centre); eps and centre may be scalars or (d, 2) arrays.
     Returns dict(log_wealth (T, d), alarm_time (d,)).
     """
     if kind not in ("mixture", "single"):
