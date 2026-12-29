@@ -67,10 +67,19 @@ GROUPS = [("calibrated per episode, level 5\\%", [
     ("cctm_episode", CTM),
     ("watch_episode", WATCH),
     ("watch_unweighted_episode", "Conformal test martingale"),
+    ("cairn|exact_episode", r"CAIRN, one tolerance $\varepsilon_{n,\beta}$"),
     ("cusum_episode", r"CUSUM \citep{page1954continuous}")]),
+    ("one per mechanism, by the rule that sets the bands", [
+    ("cctm_margin", CTM + ", tolerance"),
+    ("cctm_gate", CTM + ", threshold"),
+    ("watch_gate", WATCH + ", threshold"),
+    ("watch_unweighted_gate", "Conformal test martingale, threshold"),
+    ("cairn|exact_gate", r"CAIRN, $\varepsilon_{n,\beta}$, threshold"),
+    ("cusum_gate", r"CUSUM \citep{page1954continuous}, threshold")]),
     ("set on nominal data", [
     ("cairn_band", "CAIRN, nominal bands"),
     ("cairn{}tuned", r"CAIRN, tuned $\varepsilon$"),
+    ("cctm_tuned", CTM + ", tuned tolerance"),
     ("cairn{}exact_nominal", r"CAIRN, $\varepsilon_{n,\beta}$, scaled"),
     ("cctm_nominal", CTM + ", scaled"),
     ("watch_nominal", WATCH + ", scaled"),
@@ -84,6 +93,8 @@ GROUPS = [("calibrated per episode, level 5\\%", [
 WIND = [("cairn_eps0.1", r"CAIRN, $\varepsilon=0.1$"),
         ("cairn_eps0.2", r"CAIRN, $\varepsilon=0.2$"),
         ("cairn_eps0.3", r"CAIRN, $\varepsilon=0.3$"),
+        ("cairn_eps0.4", r"CAIRN, $\varepsilon=0.4$"),
+        ("cairn_eps0.5", r"CAIRN, $\varepsilon=0.5$"),
         ("cairn_single", r"Single-start gate, $\varepsilon=0.3$"),
         ("dense_gates", r"Gates on full graph, $\varepsilon=0.3$")]
 OFFLINE = [("stable_rca", r"StableRCA \citep{lin2026stablerca} (offline)"),
@@ -239,6 +250,28 @@ def _attr(kind):
     return [o["attribution"] for o in load(f"edgefault_{kind}_seed*.json")]
 
 
+def chain_rows(ns):
+    """The first gate that alarms is diagnosed; a false or missing alarm and
+    a wrong mechanism count as failures at every sample size."""
+    runs = load("halfcheetah_seed*.json")
+    S = [[s["chain"] for s in o["streams"] if s["tgt"]] for o in runs
+         if "chain" in o["streams"][-1]]
+    if not S:
+        return []
+
+    def at(k, n):
+        # A stream that ends early is scored on all samples it has.
+        return [np.mean([next((r[k] for r in reversed(c["rows"])
+                               if r["n"] <= n), False) for c in s]) for s in S]
+    out = [r"\midrule", r"\multicolumn{5}{l}{\textbf{HalfCheetah, whole chain} "
+           rf"(all {sum(map(len, S))} faults, mechanism not given)}} \\"]
+    for k, l in (("cut", "CAIRN, learned edge effects"),
+                 ("linear", "Same evidence, linear inputs"),
+                 ("ols", r"Re-estimated linear effects \citep{niggemann2026laplacediag}")):
+        out.append(" & ".join([l] + [ms(at(k, n)) for n in ns]))
+    return out
+
+
 def attribution():
     rows, ns = [], (50, 100, 200, 400)
     for i, (kind, lab) in enumerate(KINDS + [("robot", "HalfCheetah")]):
@@ -258,6 +291,7 @@ def attribution():
                      ("cut_size", "\\quad edges in the set")):
             rows.append(" & ".join([l] + [ms(at(k, n)) for n in ns])
                         + (r" \\" if l.startswith("\\") else ""))
+    rows += chain_rows(ns)
     write("attribution.tex", "Which input edge of the alarming mechanism is "
           "at fault: fraction of faults for which the correct edge ranks "
           "first, against the number of samples used. The lower two rows of "
