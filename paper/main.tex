@@ -443,7 +443,7 @@ factored model, the tolerance null (Proposition~\ref{prop:validity}) is
 what lets the bets tolerate imperfect learned mechanisms, and the
 ablation that removes structure---a single e-gate over a monolithic
 model---detects none of the localized shifts on the synthetic benchmark and
-$56$ of the $153$ in the wind tunnel.
+$57$ of the $153$ in the wind tunnel.
 
 \section{The CAIRN world model}\label{sec:method}
 
@@ -1506,11 +1506,21 @@ difference. Scaled conditional CTM reaches $0.77$ and $0.76$, and the scaled
 unweighted martingale $0.75$ and $0.77$, slightly more than CAIRN. WATCH stays
 below, with $0.45$ and $0.65$, because its scaled threshold still gives many
 false alarms on the test streams. What remains is speed. The two
-accurate tests need between $920$ and $1{,}346$ steps to alarm, and CAIRN needs
-$226$ and $167$. A high threshold has to be reached by accumulated evidence,
+accurate tests need between $921$ and $1{,}342$ steps to alarm, and CAIRN needs
+$235$ and $170$. A high threshold has to be reached by accumulated evidence,
 while a tolerance removes the small persistent error from every step. When the
 thresholds are instead matched on the test streams with the help of labels, the
 picture is the same.
+
+The nominal bands do not help here. The device has one nominal stretch and no
+separate episodes. We take centres and spreads from the $2{,}400$ calibration
+transitions, cut into six blocks of $400$, and the width from the single stretch that also
+sets the tolerance, so nothing can be certified. With widths between $4$ and
+$12$ the $F_1$ is $0.56$ and $0.64$, below that of one tolerance, and the delay is
+longer. Six blocks give a poor estimate of the spread, and some bands become so wide
+that they hide a change. Bands should be used when whole nominal episodes are
+available, and one tolerance otherwise. We state this advice after having seen
+both results.
 
 CUSUM and the ensemble do not transfer. Thresholds that are quiet on the
 nominal stretch raise alarms in most gates on the test streams, although
@@ -1530,13 +1540,13 @@ the monitor on the PCMCI graph.
 
 Two of our own components help less here than in the simulations. The gate
 with a single start has a higher $F_1$ in one direction and an equal one in
-the other. The mixture is faster ($226$ against $314$ steps, and $167$
-against $237$), at the price of slightly more alarms on healthy gates. Gates
+the other. The mixture is faster ($235$ against $312$ steps, and $170$
+against $244$), at the price of slightly more alarms on healthy gates. Gates
 on the full graph reach nearly the same $F_1$ as those on the learned graph,
 with more healthy alarms ($0.14$ against $0.09$, and $0.23$ against $0.14$).
 Extra parents are thus not entirely free once a shift moves them outside the
 training range. The single gate on the monolithic model raises no false alarm
-but detects only $14$ of the $78$ shifts in one direction and $42$ of $75$ in
+but detects only $15$ of the $78$ shifts in one direction and $42$ of $75$ in
 the other, and it cannot name a variable.
 
 StableRCA, which is told when the change happened, ranks a shifted variable

@@ -67,8 +67,8 @@ HalfCheetah one rule, conformal calibration on whole healthy episodes, sets ever
 method. Conditional CTM and WATCH then reach 0.91 and 0.93, within the spread of our
 0.89, and need 354 and 444 steps where CAIRN needs 106. In the wind tunnel
 conditional CTM localizes slightly better than CAIRN with one tolerance (0.77 and
-0.76 against 0.73 and 0.74) but needs 1,286 and 1,100 steps where CAIRN needs 226
-and 167. The nominal bands work less well there, because only one healthy recording
+0.76 against 0.73 and 0.74) but needs 1,286 and 1,100 steps where CAIRN needs 235
+and 170. The nominal bands work less well there, because only one healthy recording
 exists, and the paper says so.
 
 In the wind tunnel the full chain is tested: the graph is learned, the gates

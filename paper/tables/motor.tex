@@ -1,0 +1,21 @@
+\begin{table}[t]
+\centering
+\caption{Two coupled DC motors: fraction of runs in which the faulty edge ranks first after $100$ samples (1 seeds, both motors in turn). The parents are taken from the motor equations or learned from data. ``Re-est.'' is the re-estimated linear effect \citep{niggemann2026laplacediag}.}\label{tab:motor}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccc}
+\toprule
+ & & \multicolumn{3}{c}{known graph} & \multicolumn{3}{c}{learned graph} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Fault & Edge & CAIRN & Linear & Re-est. & CAIRN & Linear & Re-est. \\
+\midrule
+Weak driver & $V\to i$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
+Back-EMF & $\omega\to i$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
+Torque constant & $i\to\omega$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
+Heat from the other motor & $T'\to T$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.00\pm0.00$ & $0.50\pm0.00$ & $0.50\pm0.00$ \\
+Winding resistance & $i\to T$ & $1.00\pm0.00$ & $0.50\pm0.00$ & $0.50\pm0.00$ & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.00\pm0.00$ \\
+Failed fan & $\omega\to T$ & $1.00\pm0.00$ & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.00\pm0.00$ \\
+\midrule
+All faults &  & $1.00\pm0.00$ & $0.75\pm0.00$ & $0.75\pm0.00$ & $0.50\pm0.00$ & $0.58\pm0.00$ & $0.58\pm0.00$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
