@@ -1435,7 +1435,7 @@ the same stretch.
 
 \paragraph{Results}
 Table~\ref{tab:wind} shows that the calibration of the mechanisms matters more
-for accuracy than the choice of the statistical test. With the exact tolerance
+for accuracy than the choice of the statistical test. With the exact tolerance (Table~\ref{tab:windmore})
 $\varepsilon_{n,\beta}$, which would suffice for perfect mechanisms, about
 half of the gates alarm on streams without any change. The learned
 mechanisms are not exactly valid on this device, and a test that is sharp
@@ -1453,7 +1453,7 @@ false alarms on the test streams. A high threshold has to be reached by accumula
 while a tolerance removes the small persistent error from every step.
 
 The advantage in speed belongs to the tolerance and not to our bets. To see this we gave conditional CTM a tolerance of the
-same kind, by widening the band in which its calibrated scores may lie. With a fixed tolerance of $0.15$ it reaches $0.71$ and $0.77$
+same kind, by widening the band in which its calibrated scores may lie. With a fixed tolerance of $0.15$ (Table~\ref{tab:windmore}) it reaches $0.71$ and $0.77$
 after about $260$ steps in both directions, close to CAIRN with $\varepsilon=0.3$ ($0.73$ and $0.74$ after $234$ and $170$ steps).
 Tuned by our rule on a grid up to $0.25$, it is slower than CAIRN in one direction with the same $F_1$ ($586$ steps, $0.71$). In the other direction no value of the
 grid keeps the nominal stretch quiet in two of three runs, and the largest one misses most shifts. A stretch with eleven gates is a coarse basis for this
@@ -1485,7 +1485,7 @@ wrong ones. On this device CAIRN is thus not the best way to learn the graph,
 and a missing edge is the more harmful error for localization. We have not run
 the monitor on the PCMCI graph.
 
-Two of our own components help less here than in the simulations. We compare them at $\varepsilon=0.3$. The gate
+Two of our own components help less here than in the simulations. We compare them at $\varepsilon=0.3$ (Table~\ref{tab:windmore}). The gate
 with a single start has a higher $F_1$ in one direction and an equal one in
 the other. The mixture is faster ($234$ against $314$ steps, and $170$
 against $244$), at the price of slightly more alarms on healthy gates. Gates
@@ -1546,13 +1546,13 @@ in the threshold, and that on this system the conformal test is the better carri
 With one tolerance for all
 mechanisms in place of the bands, the same calibration gives an $F_1$ of $0.79$ for $\varepsilon=0.2$ and $0.88$ for
 $\varepsilon_{n,\beta}$, with three to four times the delay. The chosen widths lie between $4$ and $12$. A
-fixed width of $2$ raises false alarms in half of the healthy episodes, and a width of $16$ misses
+fixed width of $2$ (Table~\ref{tab:cheetahmore}) raises false alarms in half of the healthy episodes, and a width of $16$ misses
 most faults. If only the individual gates are kept below $5\%$ on
-nominal episodes, as in the third group, the scaled sequential tests alarm in at
+nominal episodes, as in the first group of Table~\ref{tab:cheetahmore}, the scaled sequential tests alarm in at
 least half of the healthy episodes, since $17$ gates run in each; the tuned tolerance does so in $13\%$. With
 thresholds matched on the test streams no method exceeds an $F_1$ of $0.67$.
 
-The structure matters more here than in the wind tunnel. Without within-step edges
+The structure matters more here than in the wind tunnel (Table~\ref{tab:cheetahmore}). Without within-step edges
 the largest statistic belongs to the faulty joint in $67\%$ of the faults
 instead of $95\%$ at the same tolerance $\varepsilon=0.2$, because the fault reaches coupled joints within the same
 simulation step; with a full lagged graph the figure is below $50\%$. Neither
@@ -1818,6 +1818,14 @@ Unknown variables (Sec.~\ref{sec:unknownexp}) & 48 & $5\times10^{-4}$ & 2000/200
 \bottomrule
 \end{tabular}}
 \end{table}
+
+\section{Further detector settings}\label{app:detectors}
+
+Tables~\ref{tab:windmore} and~\ref{tab:cheetahmore} complete Tables~\ref{tab:wind} and~\ref{tab:cheetah}.
+
+\input{tables/wind_more}
+
+\input{tables/halfcheetah_more}
 
 \section{First-order benchmark with several regimes}\label{app:first}
 

@@ -104,13 +104,19 @@ OFFLINE = [("stable_rca", r"StableRCA \citep{lin2026stablerca} (offline)"),
            ("ts_dci", r"tsDCI \citep{ruer2026root} (offline)")]
 
 
-def detector_rows(runs, d, names, rca, sep, episodes=False):
+MAIN = ("calibrated per episode", "one per mechanism", "set on nominal data")
+
+
+def detector_rows(runs, d, names, rca, sep, episodes=False, main=True,
+                  first=MAIN):
     """``names`` holds the variants of CAIRN with a fixed tolerance.
     ``episodes`` adds the fraction of null episodes with any alarm."""
     rows, nc = [], 9 if episodes else 8
     groups = [(t, [(k.format(sep), lab) for k, lab in g])
               for t, g in GROUPS] + [("variants with a fixed tolerance",
                                       names)]
+    # The body of the paper shows ``first``, the appendix the other groups.
+    groups = [(t, g) for t, g in groups if t.startswith(first) == main]
     todo = [x for t, g in groups for x in [(None, t)] + g]
     det = runs[0]["streams"][0]["det"]
     todo = [x for i, x in enumerate(todo) if x[0] is not None or any(
@@ -138,7 +144,7 @@ def detector_rows(runs, d, names, rca, sep, episodes=False):
                              if not s["det"][k]["shifted"]]) for o in runs])]
                if episodes else [])
             + [ms([x["f1"] for x in b]), delay([x["delay"] for x in b])]))
-    for k, lab in OFFLINE:
+    for k, lab in OFFLINE if main else ():
         t = [np.mean([s[k]["top1"] for s in o["streams"]]) for o in rca]
         rows.append(" & ".join([lab, "--", ms(t)] + ["--"] * (nc - 3)))
     return rows
@@ -151,7 +157,7 @@ HEAD = (r" & \multicolumn{5}{c}{threshold as listed} & "
         r"& $F_1$ & delay")
 
 
-def wind():
+def wind(main=True):
     rows = []
     for src, title in (("multi", "trained on \\texttt{multi}, deployed on "
                         "\\texttt{single}"),
@@ -160,9 +166,15 @@ def wind():
         runs = load(f"wind_{src}_L1_seed*.json")
         rows += [r"\multicolumn{8}{l}{\textbf{" + title.capitalize()
                  + r"}} \\"] + detector_rows(
-                runs, 11, WIND, load(f"rca_wind_{src}_seed*.json"), "_")
+                runs, 11, WIND, load(f"rca_wind_{src}_seed*.json"), "_",
+                main=main)
         if src == "multi":
             rows.append(r"\midrule")
+    if not main:
+        write("wind_more.tex", "Wind tunnel: published thresholds and fixed "
+              "tolerances. Columns as in Table~\\ref{tab:wind}.",
+              "tab:windmore", "lccccccc", HEAD, rows)
+        return
     write("wind.tex", "Hidden parameter changes in the wind tunnel "
           f"({len(runs)} seeds per direction). Alarm columns give the fraction of "
           "gates that alarm on unshifted streams and the fraction of "
@@ -177,7 +189,7 @@ def wind():
           rows)
 
 
-def cheetah():
+def cheetah(main=True):
     runs = load("halfcheetah_seed*.json")
     names = []
     for m, lab in (("cairn", "CAIRN"),
@@ -190,14 +202,22 @@ def cheetah():
     head = HEAD.replace("{2-6}", "{2-7}").replace("{7-8}", "{8-9}") \
         .replace("{5}{c}", "{6}{c}") \
         .replace("& healthy alarms", "& healthy alarms & null episodes")
+    rows = detector_rows(runs, 17, names, load("rca_halfcheetah_seed*.json"),
+                         "|", True, main, MAIN[:2])
+    if not main:
+        write("halfcheetah_more.tex", "HalfCheetah: thresholds that control "
+              "each gate, published thresholds, and fixed tolerances. Columns "
+              "as in Table~\\ref{tab:cheetah}.", "tab:cheetahmore",
+              "lcccccccc", head, rows)
+        return
     write("halfcheetah.tex", f"Silent actuator faults on HalfCheetah "
           f"({len(runs)} seeds, twelve faults and six healthy episodes per "
           "seed). Columns as in Table~\\ref{tab:wind}; the additional column "
           "gives the fraction of healthy episodes in which any gate alarms. "
-          "In the first group one rule, conformal calibration on whole "
-          "nominal episodes, sets every method.", "tab:cheetah",
-          "lcccccccc", head, detector_rows(
-              runs, 17, names, load("rca_halfcheetah_seed*.json"), "|", True))
+          "One rule, conformal calibration on whole nominal episodes, "
+          "sets every method, with one number per method in the first group "
+          "and one per mechanism in the second.", "tab:cheetah",
+          "lcccccccc", head, rows)
 
 
 def adaptation():
@@ -511,7 +531,8 @@ def tolerance():
 
 if __name__ == "__main__":
     failed = []
-    for f in (tolerance, wind, cheetah, adaptation, attribution, repair,
+    for f in (tolerance, wind, lambda: wind(False), cheetah,
+              lambda: cheetah(False), adaptation, attribution, repair,
               motor, discovery, wind_graph, corruption, unknown):
         try:
             f()

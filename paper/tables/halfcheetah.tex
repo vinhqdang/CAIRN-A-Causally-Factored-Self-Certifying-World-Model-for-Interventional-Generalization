@@ -1,6 +1,6 @@
 \begin{table}[t]
 \centering
-\caption{Silent actuator faults on HalfCheetah (5 seeds, twelve faults and six healthy episodes per seed). Columns as in Table~\ref{tab:wind}; the additional column gives the fraction of healthy episodes in which any gate alarms. In the first group one rule, conformal calibration on whole nominal episodes, sets every method.}\label{tab:cheetah}
+\caption{Silent actuator faults on HalfCheetah (5 seeds, twelve faults and six healthy episodes per seed). Columns as in Table~\ref{tab:wind}; the additional column gives the fraction of healthy episodes in which any gate alarms. One rule, conformal calibration on whole nominal episodes, sets every method, with one number per method in the first group and one per mechanism in the second.}\label{tab:cheetah}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccccccc}
 \toprule
@@ -23,30 +23,6 @@ WATCH \citep{prinster2025watch}, threshold & $0.73\pm0.13$ & $0.87\pm0.10$ & $35
 Conformal test martingale, threshold & $0.80\pm0.17$ & $1.00\pm0.00$ & $116$ & $0.00\pm0.00$ & $0.05\pm0.05$ & $0.00\pm0.00$ & $0.43\pm0.12$ & $69$ \\
 CAIRN, $\varepsilon_{n,\beta}$, threshold & $0.79\pm0.12$ & $1.00\pm0.00$ & $143$ & $0.00\pm0.00$ & $0.05\pm0.04$ & $0.03\pm0.07$ & $0.42\pm0.08$ & $74$ \\
 CUSUM \citep{page1954continuous}, threshold & $0.85\pm0.08$ & $1.00\pm0.00$ & $99$ & $0.01\pm0.01$ & $0.02\pm0.01$ & $0.07\pm0.09$ & $0.51\pm0.05$ & $44$ \\
-\multicolumn{9}{l}{\quad\emph{Threshold or tolerance set on nominal data}} \\
-CAIRN, tuned $\varepsilon$ & $0.77\pm0.11$ & $0.95\pm0.05$ & $287$ & $0.01\pm0.02$ & $0.03\pm0.04$ & $0.13\pm0.22$ & $0.59\pm0.05$ & $204$ \\
-CAIRN, $\varepsilon_{n,\beta}$, scaled & $0.52\pm0.04$ & $0.97\pm0.05$ & $209$ & $0.05\pm0.01$ & $0.12\pm0.03$ & $0.60\pm0.22$ & $0.51\pm0.06$ & $172$ \\
-Conditional CTM \citep{shaer2026testing}, scaled & $0.57\pm0.06$ & $0.97\pm0.05$ & $157$ & $0.04\pm0.02$ & $0.11\pm0.03$ & $0.50\pm0.26$ & $0.54\pm0.10$ & $129$ \\
-WATCH \citep{prinster2025watch}, scaled & $0.57\pm0.09$ & $1.00\pm0.00$ & $194$ & $0.05\pm0.02$ & $0.11\pm0.03$ & $0.57\pm0.15$ & $0.56\pm0.10$ & $184$ \\
-Conformal test martingale, scaled & $0.54\pm0.04$ & $0.97\pm0.05$ & $190$ & $0.05\pm0.01$ & $0.12\pm0.02$ & $0.57\pm0.19$ & $0.51\pm0.11$ & $140$ \\
-CUSUM \citep{page1954continuous} & $0.57\pm0.07$ & $1.00\pm0.00$ & $44$ & $0.05\pm0.06$ & $0.11\pm0.04$ & $0.53\pm0.43$ & $0.54\pm0.11$ & $44$ \\
-\multicolumn{9}{l}{\quad\emph{Threshold or tolerance as published}} \\
-CAIRN, $\varepsilon=\varepsilon_{n,\beta}$ & $0.23\pm0.05$ & $0.97\pm0.05$ & $60$ & $0.26\pm0.04$ & $0.38\pm0.06$ & $1.00\pm0.00$ & $0.51\pm0.06$ & $172$ \\
-Conditional CTM \citep{shaer2026testing} & $0.29\pm0.04$ & $0.97\pm0.05$ & $78$ & $0.16\pm0.02$ & $0.27\pm0.04$ & $0.93\pm0.09$ & $0.54\pm0.10$ & $129$ \\
-WATCH \citep{prinster2025watch} & $0.11\pm0.02$ & $1.00\pm0.00$ & $95$ & $0.52\pm0.07$ & $0.62\pm0.04$ & $1.00\pm0.00$ & $0.56\pm0.10$ & $184$ \\
-Conformal test martingale & $0.20\pm0.02$ & $0.97\pm0.05$ & $64$ & $0.30\pm0.04$ & $0.43\pm0.05$ & $1.00\pm0.00$ & $0.51\pm0.11$ & $140$ \\
-\multicolumn{9}{l}{\quad\emph{Variants with a fixed tolerance}} \\
-CAIRN, $\varepsilon=0.1$ & $0.58\pm0.04$ & $0.97\pm0.05$ & $108$ & $0.06\pm0.02$ & $0.09\pm0.01$ & $0.60\pm0.15$ & $0.60\pm0.07$ & $115$ \\
-CAIRN, $\varepsilon=0.2$ & $0.85\pm0.11$ & $0.95\pm0.05$ & $287$ & $0.00\pm0.00$ & $0.01\pm0.01$ & $0.03\pm0.07$ & $0.61\pm0.04$ & $204$ \\
-CAIRN, $\varepsilon=0.3$ & $0.13\pm0.05$ & $0.42\pm0.19$ & missed & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.12\pm0.05$ & missed \\
-CAIRN, lagged edges only, $\varepsilon=0.1$ & $0.63\pm0.02$ & $0.67\pm0.10$ & $108$ & $0.00\pm0.00$ & $0.05\pm0.01$ & $0.00\pm0.00$ & $0.50\pm0.05$ & $88$ \\
-CAIRN, lagged edges only, $\varepsilon=0.2$ & $0.61\pm0.08$ & $0.67\pm0.08$ & $296$ & $0.00\pm0.00$ & $0.04\pm0.00$ & $0.00\pm0.00$ & $0.48\pm0.08$ & $201$ \\
-Gates on full lagged graph, $\varepsilon=0.1$ & $0.64\pm0.03$ & $0.42\pm0.06$ & $112$ & $0.00\pm0.00$ & $0.05\pm0.01$ & $0.03\pm0.07$ & $0.51\pm0.05$ & $90$ \\
-Gates on full lagged graph, $\varepsilon=0.2$ & $0.58\pm0.08$ & $0.48\pm0.11$ & $292$ & $0.00\pm0.00$ & $0.04\pm0.00$ & $0.00\pm0.00$ & $0.47\pm0.10$ & $222$ \\
-CAIRN, bands of fixed width 2 & $0.48\pm0.10$ & $0.98\pm0.04$ & $66$ & $0.08\pm0.05$ & $0.18\pm0.08$ & $0.47\pm0.25$ & $0.48\pm0.08$ & $80$ \\
-CAIRN, bands of fixed width 4 & $0.78\pm0.16$ & $1.00\pm0.00$ & $82$ & $0.01\pm0.03$ & $0.05\pm0.05$ & $0.13\pm0.30$ & $0.58\pm0.11$ & $64$ \\
-CAIRN, bands of fixed width 8 & $0.98\pm0.04$ & $1.00\pm0.00$ & $158$ & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.62\pm0.06$ & $113$ \\
-CAIRN, bands of fixed width 16 & $0.40\pm0.14$ & $0.62\pm0.05$ & missed & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.31\pm0.06$ & missed \\
 StableRCA \citep{lin2026stablerca} (offline) & -- & $0.25\pm0.18$ & -- & -- & -- & -- & -- & -- \\
 tsDCI \citep{ruer2026root} (offline) & -- & $0.13\pm0.07$ & -- & -- & -- & -- & -- & -- \\
 \bottomrule
