@@ -203,11 +203,12 @@ a sparse-mechanism-shift invariance penalty, and a differentiable rollout
 calibration term (Section~\ref{sec:method}). Second, we develop the
 e-gate: a composite betting e-process over probability-integral-transform
 residuals with Online Newton Step bet sizing, a conformal recalibration
-step that restores finite-sample validity under learned quantile heads,
-and a \emph{tolerance null} that keeps Ville's guarantee exact in the
-presence of irreducible approximation error; we prove time-uniform
-false-alarm control, bound detection delay, and give conditions under
-which alarms localize to the truly shifted mechanisms
+step whose finite-sample error is quantified,
+and a \emph{tolerance null} whose size we tie to the number of calibration
+samples; we prove time-uniform false-alarm control over an unbounded
+deployment without restarts, bound the detection delay for changes that
+arrive late, and show which errors of the learned graph damage
+localization (missing parents) and which do not (extra parents)
 (Section~\ref{sec:egate}). Third, we show how the gate's wealth acts
 inside the model: evidence-weighted mechanism mixtures, uncertainty
 inflation, and online structure repair, together with risk-sensitive
@@ -496,20 +497,19 @@ $u$ and updates its wealth by \eqref{eq:wealth}.}
 \label{fig:pipeline}
 \end{figure}
 
-Two practical refinements make the guarantee hold for \emph{learned}
-mechanisms rather than only for ideal ones. First, before deployment the
-raw PIT values are passed through a conformal recalibration map fitted on
-held-out data---the randomized empirical distribution function of
-calibration PITs---which makes the deployed PITs exactly uniform under
-exchangeability with the calibration set regardless of quantile-head
-bias; the same sliding-holdout recalibration runs periodically during
-deployment for gate-quiet mechanisms. Second, the tolerance
-$\varepsilon>0$ in \eqref{eq:wealth} converts the null from exact
-uniformity to the composite null ``approximately valid'', which is the
-operationally correct null when mechanisms carry irreducible
-approximation error: a learned model that is wrong by a hair should not
-be flagged as broken, while a mechanism whose physics changed produces
-payoffs far outside the tolerance and is caught within tens of steps.
+Two refinements carry the guarantee over to \emph{learned} mechanisms.
+First, before deployment the raw PIT values are passed through a
+recalibration map fitted on $n$ held-out transitions: a raw value $u$ is
+replaced by its randomized rank $(\#\{\text{calibration PITs}<u\}+R)/(n+1)$
+with $R\sim\mathrm{Unif}(0,1)$. Averaged over the calibration draw this
+rank is exactly uniform. A deployed gate, however, reuses one fixed
+calibration set for its whole life, and conditionally on that set the rank
+is only uniform up to an error of order $n^{-1/2}$. Second, therefore, the
+tolerance $\varepsilon>0$ in \eqref{eq:wealth} replaces the null of exact
+uniformity by the composite null ``approximately valid''.
+Proposition~\ref{prop:validity} gives the guarantee for a given tolerance,
+and Proposition~\ref{prop:calib} states how large the tolerance must be for
+a given calibration size.
 
 \begin{proposition}[Anytime-valid false-alarm control]
 \label{prop:validity}
@@ -540,6 +540,47 @@ $\Pr(\sup_t W_t\ge 1/\delta)\le\delta$. The average of the two payoffs'
 wealth processes is again a nonnegative supermartingale with initial
 value one, so the composite gate inherits the same bound.
 \end{proof}
+
+\begin{proposition}[Tolerance required by finite calibration]
+\label{prop:calib}
+Let the raw PIT of a mechanism have continuous conditional distribution
+function $H_t$ given $\mathcal{F}_{t-1}$, let the $n$ calibration PITs be
+independent with continuous distribution function $H$, independent of the
+deployment stream, and suppose $\sup_x\lvert H_t(x)-H(x)\rvert\le\eta$ for
+all $t$. For $\beta\in(0,1)$ set
+\[
+\rho_n=\sqrt{\frac{\log(2/\beta)}{2n}}+\frac{1}{n+1}+\eta .
+\]
+Then, with probability at least $1-\beta$ over the calibration set, the
+recalibrated PITs satisfy
+$\lvert\E[g_1\mid\mathcal{F}_{t-1}]\rvert\le2\rho_n$ and
+$\lvert\E[g_2\mid\mathcal{F}_{t-1}]\rvert\le3\rho_n$ for all $t$. A gate with
+$\varepsilon\ge3\rho_n$ therefore alarms on a valid mechanism with
+probability at most $\delta+\beta$ over its entire lifetime.
+\end{proposition}
+
+\begin{proof}
+Let $\hat H$ be the empirical distribution function of the calibration
+PITs. By the Dvoretzky--Kiefer--Wolfowitz inequality with Massart's
+constant \citep{massart1990tight},
+$\sup_x\lvert\hat H(x)-H(x)\rvert\le\sqrt{\log(2/\beta)/(2n)}$ with
+probability at least $1-\beta$. Work on this event. The recalibrated value
+is $v=(n\hat H(u)+R)/(n+1)$, so $\lvert v-\hat H(u)\rvert\le1/(n+1)$, and
+hence $\lvert v-H_t(u)\rvert\le\rho_n$. Conditionally on
+$\mathcal{F}_{t-1}$ the variable $H_t(u)$ is uniform, so the conditional
+distribution function $F_v$ of $v$ satisfies
+$\sup_x\lvert F_v(x)-x\rvert\le\rho_n$. Integration by parts gives
+$\lvert\E g(v)-\int_0^1g\rvert\le\rho_n\,\mathrm{TV}(g)$, where
+$\mathrm{TV}(g_1)=2$ and $\mathrm{TV}(g_2)=3$ are total variations on
+$[0,1]$. Proposition~\ref{prop:validity} and a union bound over the
+calibration event finish the proof.
+\end{proof}
+
+The term $\eta$ collects everything that recalibration cannot repair: a
+mechanism that is right on average but wrong in parts of its input space
+has $\eta>0$ however large $n$ is. For $\eta=0$ and $\beta=0.05$, the
+tolerance $\varepsilon=0.3$ used in Section~\ref{sec:rq2} requires roughly
+$200$ calibration transitions, and $\varepsilon=0.1$ roughly $1{,}700$.
 
 \begin{proposition}[Detection delay]\label{prop:delay}
 Suppose that after an unannounced change the payoffs are independent and
@@ -577,45 +618,118 @@ $\log W_t(\text{ONS})\ge\log W_t(\lambda^\ast)-O(\log t)$
 \citep{hazan2007logarithmic}, which does not affect the leading term.
 \end{proof}
 
-\begin{proposition}[Localization]\label{prop:local}
-Consider a shift confined to a mechanism subset $S$, and suppose that for
-every $i\notin S$ the stated predictive distribution of mechanism $i$
-remains within the betting tolerance, in the sense that
-$\bigl|\E[g_k(u^i_t)\mid\mathcal{F}_{t-1}]\bigr|\le\varepsilon$ for both
-payoffs and all $t$. Then every gate outside $S$ alarms with probability
-at most $\delta$ over the entire deployment, while every gate $i\in S$
-whose post-change payoff mean exceeds the tolerance by
-$\Delta_i=\lvert\mu_i\rvert-\varepsilon>0$ alarms within
-$(1+o(1))\,4(1+\varepsilon)^2\log(1/\delta)/\Delta_i^2$ steps. Family-wise
-control over the $d-\lvert S\rvert$ healthy gates holds at level
-$(d-\lvert S\rvert)\delta$ by the union bound, or at level $\delta$ by
-merging the per-gate e-values by averaging.
+Proposition~\ref{prop:delay} describes a gate whose change happens at its
+first step. In a long deployment the change comes late, and a single wealth
+process is then slow: its bet has settled near zero, its Newton step has
+shrunk as $1/t$, and any wealth lost while the mechanism was healthy must
+first be won back. Restarting the gate periodically removes the inertia but
+also the lifetime guarantee, because every restart spends a fresh $\delta$.
+We avoid the trade-off with a mixture over starting times, in the spirit of
+e-detectors \citep{shin2023edetectors}. Let $W^{(j)}$ be a copy of
+\eqref{eq:wealth} that stays at one until step $(j-1)G$ and bets from then
+on, let $\pi_j=1/(j(j+1))$, and define
+\begin{equation}\label{eq:mixgate}
+\bar W_t=\sum_{j\ge1}\pi_j\,W^{(j)}_t .
+\end{equation}
+
+\begin{proposition}[Age-mixture gate]\label{prop:mix}
+Under the conditions of Proposition~\ref{prop:validity},
+$\Pr(\exists t:\bar W_t\ge1/\delta)\le\delta$ over an unbounded deployment
+with no restarts. If the change occurs after step $\nu$ and the later
+payoffs satisfy the conditions of Proposition~\ref{prop:delay}, the alarm
+follows the change by at most
+\[
+G+(1+o(1))\,\frac{\log(1/\delta)+2\log(\nu/G+3)}{r}
+\]
+steps, where $o(1)$ is taken as the numerator grows.
 \end{proposition}
 
 \begin{proof}
-The monitoring inputs of gate $i$ are functions of the \emph{realized}
-transition $(z_t,a_t,z^i_{t+1})$ only: predictions are conditioned on the
-observed state, never on imagined values. A shift of the mechanisms in
-$S$ changes the law of $z^j_{t+1}$ for $j\in S$ and, through the state,
-the distribution of \emph{inputs} visited by other mechanisms; but the
-conditional law of $z^i_{t+1}$ given $(z_t,a_t)$ for $i\notin S$ is
-unchanged, and by hypothesis the stated distribution remains within
-tolerance on the visited inputs. Proposition~\ref{prop:validity} then
-applies to each healthy gate separately, giving the per-gate bound; the
-union bound and the fact that an average of e-values is an e-value give
-the two family-wise statements. The delay claim is
-Proposition~\ref{prop:delay} applied to each $i\in S$.
+Each $W^{(j)}$ is a nonnegative supermartingale with initial value one and
+$\sum_j\pi_j=1$, so $\bar W$ is a nonnegative supermartingale with initial
+value one by monotone convergence, and Ville's inequality applies. Let $j$
+index the first copy that starts at or after $\nu$. It starts within $G$
+steps of the change, and $j\le\nu/G+2$. Since
+$\bar W_t\ge\pi_jW^{(j)}_t$, the mixture has alarmed once
+$\log W^{(j)}_t\ge\log(1/\delta)+\log(1/\pi_j)$, where
+$\log(1/\pi_j)\le2\log(j+1)$. All payoffs seen by this copy are
+post-change, so Proposition~\ref{prop:delay} gives the stated time.
 \end{proof}
 
+The price of not knowing when the change will come is thus logarithmic in
+the age of the deployment.
+
+The next result connects the gates to the learned graph. It says which
+errors of structure learning damage localization and which do not. Write
+$X^i_t$ for the vector of true direct causes of $z^i_{t+1}$ (state
+variables at any modelled lag, contemporaneous parents, and actions), and
+$\hat X^i_t$ for the inputs that the learned masks admit.
+
+\begin{proposition}[Localization with a learned graph]\label{prop:local}
+Let the environment be causally sufficient, let a shift replace the
+mechanisms in a set $S$ only, and let $i\notin S$. Suppose that
+$\hat X^i_t$ contains no contemporaneous descendant of $z^i_{t+1}$ and that
+the stated distribution of mechanism $i$ was within sup-distance $\eta/2$ of
+the conditional law of $z^i_{t+1}$ given $\hat X^i_t$ before the shift, at
+all inputs visited after it.
+\begin{enumerate}
+\item \emph{Extra parents are harmless.} If $\hat X^i_t\supseteq X^i_t$, the
+conditional law of $z^i_{t+1}$ given $\hat X^i_t$ is the same before and
+after the shift, so with $\varepsilon\ge3\rho_n$ gate $i$ alarms with
+probability at most $\delta+\beta$ over the entire deployment.
+\item \emph{Missing parents leak.} If the learned inputs omit a set $U$ of
+true causes, this conditional law can move by up to
+\[
+\kappa_i=\sup_{\hat x}\,
+\mathrm{d}_{\mathrm{TV}}\bigl(P^{\mathrm{post}}(U\mid\hat X^i_t=\hat x),\,
+P^{\mathrm{pre}}(U\mid\hat X^i_t=\hat x)\bigr),
+\]
+and the guarantee of part 1 holds with $\varepsilon\ge3(\rho_n+\kappa_i)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Predictions are conditioned on the realized inputs, never on imagined ones.
+By the causal Markov property $z^i_{t+1}$ is independent of its other
+non-descendants given $X^i_t$, and $\hat X^i_t$ contains only
+non-descendants, so in part 1 the law of $z^i_{t+1}$ given $\hat X^i_t$ is
+the mechanism $p_i(\cdot\mid X^i_t)$ itself, which the shift leaves
+unchanged. Its raw PIT therefore has a conditional distribution function
+within $\eta/2$ of uniform, during calibration and after the shift alike, so
+$\sup_x\lvert H_t(x)-H(x)\rvert\le\eta$ and Proposition~\ref{prop:calib}
+applies. In part 2 the
+conditional law is
+$\int p_i(\cdot\mid\hat x,u)\,\mathrm{d}P(u\mid\hat x)$ with the same
+integrand before and after the shift. Two mixtures of the same family
+differ in total variation, hence in sup-distance, by at most the total
+variation between their mixing laws, which is at most $\kappa_i$. Adding
+$\kappa_i$ to $\eta$ in Proposition~\ref{prop:calib} gives the claim.
+\end{proof}
+
+The proposition also shows where contemporaneous edges enter. If $z^j$
+drives $z^i$ within one step and the model omits that edge, a shift of
+mechanism $j$ changes the law of the omitted cause, and gate $i$ may alarm
+although mechanism $i$ is intact.
+
+\begin{remark}[Which set of gates to report]\label{rem:fwer}
+Each gate controls its own error at level $\delta$. With $d$ gates, the
+probability that any healthy gate alarms is at most
+$(d-\lvert S\rvert)(\delta+\beta)$, and raising the threshold to $d/\delta$
+restores family-wise level $\delta$ up to the calibration term. Averaging
+the $d$ wealths is also a valid e-process, but it tests only the global
+null that no mechanism has shifted and says nothing about which gates to
+name. When a list of suspects is wanted at a data-dependent stopping time,
+the e-BH procedure \citep{wang2022false} applied to the wealths controls the
+false discovery rate under arbitrary dependence between gates, which is
+needed here because all gates observe the same trajectory.
+\end{remark}
+
 \begin{remark}
-The hypothesis of Proposition~\ref{prop:local} is exactly where honest
-caveats live: a healthy mechanism can leave its tolerance when the
-shifted state distribution drives it into input regions where its
-approximation error is larger than $\varepsilon$. Empirically
-(Section~\ref{sec:rq2}) this collateral effect is rare and mild, and the
-periodic recalibration of gate-quiet mechanisms absorbs slow drifts of
-this kind, at the documented price that sub-tolerance drifts are
-absorbed rather than flagged.
+Part 1 requires the stated distribution to be accurate at inputs visited
+\emph{after} the shift. A healthy mechanism can violate this when a shift
+elsewhere drives its inputs into regions that training did not cover. This
+extrapolation error is a real source of false alarms, and no recalibration
+on pre-shift data removes it.
 \end{remark}
 
 \subsection{Training objective}\label{sec:training}
