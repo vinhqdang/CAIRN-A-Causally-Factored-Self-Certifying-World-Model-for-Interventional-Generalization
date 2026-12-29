@@ -1171,10 +1171,10 @@ at step $300$. Differences in localization are therefore due to the graph.
 
 Hyperparameters of all methods were chosen on three separate seeds by the
 mean of the edge $F_1$ scores, and are fixed for the ten reported seeds. We
-use the \texttt{tigramite} package for PCMCI. No public code was available to
-us for SC3D, the Gumbel--Sinkhorn SVAR, and the transformer method, and we
-implemented them from their papers; the differences are listed in the
-repository.
+use the \texttt{tigramite} package for PCMCI. We found no public
+code for the Gumbel--Sinkhorn SVAR and the transformer method, and the
+repository given for SC3D could no longer be reached. We implemented these
+three from their papers; the differences are listed in the repository.
 
 %RESULTS-DISCOVERY
 
@@ -1205,7 +1205,7 @@ variables. For tsDCI we use the authors' published code. Its search over conditi
 sets is exponential in the number of lagged variables, so we allow sets of at
 most two variables and the full set. Its output is an unordered set of root
 causes, which we order by the strength of the evidence for a changed
-coefficient. StableRCA is implemented from the
+coefficient. StableRCA is implemented from its
 paper. For WATCH we use the authors' code with the settings of their tabular
 experiments: a martingale on the covariates decides when weighting starts, and
 from then on the calibration set stays fixed. The unweighted conformal test

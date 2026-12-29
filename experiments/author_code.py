@@ -7,7 +7,7 @@ folder that holds them:
     git clone https://github.com/shaersh/cctm            (commit a9feb79)
     git clone https://github.com/DMIRLAB-Group/idol      (commit 1a997f0)
     git clone https://github.com/CIPHOD/pyCIPHOD
-    WATCH code, the repository linked from arXiv:2505.04608, as ``watch``
+    git clone https://github.com/aaronhan223/watch
 
 ``conditional_ctm`` is Shaer et al. (arXiv:2602.13848), ``IDOL`` is Li et al.
 (ICLR 2025), ``ts_dci`` is Ruer et al. (arXiv:2608.21117), and ``watch`` is
