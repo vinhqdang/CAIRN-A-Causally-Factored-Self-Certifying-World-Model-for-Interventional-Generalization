@@ -61,6 +61,7 @@ def write(name, caption, label, cols, head, rows, star=False):
 ONLINE = [("cairn_eps0.1", r"CAIRN, $\varepsilon=0.1$"),
           ("cairn_eps0.2", r"CAIRN, $\varepsilon=0.2$"),
           ("cairn_eps0.3", r"CAIRN, $\varepsilon=0.3$"),
+          ("cairn_tuned", r"CAIRN, tuned $\varepsilon$"),
           ("cairn_exact", r"CAIRN, $\varepsilon=\varepsilon_{n,\beta}$"),
           ("cairn_single", r"CAIRN, single-start gate"),
           ("dense_gates", "Gates on full graph"),
@@ -131,6 +132,7 @@ def cheetah():
         names += [(f"{m}|{e}", lab + rf", $\varepsilon={e}$")
                   for e in (0.1, 0.2, 0.3)]
         if m == "cairn":
+            names.append(("cairn|tuned", r"CAIRN, tuned $\varepsilon$"))
             names.append(("cairn|exact",
                           r"CAIRN, $\varepsilon=\varepsilon_{n,\beta}$"))
     names += [x for x in ONLINE

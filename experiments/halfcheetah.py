@@ -21,7 +21,7 @@ from cairn.envs import mujoco_fault as H
 from cairn.monitor import Monitor
 from cairn.quantile import MEDIAN_IDX
 from cairn.temporal import TemporalCairn, _pinball_per_node, make_windows
-from cairn.tolerance import payoff_tolerance
+from cairn.tolerance import payoff_tolerance, tune_tolerance
 from experiments.recent_monitors import gate_paths
 from experiments.scoring import aggregate, matched_scale, score
 
@@ -122,6 +122,13 @@ def run(seed, steps):
         P["cusum"] = cus(e) / np.maximum(h, 1.0)
         paths.append(P)
         out["streams"].append(rec)
+    # Tolerance chosen on the episodes that also set the CUSUM thresholds.
+    tw = [make_windows([e], 1) for e in tu]
+    out["eps_tuned"] = tune_tolerance(lambda eps: float(np.mean(
+        [cal["cairn"].gate(w, eps, DELTA)["alarm_time"] >= 0 for w in tw])),
+        EPSS)
+    for P in paths:
+        P["cairn|tuned"] = P[f"cairn|{out['eps_tuned']}"]
     null = [P for P, r in zip(paths, out["streams"]) if not r["tgt"]]
     out["scale"] = {k: matched_scale([P[k] for P in null]) for k in paths[0]}
     for P, rec in zip(paths, out["streams"]):

@@ -27,3 +27,10 @@ def test_tolerance_matches_the_normal_limit_of_the_location_payoff():
     n = 2000
     lim = 1.96 * math.sqrt(1 / 3 / n)
     assert lim * 0.97 < payoff_tolerance(n) < lim * 1.15
+
+
+def test_tuned_tolerance_is_the_smallest_quiet_one():
+    from cairn.tolerance import tune_tolerance
+    f = {0.1: 0.3, 0.2: 0.04, 0.3: 0.0}
+    assert tune_tolerance(f.get) == 0.2
+    assert tune_tolerance(lambda e: 1.0) == 0.3

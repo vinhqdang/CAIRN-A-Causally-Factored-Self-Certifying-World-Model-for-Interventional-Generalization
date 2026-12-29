@@ -25,7 +25,7 @@ from cairn.egate_mixture import run_gate
 from cairn.envs import wind_tunnel as W
 from cairn.quantile import MEDIAN_IDX
 from cairn.temporal import (TemporalCairn, _pinball_per_node, make_windows)
-from cairn.tolerance import payoff_tolerance
+from cairn.tolerance import payoff_tolerance, tune_tolerance
 from experiments.recent_monitors import gate_paths
 from experiments.scoring import aggregate, matched_scale, score
 
@@ -188,6 +188,12 @@ def run(src, seed, L, steps):
             restore(ens[0], old_d)
             rec["adapt"] = ad
         streams.append(rec)
+    # Tolerance chosen on the stretch that also sets the baselines' thresholds.
+    ut = U(m, Cm, tune)
+    out["eps_tuned"] = tune_tolerance(lambda eps: float(np.mean(
+        run_gate(ut, "mixture", delta=DELTA, eps=eps)["alarm_time"] >= 0)))
+    for P in paths:
+        P["cairn_tuned"] = P[f"cairn_eps{out['eps_tuned']}"]
     null = [P for P, r in zip(paths, streams) if not r["targets"]]
     out["scale"] = {k: matched_scale([P[k] for P in null]) for k in paths[0]}
     for P, r in zip(paths, streams):

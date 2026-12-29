@@ -22,6 +22,17 @@ _G = (lambda u: u * u - u,
       lambda u: 2 * (u - 0.5) ** 3 - 0.5 * u + 0.25)
 
 
+def tune_tolerance(alarm_fraction, grid=(0.1, 0.2, 0.3), delta=0.05):
+    """Smallest tolerance whose gates alarm on at most a fraction ``delta``
+    of a nominal stretch that is used neither for calibration nor for
+    testing; the largest one if none does.  ``alarm_fraction`` maps a
+    tolerance to that fraction."""
+    for eps in sorted(grid):
+        if alarm_fraction(eps) <= delta:
+            return eps
+    return max(grid)
+
+
 def payoff_bias(cal_uniform):
     """b_g for both payoffs; cal_uniform (reps, n) -> (reps, 2)."""
     U = np.sort(np.atleast_2d(cal_uniform), axis=1)

@@ -40,12 +40,22 @@ def streams(data, seed):
             return X.H.rollout(1000, seed=100_000 * (seed + 1) + k, **kw)
 
         normal = [ep(200 + k) for k in range(5)]
+        # Positions integrate the velocities within the same step.  The model
+        # is told that order; these methods get the velocities alone, which
+        # is easier for them than all 17 variables.
+        vel = np.setdiff1d(np.arange(len(X.H.STATE)), X.DIFF)
+
+        def keep(e):
+            return {"z": e["z"][:, vel], "a": e["a"],
+                    "do_mask": e["do_mask"][:, vel]}
+
         for f in range(6):
             for r in range(2):
                 e = ep(500 + 10 * f + r, fault=f, gain=0.3, start=X.PRE)
-                yield normal, {q: v[X.PRE:] for q, v in e.items()
-                               if q in ("z", "a", "do_mask")}, \
-                    [X.H.VEL[f]], X.DIFF
+                post = {q: v[X.PRE:] for q, v in e.items()
+                        if q in ("z", "a", "do_mask")}
+                yield [keep(n) for n in normal], keep(post), \
+                    [int(np.flatnonzero(vel == X.H.VEL[f])[0])], []
         return
     from experiments import wind_tunnel as X
     test = X.W.load({"wind_single": "multi", "wind_multi": "single"}[data])
