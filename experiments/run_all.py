@@ -734,7 +734,7 @@ def main():
     if args.smoke:
         SMOKE = True
         args.steps = min(args.steps, 200)
-    torch.set_num_threads(4)
+    torch.set_num_threads(1)
 
     t0 = time.time()
     env, regimes = build_env(args.seed)
