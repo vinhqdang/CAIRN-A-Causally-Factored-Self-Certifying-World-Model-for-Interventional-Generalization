@@ -53,13 +53,14 @@ def conditional_ctm(ref, stream, ci_delta=0.1, D=0.5, C=0.05, smooth=1e-6):
 
 
 class IDOL(PCABaseline):
-    """Authors' IDOL module, trained on windows of five steps as in their
-    data.  It has no input for actions, so with ``actions=True`` the action
+    """Authors' IDOL module, trained on windows of six steps as in their
+    data. The number of epochs is chosen on held-out seeds, because our
+    training set is far smaller than theirs.  It has no input for actions, so with ``actions=True`` the action
     is appended to the observation and the latent state, and the latents
     that match the actions are dropped after training."""
 
     def __init__(self, epochs=30, lr=1e-3, beta=3e-3, gamma=1e-2, theta=1e-4,
-                 hidden=128, length=5, batch=64, actions=True, seed=0):
+                 hidden=128, length=6, batch=64, actions=True, seed=0):
         super().__init__(seed=seed)
         self.cfg = dict(lr=lr, beta=beta, gamma=gamma, theta=theta,
                         hidden_dim=hidden)

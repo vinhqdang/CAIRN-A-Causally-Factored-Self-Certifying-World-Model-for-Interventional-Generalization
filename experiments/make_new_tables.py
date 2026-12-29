@@ -111,7 +111,7 @@ def wind():
         if src == "multi":
             rows.append(r"\midrule")
     write("wind.tex", "Hidden parameter changes in the wind tunnel "
-          "(three seeds per direction). Alarm columns give the fraction of "
+          f"({len(runs)} seeds per direction). Alarm columns give the fraction of "
           "gates that alarm on unshifted streams and the fraction of "
           "unshifted gates that alarm on all streams. The delay is the "
           "median over seeds of the median delay in steps, with missed "
@@ -297,9 +297,13 @@ def tolerance():
 
 
 if __name__ == "__main__":
+    failed = []
     for f in (tolerance, wind, cheetah, adaptation, discovery, corruption, unknown):
         try:
             f()
             print("ok     ", f.__name__)
         except (IndexError, KeyError) as e:
+            failed.append(f.__name__)
             print("missing", f.__name__, repr(e))
+    if failed:
+        sys.exit("tables not updated: " + ", ".join(failed))
