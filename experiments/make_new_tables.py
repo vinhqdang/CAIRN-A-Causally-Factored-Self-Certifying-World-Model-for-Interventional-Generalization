@@ -252,10 +252,10 @@ def attribution():
                 "}} (", "} (")]
         for k, l in (("cut", "CAIRN, learned edge effects"),
                      ("linear", "Same evidence, linear inputs"),
-                     ("ols", "Re-estimated linear effects"),
+                     ("ols", r"Re-estimated linear effects \citep{niggemann2026laplacediag}"),
                      ("cut_covered", "\\quad true edge in the 95\\% set"),
                      ("cut_size", "\\quad edges in the set")):
-            rows.append(" & ".join([l] + [ms(at(k, n)) for n in ns]))
+            rows.append(" & ".join([l] + [ms(at(k, n)) for n in ns]) + r" \\")
     write("attribution.tex", "Which input edge of the alarming mechanism is "
           "at fault: fraction of faults for which the correct edge ranks "
           "first, against the number of samples used. The lower two rows of "

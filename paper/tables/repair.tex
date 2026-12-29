@@ -1,0 +1,38 @@
+\begin{table}[t]
+\centering
+\caption{Pinball loss of the faulty mechanism on held-out episodes after a repair from the first $n$ samples (standardized units).}\label{tab:repair}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Repair & $n=50$ & $n=100$ & $n=200$ & $n=400$ & $n=1{,}000$ \\
+\midrule
+\multicolumn{6}{l}{\textbf{Monotone effects} (loss without repair $0.107\pm0.011$)} \\
+Gradient refit & $0.129\pm0.014$ & $0.102\pm0.012$ & $0.093\pm0.012$ & $0.089\pm0.011$ & $0.088\pm0.011$ \\
+No edge (shift, scale) & $0.110\pm0.010$ & $0.107\pm0.011$ & $0.106\pm0.011$ & $0.106\pm0.011$ & $0.105\pm0.011$ \\
+Linear inputs & $0.093\pm0.012$ & $0.090\pm0.011$ & $0.090\pm0.011$ & $0.089\pm0.011$ & $0.089\pm0.011$ \\
+Learned edge effects & $0.092\pm0.012$ & $0.089\pm0.011$ & $0.089\pm0.011$ & $0.088\pm0.011$ & $0.088\pm0.011$ \\
+Selected on held-out data & $0.097\pm0.013$ & $0.091\pm0.011$ & $0.089\pm0.011$ & $0.088\pm0.011$ & $0.088\pm0.011$ \\
+\midrule
+\multicolumn{6}{l}{\textbf{Even effects} (loss without repair $0.175\pm0.035$)} \\
+Gradient refit & $0.155\pm0.016$ & $0.122\pm0.015$ & $0.109\pm0.014$ & $0.104\pm0.013$ & $0.101\pm0.013$ \\
+No edge (shift, scale) & $0.131\pm0.015$ & $0.130\pm0.014$ & $0.129\pm0.015$ & $0.128\pm0.015$ & $0.128\pm0.015$ \\
+Linear inputs & $0.125\pm0.014$ & $0.121\pm0.014$ & $0.118\pm0.015$ & $0.118\pm0.015$ & $0.117\pm0.015$ \\
+Learned edge effects & $0.108\pm0.014$ & $0.105\pm0.013$ & $0.104\pm0.014$ & $0.104\pm0.014$ & $0.104\pm0.013$ \\
+Selected on held-out data & $0.113\pm0.015$ & $0.106\pm0.013$ & $0.104\pm0.013$ & $0.103\pm0.013$ & $0.101\pm0.013$ \\
+\midrule
+\multicolumn{6}{l}{\textbf{Interaction} (loss without repair $0.142\pm0.014$)} \\
+Gradient refit & $0.190\pm0.022$ & $0.155\pm0.018$ & $0.140\pm0.017$ & $0.134\pm0.017$ & $0.131\pm0.016$ \\
+No edge (shift, scale) & $0.145\pm0.015$ & $0.143\pm0.015$ & $0.142\pm0.015$ & $0.142\pm0.015$ & $0.142\pm0.015$ \\
+Linear inputs & $0.143\pm0.016$ & $0.139\pm0.016$ & $0.138\pm0.016$ & $0.137\pm0.016$ & $0.137\pm0.016$ \\
+Learned edge effects & $0.136\pm0.017$ & $0.133\pm0.016$ & $0.132\pm0.016$ & $0.131\pm0.016$ & $0.131\pm0.016$ \\
+Selected on held-out data & $0.138\pm0.016$ & $0.135\pm0.016$ & $0.133\pm0.016$ & $0.132\pm0.016$ & $0.131\pm0.016$ \\
+\midrule
+\multicolumn{6}{l}{\textbf{HalfCheetah} (loss without repair $0.130\pm0.001$)} \\
+Gradient refit & $0.172\pm0.015$ & $0.129\pm0.007$ & $0.105\pm0.003$ & $0.095\pm0.002$ & $0.091\pm0.002$ \\
+No edge (shift, scale) & $0.116\pm0.003$ & $0.113\pm0.002$ & $0.111\pm0.002$ & $0.109\pm0.001$ & $0.107\pm0.001$ \\
+Linear inputs & $0.113\pm0.003$ & $0.108\pm0.003$ & $0.106\pm0.003$ & $0.103\pm0.002$ & $0.101\pm0.001$ \\
+Learned edge effects & $0.109\pm0.002$ & $0.106\pm0.002$ & $0.103\pm0.002$ & $0.101\pm0.002$ & $0.100\pm0.001$ \\
+Selected on held-out data & $0.113\pm0.003$ & $0.109\pm0.007$ & $0.103\pm0.004$ & $0.096\pm0.002$ & $0.091\pm0.002$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
