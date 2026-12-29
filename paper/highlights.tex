@@ -5,10 +5,10 @@
 \begin{document}
 \section*{Highlights}
 \begin{itemize}
-\item A world model whose dynamics factor over a learned sparse causal graph
-\item Every mechanism carries a betting martingale certifying its own validity
-\item Anytime-valid alarms localize unannounced shifts to the broken mechanism
-\item Evidence-triggered refits adapt one mechanism with zero interference
-\item Zero false alarms and localization F1 of 0.90 across benchmark seeds
+\item A world model with one mechanism per variable over a learned causal graph
+\item Each mechanism tests its own predictions, so an alarm names the changed part
+\item Exact tolerance for finite calibration and a gate that reacts to late changes
+\item State variables and their number are recovered from non-Gaussian innovations
+\item Tested on wind-tunnel recordings and on a robot with silent actuator faults
 \end{itemize}
 \end{document}

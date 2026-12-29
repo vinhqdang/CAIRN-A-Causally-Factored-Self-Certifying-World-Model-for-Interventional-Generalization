@@ -12,8 +12,10 @@ adaptation instead of whole-model failure under distribution shift.
 
 The full specification, motivation, related work, theory targets, and paper
 plan are in [`algorithm.md`](algorithm.md).  This repository implements the
-complete algorithm and its evaluation suite on a ground-truth synthetic
-dynamic Bayesian network (the M1–2 milestone of the plan).
+algorithm and its evaluation on synthetic networks, on recordings from a
+physical wind tunnel (Causal Chambers, CC BY 4.0), and on HalfCheetah with
+silent actuator faults.  `algorithm.md` is the original plan; where it differs
+from `paper/main.tex`, the paper is current.
 
 ## Repository layout
 
@@ -40,12 +42,22 @@ cairn/
                     PIT maintenance
   planner.py        CEM planning with CVaR over quantile rollouts
   baselines.py      Monolithic WM, PETS-style ensemble, global e-gate
-                    ablation, oracle-tuned CUSUM detector
+                    ablation, two-sided CUSUM detector
+  temporal.py       Model with several lags and within-step edges
+  representation.py Recovery of unknown state variables from innovations
+  tolerance.py      Exact payoff tolerance and its choice on nominal data
+  monitor.py        Mixture-over-starts gates on learned mechanisms
+  discovery.py      Causal-discovery baselines
+  stable_rca.py     Offline root-cause baseline
   envs/synthetic_dbn.py   Ground-truth nonlinear DBN with scriptable sparse
                           mechanism shifts and do-interventions
 experiments/
   run_all.py        RQ1-RQ6 evaluation suite (writes results/*.json)
   make_tables.py    Regenerates RESULTS.md from the result JSONs
+  causal_discovery.py, unknown_variables.py, wind_tunnel.py, halfcheetah.py,
+  offline_rca.py, tolerance.py   Experiments of the other sections
+  author_code.py    Loads baselines from their authors' repositories
+  make_new_tables.py  Writes paper/tables/ for these experiments
   common.py         Shared setup: model zoo, deployment refits, calibration
 tests/              Unit tests (e-gate validity & power, surgery semantics,
                     PIT uniformity, training smoke, adaptation smoke)
@@ -61,7 +73,22 @@ python experiments/run_all.py             # full suite (CPU, ~1.5 h)
 python experiments/make_tables.py         # regenerate RESULTS.md
 ```
 
-Results are reported in [`RESULTS.md`](RESULTS.md), regenerated only via
+The other experiments take a seed and write one JSON each into `results/`:
+
+```bash
+python experiments/wind_tunnel.py --src multi --seed 0     # also --src single; seeds 0-2
+python experiments/halfcheetah.py --seed 1 --steps 2500    # seeds 1-5
+python experiments/offline_rca.py --data halfcheetah --seed 1
+python experiments/unknown_variables.py --noise laplace --seed 10   # seeds 10-19
+python experiments/make_new_tables.py
+```
+
+Some baselines run on their authors' code, which is not redistributed here.
+The docstring of `experiments/author_code.py` lists the repositories; clone
+them into one directory and set `CAIRN_EXTERNAL` to it.  Tests that need them
+are skipped when they are missing.
+
+The first-order benchmark is reported in [`RESULTS.md`](RESULTS.md), regenerated only via
 `make_tables.py` from the JSONs in `results/`.
 
 ## What the experiments show (see RESULTS.md for numbers)
@@ -69,7 +96,7 @@ Results are reported in [`RESULTS.md`](RESULTS.md), regenerated only via
 - **RQ1 Interventional generalization**: rollout error under held-out
   do-interventions, with the structural descendant/non-descendant split.
 - **RQ2 Detection & localization**: anytime-valid per-mechanism alarms vs
-  oracle-tuned CUSUM, ensemble disagreement, and an unlocalized global
+  tuned CUSUM, ensemble disagreement, and an unlocalized global
   e-gate; includes an exact-null verification of the Ville guarantee.
 - **RQ3 Adaptation speed**: e-gate-triggered localized mechanism refits vs
   full fine-tuning at a matched gradient budget.
