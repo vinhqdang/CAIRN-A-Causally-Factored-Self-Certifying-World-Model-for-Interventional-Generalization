@@ -61,10 +61,13 @@ We added both.
   of 0.77.
 
 Both are compared with conditional conformal test martingales, WATCH, CUSUM,
-ensemble disagreement (wind tunnel), StableRCA, and tsDCI. At their own
+ensemble disagreement (wind tunnel), StableRCA, and tsDCI. At their published
 thresholds the recent sequential tests raise many false alarms and reach at most
-0.43. At matched false-alarm rates they localize about as well as CAIRN, and in
-the wind tunnel they are slower. No single tolerance suits both systems. We
+0.43. For a fair comparison we also set their thresholds on the same nominal data
+as our tolerance. In the wind tunnel conditional CTM then localizes slightly
+better than CAIRN (0.77 and 0.76) but needs 1,286 and 1,100 steps where CAIRN
+needs 226 and 167. On HalfCheetah conditional CTM and WATCH reach 0.57 and are
+faster than CAIRN (146 and 190 steps against 286). No single tolerance suits both systems. We
 report this as a limitation and choose the tolerance on nominal data.
 
 In the wind tunnel the full chain is tested: the graph is learned, the gates

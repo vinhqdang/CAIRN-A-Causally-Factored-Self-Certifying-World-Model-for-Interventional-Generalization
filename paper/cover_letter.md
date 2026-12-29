@@ -24,9 +24,10 @@ includes recordings from a physical wind tunnel and a simulated robot with
 actuator faults. The file `response_to_reviewers.md` answers each comment.
 
 The manuscript also reports where CAIRN does not win. A recent discovery
-method recovers graphs of the same quality, a recent conformal test localizes
-equally well once false-alarm rates are matched, and the tolerance has to be
-set on nominal data from each system.
+method recovers graphs of the same quality. In the wind tunnel a recent
+conformal test localizes equally well once its threshold is set on nominal data,
+although it reacts more slowly; on the robot it is less accurate but faster. The
+tolerance has to be set on nominal data from each system.
 
 The code, the result files, and the scripts that produce every table are
 public. The manuscript is not under consideration elsewhere, and we have no

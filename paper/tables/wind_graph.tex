@@ -1,0 +1,23 @@
+\begin{table}[t]
+\centering
+\caption{Actuator edges learned from the nominal regimes of the wind-tunnel recordings (1 seeds; methods without random elements show no spread), against the published graph of the device.}\label{tab:windgraph}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{3}{c}{\texttt{multi}} & \multicolumn{3}{c}{\texttt{single}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Method & precision & recall & $F_1$ & precision & recall & $F_1$ \\
+\midrule
+CAIRN & $1.00\pm0.00$ & $0.60\pm0.00$ & $0.75\pm0.00$ & $1.00\pm0.00$ & $0.65\pm0.00$ & $0.79\pm0.00$ \\
+CAIRN, graph used for monitoring & $1.00\pm0.00$ & $0.65\pm0.00$ & $0.79\pm0.00$ & $1.00\pm0.00$ & $0.60\pm0.00$ & $0.75\pm0.00$ \\
+SC3D \citep{das2026sc3d} & $1.00\pm0.00$ & $0.35\pm0.00$ & $0.52\pm0.00$ & $1.00\pm0.00$ & $0.40\pm0.00$ & $0.57\pm0.00$ \\
+Gumbel--Sinkhorn SVAR \citep{zhao2026learning} & $0.81\pm0.00$ & $0.65\pm0.00$ & $0.72\pm0.00$ & $0.78\pm0.00$ & $0.70\pm0.00$ & $0.74\pm0.00$ \\
+Transformer gradients \citep{wang2026transformer} & $0.83\pm0.00$ & $0.50\pm0.00$ & $0.62\pm0.00$ & $0.91\pm0.00$ & $0.50\pm0.00$ & $0.65\pm0.00$ \\
+DYNOTEARS \citep{pamfil2020dynotears} & $0.79\pm0.00$ & $0.55\pm0.00$ & $0.65\pm0.00$ & $0.91\pm0.00$ & $0.50\pm0.00$ & $0.65\pm0.00$ \\
+VAR-LiNGAM \citep{hyvarinen2010estimation} & $0.75\pm0.00$ & $0.60\pm0.00$ & $0.67\pm0.00$ & $0.72\pm0.00$ & $0.65\pm0.00$ & $0.68\pm0.00$ \\
+PCMCI / PCMCI$^+$ \citep{runge2020discovering} & $0.81\pm0.00$ & $0.85\pm0.00$ & $0.83\pm0.00$ & $0.85\pm0.00$ & $0.85\pm0.00$ & $0.85\pm0.00$ \\
+Neural Granger \citep{tank2021neural} & $1.00\pm0.00$ & $0.50\pm0.00$ & $0.67\pm0.00$ & $1.00\pm0.00$ & $0.55\pm0.00$ & $0.71\pm0.00$ \\
+Granger lasso \citep{granger1969investigating} & $0.79\pm0.00$ & $0.55\pm0.00$ & $0.65\pm0.00$ & $0.86\pm0.00$ & $0.60\pm0.00$ & $0.71\pm0.00$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
