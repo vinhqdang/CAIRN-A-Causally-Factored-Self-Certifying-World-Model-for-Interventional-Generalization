@@ -1135,14 +1135,13 @@ factorization rather than encoder quality---and a five-member
 probabilistic ensemble with trajectory sampling in the PETS tradition
 \citep{chua2018deep}. Against detection we compare the classical CUSUM
 procedure \citep{page1954continuous} run per variable on standardized
-residuals, with thresholds set to the maximum statistic observed on a
-held-out null stream. Ensemble disagreement with the same thresholding tests
+residuals, for changes of the mean and of the spread in both directions, with
+thresholds set on held-out null streams. Ensemble disagreement with the same thresholding tests
 whether epistemic uncertainty suffices for shift detection. A global e-gate over the
 monolithic model---identical statistical machinery, no
 factorization---isolates the role of structure, and the CAIRN ablations
 (oracle graph as an upper bound; no invariance term) map each component
-to its contribution. All experiments run on a CPU workstation; the
-complete suite trains in under an hour, and every number below
+to its contribution. All experiments run on a CPU, and every number below
 regenerates from committed scripts.
 
 \begin{figure}[t]
@@ -1302,6 +1301,8 @@ the same stretch.
 
 \input{tables/wind}
 
+\input{tables/wind_graph}
+
 \paragraph{Results}
 Table~\ref{tab:wind} shows that the calibration of the mechanisms matters more
 for accuracy than the choice of the statistical test. With the exact tolerance
@@ -1329,6 +1330,17 @@ CUSUM and the ensemble do not transfer. Thresholds that are quiet on the
 nominal stretch raise alarms in most gates on the test streams, although
 CUSUM is accurate and fast in one direction once its threshold is matched with
 labels ($0.73$ after $264$ steps).
+
+The published graph of the device also allows a check of the learned graph.
+It lists the sensors that each actuator affects, but no lagged edges between
+sensors, so we score only the actuator edges (Table~\ref{tab:windgraph}). All
+baselines use the hyperparameters chosen for the first-order synthetic
+networks, and CAIRN is listed with its synthetic setting as well. Every actuator
+edge that CAIRN reports is correct, but it misses more than a third of them.
+PCMCI has the best $F_1$ because it finds more edges, at the price of some
+wrong ones. On this device CAIRN is thus not the best way to learn the graph,
+and a missing edge is the more harmful error for localization. We have not run
+the monitor on the PCMCI graph.
 
 Two of our own components help less here than in the simulations. The gate
 with a single start has a higher $F_1$ in one direction and an equal one in

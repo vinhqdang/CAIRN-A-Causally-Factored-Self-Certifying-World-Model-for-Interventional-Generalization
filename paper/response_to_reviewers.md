@@ -96,6 +96,10 @@ there is no advantage. A further experiment inserts errors into the true graph:
 missing edges damage localization, while up to eight extra edges hardly do. With
 the full graph, however, localization is clearly worse.
 
+On the wind-tunnel recordings we compare the learned actuator edges with the
+published graph of the device. CAIRN reports no wrong edge but misses more than a
+third of them, and PCMCI has the higher F1. The paper says so.
+
 ### Weakness 2: first-order inter-slice relations only
 
 > "excludes contemporaneous and longer-lagged effects"

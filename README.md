@@ -56,6 +56,7 @@ experiments/
   make_tables.py    Regenerates RESULTS.md from the result JSONs
   causal_discovery.py, unknown_variables.py, wind_tunnel.py, halfcheetah.py,
   offline_rca.py, tolerance.py   Experiments of the other sections
+  wind_graph.py     Learned wind-tunnel graph against the published one
   author_code.py    Loads baselines from their authors' repositories
   make_new_tables.py  Writes paper/tables/ for these experiments
   common.py         Shared setup: model zoo, deployment refits, calibration
@@ -79,6 +80,7 @@ The other experiments take a seed and write one JSON each into `results/`:
 python experiments/wind_tunnel.py --src multi --seed 0     # also --src single; seeds 0-2
 python experiments/halfcheetah.py --seed 1 --steps 2500    # seeds 1-5
 python experiments/offline_rca.py --data halfcheetah --seed 1
+python experiments/wind_graph.py --src multi --seed 0      # also --src single; seeds 0-2
 python experiments/unknown_variables.py --noise laplace --seed 10   # seeds 10-19
 python experiments/make_new_tables.py
 ```

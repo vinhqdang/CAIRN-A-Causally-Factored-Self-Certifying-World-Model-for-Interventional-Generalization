@@ -195,14 +195,14 @@ def tune_cusum(streams, q: float = 1.0) -> dict:
     """Constructor arguments and thresholds from nominal residual streams.
 
     ``streams`` is a list of (T, d) arrays of standardized residuals.  Each
-    component is scaled by the ``q`` quantile over streams of its maximum;
-    the threshold is the same quantile of the combined statistic.
+    component is scaled by the median over streams of its maximum; the
+    threshold is the ``q`` quantile of the maximum of the combined statistic.
     """
     x = np.abs(np.concatenate(streams))
     mom = {"abs_mean": x.mean(0), "abs_sd": np.maximum(x.std(0), 1e-8)}
     d = x.shape[1]
 
-    def peak(scale, combined):
+    def peak(scale, combined, q):
         out = []
         for s in streams:
             c = CusumDetector(d, threshold=np.inf, scale=scale, **mom)
@@ -213,8 +213,8 @@ def tune_cusum(streams, q: float = 1.0) -> dict:
             out.append(m)
         return np.quantile(out, q, axis=0, method="higher")
 
-    scale = np.maximum(peak(1.0, False), 1.0)
-    return {**mom, "scale": scale, "threshold": peak(scale, True)}
+    scale = np.maximum(peak(1.0, False, 0.5), 1.0)
+    return {**mom, "scale": scale, "threshold": peak(scale, True, q)}
 
 
 def cusum_path(residuals: np.ndarray, tuned: dict) -> np.ndarray:

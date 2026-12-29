@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cairn.baselines import (EnsembleWM, MonolithicWM, train_ensemble,
                              train_monolithic)
-from cairn.envs.synthetic_dbn import Regime, SyntheticDBN, default_regimes
+from cairn.envs.synthetic_dbn import SyntheticDBN, default_regimes
 from cairn.model import CairnWorldModel
 from cairn.train import TrainConfig, train_cairn
 
@@ -230,22 +230,3 @@ def _baseline_rollout_with_do(model, z0_t, a_t, n_samples,
     return torch.stack(outs, dim=1)
 
 
-def standardized_residual_stats(model, env, regime, n_steps: int = 1000,
-                                seed: int = 0):
-    """Per-node std of 1-step median residuals on a stream — used to
-    standardize residuals for the CUSUM baseline."""
-    rng = np.random.default_rng(seed)
-    z = np.zeros(env.d)
-    resids = []
-    for _ in range(n_steps):
-        a = rng.normal(0, 1.0, env.m)
-        z_next = env.step(z, a, regime, rng=rng)
-        with torch.no_grad():
-            zt = torch.tensor(z, dtype=torch.float32).unsqueeze(0)
-            at = torch.tensor(a, dtype=torch.float32).unsqueeze(0)
-            kw = {"hard": True} if hasattr(model, "structure") else {}
-            med = model.median_prediction(zt, at, **kw)
-        resids.append(z_next - med[0].numpy())
-        z = z_next
-    r = np.array(resids)
-    return r.mean(axis=0), r.std(axis=0) + 1e-8

@@ -21,7 +21,7 @@ from common import (D, DELTA, DO_TRAIN_NODES, M, RESULTS_DIR,
                     build_dataset, build_env,
                     make_cairn, model_mean_rollout,
                     refit_for_deployment, refit_monolithic_for_deployment,
-                    save_json, standardized_residual_stats, train_zoo,
+                    save_json, train_zoo,
                     true_mean_trajectory, TRAIN_STEPS)
 
 import sys, os
@@ -159,24 +159,27 @@ def run_rq1(env, zoo, seed=0, H=10, do_values=(-4.0, 4.0)):
 # RQ2: detection & localization                                          #
 # ===================================================================== #
 
-def _tune_cusum(model, env, seed):
-    """Oracle-tuned CUSUM: standardization stats + per-node threshold set to
-    the max statistic seen on a null calibration stream (zero false alarms
-    on calibration by construction — the strongest tuning a practitioner
-    could do, which CAIRN must beat without any tuning)."""
-    mu, sd = standardized_residual_stats(model, env, NOMINAL,
-                                         n_steps=150 if SMOKE else 1500,
-                                         seed=seed + 11)
-    rng = np.random.default_rng(seed + 12)
-    resid = []
-    for z, a, zn in _stream(env, NOMINAL, 200 if SMOKE else 4000, rng):
+def _tune_thresholds(model, ens, env, seed):
+    """Thresholds of the CUSUM and ensemble baselines: per node, the level
+    that at most a fraction DELTA of nominal streams crosses.  The streams
+    have the length and the resets of the null test streams and use seeds
+    that no test stream uses."""
+    n, length = (4, 200) if SMOKE else (20, 6000)
+    resid, peak = [], []
+    for k in range(n):
+        rng = np.random.default_rng([seed, 12, k])
+        z, a, zn = (torch.tensor(np.array(x), dtype=torch.float32)
+                    for x in zip(*_stream(env, NOMINAL, length, rng,
+                                          reset_every=50)))
         with torch.no_grad():
-            med = model.median_prediction(_t(z).unsqueeze(0),
-                                          _t(a).unsqueeze(0), hard=True)
-        resid.append((zn - med[0].numpy() - mu) / sd)
-    tuned = tune_cusum([np.array(resid)])
-    tuned["threshold"] = tuned["threshold"] * 1.05
-    return mu, sd, tuned
+            resid.append((zn - model.median_prediction(z, a, hard=True))
+                         .numpy())
+        peak.append(ens.member_disagreement(z, a).numpy().max(0))
+    r = np.concatenate(resid)
+    mu, sd = r.mean(0), r.std(0) + 1e-8
+    tuned = tune_cusum([(x - mu) / sd for x in resid], 1 - DELTA)
+    return mu, sd, tuned, np.quantile(peak, 1 - DELTA, axis=0,
+                                      method="higher")
 
 
 def _oracle_null_check(env, seed=0):
@@ -220,17 +223,7 @@ def run_rq2(env, zoo, seed=0):
     oracle = zoo["cairn_oracle_deploy"]
     mono = zoo["monolithic_deploy"]
     ens = zoo["ensemble_deploy"]
-    mu, sd, cusum_kw = _tune_cusum(cairn, env, seed)
-
-    # Ensemble-disagreement threshold, tuned the same oracle way.
-    rng = np.random.default_rng(seed + 13)
-    max_dis = np.zeros(env.d)
-    for z, a, zn in _stream(env, NOMINAL, 200 if SMOKE else 2000, rng,
-                            reset_every=50):
-        dis = ens.member_disagreement(_t(z).unsqueeze(0),
-                                      _t(a).unsqueeze(0))[0].numpy()
-        max_dis = np.maximum(max_dis, dis)
-    dis_thresh = max_dis * 1.05
+    mu, sd, cusum_kw, dis_thresh = _tune_thresholds(cairn, ens, env, seed)
 
     oracle_frac, on_streams, on_len = _oracle_null_check(env, seed)
     print(f"  exact-null Ville check: alarm fraction "
@@ -362,7 +355,7 @@ def run_rq2(env, zoo, seed=0):
             "localization_recall": float(np.mean(res[det]["recall"])),
         } for det in res},
         "global_egate_median_delay": float(np.median(glob_delays)),
-        "note": "CUSUM/ensemble thresholds oracle-tuned on null streams; "
+        "note": "CUSUM/ensemble thresholds set on 20 separate null streams; "
                 "e-gates use delta=0.05 with no tuning. egate rows use the "
                 "deployment-refit models with sliding-holdout maintenance.",
     }

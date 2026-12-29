@@ -123,7 +123,8 @@ def rq2_tables():
 over """ + str(n_seeds) + r""" independent benchmark seeds, each aggregating
 ten unannounced mechanism-shift scenarios and three $6{,}000$-step
 stationary null streams at level $\delta=0.05$. The gates use the fixed tolerance $\varepsilon=0.3$; CUSUM and ensemble
-thresholds are set on a separate null stream. The exact-null
+thresholds are set on $20$ separate null streams, so that $5\%$ of these streams
+cross them per variable. The exact-null
 verification (gates fed probability integral transforms from the true
 environment conditional) produced an alarm fraction of
 $""" + f"{r['oracle_null_alarm_fraction']:.4f}" + r"""$, consistent with

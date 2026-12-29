@@ -21,4 +21,4 @@ def test_cusum_threshold_rate_on_nominal_data():
     tuned = tune_cusum([rng.normal(size=(300, 1)) for _ in range(100)], 0.95)
     hits = [cusum_path(rng.normal(size=(300, 1)), tuned).max() > 1
             for _ in range(200)]
-    assert np.mean(hits) < 0.12
+    assert np.mean(hits) < 0.1
