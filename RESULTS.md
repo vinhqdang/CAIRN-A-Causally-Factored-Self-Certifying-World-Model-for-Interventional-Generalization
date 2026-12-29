@@ -36,24 +36,24 @@ Null-stream alarm fractions (learned models):
 
 | Detector | Alarm fraction | Unit |
 |---|---|---|
-| cusum | 0.417 | per-gate |
+| cusum | 0.083 | per-gate |
 | egate | 0.000 | per-gate |
 | egate_oracle_graph | 0.000 | per-gate |
-| ensemble | 0.500 | per-gate |
+| ensemble | 0.042 | per-gate |
 | global_egate | 0.000 | per-stream |
 
 Shift scenarios (unannounced single/double-mechanism shifts; delay in steps, localization over the alarmed set within 300 steps):
 
 | Detector | Median delay | Mean delay | Loc. F1 | Loc. precision | Loc. recall |
 |---|---|---|---|---|---|
-| cusum | 2.0 | 181.3 | 0.680 | 0.617 | 0.800 |
+| cusum | 4.5 | 5.5 | 0.813 | 0.717 | 1.000 |
 | egate | 18.0 | 25.1 | 0.967 | 0.950 | 1.000 |
 | egate_oracle_graph | 25.0 | 26.5 | 0.967 | 0.950 | 1.000 |
-| ensemble | 20.5 | 202.3 | 0.284 | 0.237 | 0.700 |
+| ensemble | 144.5 | 344.8 | 0.329 | 0.277 | 0.600 |
 
 Global (unlocalized) e-gate on the monolithic model: median detection delay 900.0 steps, localization undefined by construction.
 
-*CUSUM/ensemble thresholds oracle-tuned on null streams; e-gates use delta=0.05 with no tuning. egate rows use the deployment-refit models with sliding-holdout maintenance.*
+*CUSUM/ensemble thresholds set on 20 separate null streams; e-gates use delta=0.05 with no tuning. egate rows use the deployment-refit models with sliding-holdout maintenance.*
 
 ## RQ3 — Adaptation speed after a mechanism shift
 

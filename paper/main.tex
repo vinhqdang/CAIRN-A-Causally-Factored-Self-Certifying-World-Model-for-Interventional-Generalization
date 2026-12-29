@@ -1464,7 +1464,7 @@ three independent benchmark seeds (fresh graphs, mechanisms, and data
 per seed); Figure~\ref{fig:egate} shows a representative episode.
 Across ten unannounced shift scenarios per seed (eight single-mechanism
 sign flips and two two-mechanism shifts), the e-gates detect the shifted
-mechanisms with a median delay of $17.2\pm0.8$ steps and localize them
+mechanisms with a median delay of $17.0\pm0.9$ steps and localize them
 with an $F_1$ of $0.90\pm0.08$; over three $6{,}000$-step stationary
 null streams per seed no gate alarms. These gates use a single start and the
 fixed tolerance $\varepsilon=0.3$, and every $300$ steps a quiet gate is
@@ -1473,12 +1473,15 @@ Proposition~\ref{prop:validity} does not cover such restarts, so the absence of
 alarms is an observation here. In a separate check without restarts, gates
 that receive exact PITs from the true environment also never alarm, which agrees with
 the proposition. The comparison
-detectors have no such guarantee. CUSUM thresholds that give zero alarms on
-one null stream do not carry over: on fresh null streams half of the gates
-alarm ($0.50\pm0.09$), and the localization $F_1$ is $0.69\pm0.12$. A
-threshold tuned on more null data would do better, which is why the
-comparisons on real data below also match the false-alarm rates. Ensemble disagreement names the wrong variables
-($F_1=0.29\pm0.07$) and false-alarms on half the gates. The global
+detectors have no such guarantee, but their thresholds can be set on simulated
+null data. We use $20$ separate streams of $6{,}000$ steps and a false-alarm
+rate of $5\%$ per variable. CUSUM is then a strong baseline: $6\%$ of its
+statistics alarm on the null streams, and it reacts in about $4$ steps, four
+times faster than the gates. Its localization is less accurate
+($0.77\pm0.18$) and close to that of the gates in one of the three seeds
+($0.91$ against $0.93$). Ensemble
+disagreement rarely raises a false alarm, but it is slow and names the wrong variables
+($F_1=0.25\pm0.08$). The global
 e-gate on the monolithic model---the ablation that removes
 structure---shows the contrast: at the same tolerance, it
 never detects any of the ten shifts within the $900$-step window,
