@@ -45,3 +45,32 @@ def test_conditional_ctm_equals_the_published_class():
     want = np.cumsum(np.log([t.step(v)[0] for v in x[:, 0]]))
     np.testing.assert_allclose(lw, want)
     assert lw[-1] > np.log(20)
+
+
+def test_watch_weights_reduce_wealth_under_covariate_shift():
+    # With a large calibration set; with 500 points their fixed weighted
+    # calibration set alarms as often as the unweighted martingale.
+    need("watch")
+    g = {"watch": [], "watch_unweighted": []}
+    for s in range(4):
+        r = np.random.default_rng(s)
+        tx, rx = r.standard_normal((500, 1)), r.standard_normal((2400, 1))
+        sx = r.standard_normal((700, 1)) + 1.0
+        e = [np.abs(r.standard_normal((len(x), 1))) * (1 + np.abs(x))
+             for x in (rx, sx)]
+        o = ac.watch(*e, tx, rx, sx, seed=s)
+        for k in g:
+            g[k].append(o[k].max())
+    assert np.mean(g["watch"]) < np.mean(g["watch_unweighted"])
+
+
+def test_watch_level_without_shift_and_power():
+    need("watch")
+    r = np.random.default_rng(0)
+    x = [r.standard_normal((300, 2)) for _ in range(3)]
+    ref, st = r.standard_normal((300, 60)), r.standard_normal((300, 60))
+    st[:, 30:] += 0.7
+    o = ac.watch(ref, st, *x)
+    for k in ("watch", "watch_unweighted"):
+        a = o[k].max(0) >= np.log(20)
+        assert a[:30].mean() <= 0.17 and a[30:].mean() >= 0.9

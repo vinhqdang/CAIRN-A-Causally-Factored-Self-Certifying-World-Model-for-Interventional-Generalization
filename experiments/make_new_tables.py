@@ -66,7 +66,7 @@ ONLINE = [("cairn_eps0.1", r"CAIRN, $\varepsilon=0.1$"),
           ("dense_gates", "Gates on full graph"),
           ("cctm", r"Conditional CTM \citep{shaer2026testing}"),
           ("watch", r"WATCH \citep{prinster2025watch}"),
-          ("watch_unweighted", "WATCH, unweighted"),
+          ("watch_unweighted", "Conformal test martingale"),
           ("cusum", r"CUSUM \citep{page1954continuous}"),
           ("ensemble", "Ensemble disagreement")]
 OFFLINE = [("stable_rca", r"StableRCA \citep{lin2026stablerca} (offline)"),

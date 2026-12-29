@@ -156,7 +156,7 @@ def run(src, seed, L, steps):
         P["ensemble"] = stream(disagree, w) / h_ens
         P["cairn_exact"] = gate(um, "mixture", payoff_tolerance(len(ref_u)))
         P.update(gate_paths(ref_u, stream(lambda x: raw(m, x), w),
-                            flat(cal), stream(flat, w), DELTA, seed, drop))
+                            flat(ent), flat(cal), stream(flat, w), DELTA, seed, drop))
         paths.append(P)
         # One gate fed with all PITs in turn: no localization.
         g = run_gate(ud.reshape(-1, 1), "mixture", delta=DELTA, eps=EPS,

@@ -1,4 +1,4 @@
-"""Adapters for code published by the authors of three baselines.
+"""Adapters for code published by the authors of four baselines.
 
 The repositories are not part of this project; the first two carry no licence
 that allows redistribution.  Clone them and point CAIRN_EXTERNAL at the
@@ -7,16 +7,20 @@ folder that holds them:
     git clone https://github.com/shaersh/cctm            (commit a9feb79)
     git clone https://github.com/DMIRLAB-Group/idol      (commit 1a997f0)
     git clone https://github.com/CIPHOD/pyCIPHOD
+    WATCH code, the repository linked from arXiv:2505.04608, as ``watch``
 
-``ConditionalCTM`` is Shaer et al. (arXiv:2602.13848) and ``IDOL`` is Li et
-al. (ICLR 2025), ``ts_dci`` is Ruer et al. (arXiv:2608.21117).  Hyperparameters are those of the published scripts except
-where a class says otherwise.
+``conditional_ctm`` is Shaer et al. (arXiv:2602.13848), ``IDOL`` is Li et al.
+(ICLR 2025), ``ts_dci`` is Ruer et al. (arXiv:2608.21117), and ``watch`` is
+Prinster et al. (ICML 2025).  Hyperparameters are those of the published
+scripts except where a docstring says otherwise.
 """
 
 from __future__ import annotations
 
+import contextlib
 import os
 import sys
+import types
 import warnings
 from itertools import combinations
 
@@ -211,3 +215,77 @@ def ts_dci(normal, anomalous, L=1, sparsity=0.05, max_set=2, fast=True):
         i = int(v.name[1:])
         score[i] = max(score[i], kept[frozenset((u, v))])
     return {"score": score, "roots": np.flatnonzero(np.isfinite(score))}
+
+
+def _watch_modules():
+    """Their modules import a data-set downloader that is not needed here."""
+    if "p_values" not in sys.modules:
+        _use("watch", "src")
+        sys.modules.setdefault("ucimlrepo", types.SimpleNamespace(
+            fetch_ucirepo=None))
+        # Another repository also has a top-level module "utils".
+        other = sys.modules.pop("utils", None)
+        p = os.path.abspath(os.path.join(EXT, "watch", "src"))
+        sys.path.insert(0, p)
+        __import__("p_values")
+        sys.path.remove(p)
+        del sys.modules["utils"]
+        if other is not None:
+            sys.modules["utils"] = other
+    import martingales
+    import p_values
+    # Prediction-set quantiles do not enter the p-values and are slow.
+    p_values.weighted_quantile = lambda *a: 0.0
+    p_values.calculate_p_values_and_quantiles = lambda s, *a: (
+        p_values.calculate_p_values(s), 0.0, 0.0)
+    return p_values, martingales
+
+
+def watch(ref, stream, train_x, ref_x, stream_x, seed=0, sched=1000):
+    """Authors' WATCH, method "fixed_cal_dyn" of their tabular experiments,
+    and their unweighted conformal test martingale, method "none".
+
+    ref (n, k), stream (T, k): nonconformity scores, one test per column; the
+    covariates are shared by all columns.  An unweighted martingale on the
+    nearest-neighbour distance of the covariates to ``train_x`` decides when
+    weighting starts; it needs wealth 100 or Shiryaev-Roberts statistic
+    ``sched``, whichever comes first (the paper's rule; their script starts
+    weighting only if the second one is first).  From then on the calibration set is
+    fixed and weighted by an online logistic density ratio.  Martingales start
+    at deployment.  Returns {"watch", "watch_unweighted"} -> log wealth (T, k)
+    and the covariate alarm "x_alarm".
+    """
+    P, M = _watch_modules()
+    from sklearn.neighbors import NearestNeighbors
+    state = np.random.get_state()
+    np.random.seed(seed)
+    n, (T, k) = len(ref), stream.shape
+    args = types.SimpleNamespace(alpha=0.1, cs_type="abs")
+    out = {m: np.empty((T, k)) for m in ("watch", "watch_unweighted")}
+
+    def wealth(p):
+        return np.log(M.composite_jumper_martingale(p[n:],
+                                                    return_alarm=True)[1])
+
+    with open(os.devnull, "w") as f, contextlib.redirect_stdout(f):
+        nn = NearestNeighbors(n_neighbors=1).fit(train_x)
+        dist = nn.kneighbors(np.concatenate([ref_x, stream_x]))[0][:, 0]
+        _, m, _, a = M.composite_jumper_martingale(
+            P.calculate_p_values(dist)[n:], return_alarm=True)
+        b = M.shiryaev_roberts_procedure(m, sched, return_alarm=True)[3]
+        start = min([t for t in (a, b) if t is not None], default=T)
+        if start < T - 1:
+            W = P.online_lik_ratio_estimates_window_ahead(
+                ref_x, stream_x[:1], stream_x, adapt_start=n + start,
+                classifier="LR", len_w_ahead=1)
+        for j in range(k):
+            s = np.concatenate([ref[:, j], stream[:, j]])
+            p = P.calculate_p_values(s)
+            out["watch_unweighted"][:, j] = wealth(p)
+            if start < T - 1:
+                p = P.calculate_weighted_p_values_and_quantiles(
+                    args, s, W, n, n + start, n + start, "fixed_cal_dyn")[0]
+            out["watch"][:, j] = wealth(p)
+    np.random.set_state(state)
+    out["x_alarm"] = start if start < T else -1
+    return out

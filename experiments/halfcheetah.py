@@ -116,7 +116,8 @@ def run(seed, steps):
         P["cairn|exact"] = cal["cairn"].gate(w, eps_n, DELTA)["log_wealth"] \
             / np.log(1 / DELTA)
         # The first D inputs are the current state, i.e. the targets.
-        P.update(gate_paths(ref_u, cal["cairn"]._raw(w), ca["x"].numpy(),
+        P.update(gate_paths(ref_u, cal["cairn"]._raw(w),
+                            tr["x"].numpy(), ca["x"].numpy(),
                             w["x"].numpy(), DELTA, seed, range(D)))
         P["cusum"] = cus(e) / np.maximum(h, 1.0)
         paths.append(P)

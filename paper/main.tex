@@ -1205,7 +1205,11 @@ variables. For tsDCI we use the authors' published code. Its search over conditi
 sets is exponential in the number of lagged variables, so we allow sets of at
 most two variables and the full set. Its output is an unordered set of root
 causes, which we order by the strength of the evidence for a changed
-coefficient. WATCH and StableRCA are implemented from the papers.
+coefficient. StableRCA is implemented from the
+paper. For WATCH we use the authors' code with the settings of their tabular
+experiments: a martingale on the covariates decides when weighting starts, and
+from then on the calibration set stays fixed. The unweighted conformal test
+martingale is the one in the same code.
 CUSUM and ensemble thresholds are set on a separate nominal stretch.
 
 %RESULTS-WIND
