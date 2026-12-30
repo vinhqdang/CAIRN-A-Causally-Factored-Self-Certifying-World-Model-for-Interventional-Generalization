@@ -1,6 +1,6 @@
 \begin{table}[tbp]
 \centering
-\caption{Hidden parameter changes in the wind tunnel (3 seeds per direction). Alarm columns give the fraction of gates that alarm on unshifted streams and the fraction of unshifted gates that alarm on all streams. The delay is the median over seeds of the median delay in steps, with missed shifts counted as infinite. For the scaled tests one factor per run raises the threshold until at most 5\% of the gates alarm on the nominal stretch that also sets the tolerance. The tuned tolerance is the smallest value of a grid that keeps this stretch quiet, or the largest value if none does; the latter happens for conditional CTM in two of three runs of the first direction. The matched columns rescale every threshold so that at most 5\% of the gates on unshifted test streams alarm, which uses test labels and favours detectors whose own thresholds are poor. The offline methods do not use the trained model and ran once per direction.}\label{tab:wind}
+\caption{Hidden parameter changes in the wind tunnel (3 seeds per direction). Alarm columns give the fraction of gates that alarm on unshifted streams and the fraction of unshifted gates that alarm on all streams. The delay is the median over seeds of the median delay in steps, with missed shifts counted as infinite. For the scaled tests one factor per run raises the threshold until at most 5\% of the gates alarm on the nominal stretch that also sets the tolerance. The tuned tolerance is the smallest value of a grid that keeps this stretch quiet. The matched columns rescale every threshold so that at most 5\% of the gates on unshifted test streams alarm, which uses test labels and favours detectors whose own thresholds are poor. The offline methods do not use the trained model and ran once per direction.}\label{tab:wind}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccccc}
 \toprule
@@ -11,7 +11,7 @@ Method & $F_1$ & top-1 & delay & null alarms & healthy alarms & $F_1$ & delay \\
 \multicolumn{8}{l}{\textbf{Trained on \texttt{multi}, deployed on \texttt{single}}} \\
 \multicolumn{8}{l}{\quad\emph{Threshold or tolerance set on nominal data}} \\
 CAIRN, tuned $\varepsilon$ & $0.74\pm0.04$ & $1.00\pm0.00$ & $456$ & $0.00\pm0.00$ & $0.05\pm0.01$ & $0.71\pm0.09$ & $355$ \\
-Conditional CTM \citep{shaer2026testing}, tuned tolerance & $0.31\pm0.05$ & $0.83\pm0.12$ & missed & $0.00\pm0.00$ & $0.04\pm0.01$ & $0.36\pm0.09$ & missed \\
+Conditional CTM \citep{shaer2026testing}, tuned tolerance & $0.18\pm0.11$ & $0.69\pm0.25$ & missed & $0.00\pm0.00$ & $0.03\pm0.01$ & $0.25\pm0.18$ & missed \\
 CAIRN, $\varepsilon_{n,\beta}$, scaled & $0.60\pm0.02$ & $0.50\pm0.00$ & $482$ & $0.08\pm0.01$ & $0.15\pm0.01$ & $0.23\pm0.04$ & missed \\
 Conditional CTM \citep{shaer2026testing}, scaled & $0.77\pm0.04$ & $0.94\pm0.04$ & $1289$ & $0.00\pm0.00$ & $0.04\pm0.01$ & $0.74\pm0.04$ & $1094$ \\
 WATCH \citep{prinster2025watch}, scaled & $0.45\pm0.04$ & $0.88\pm0.04$ & $818$ & $0.39\pm0.01$ & $0.39\pm0.04$ & $0.48\pm0.03$ & missed \\
