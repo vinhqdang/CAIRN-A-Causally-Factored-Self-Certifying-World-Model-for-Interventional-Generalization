@@ -455,6 +455,7 @@ def wind_structure():
 
 REPAIR = [("refit", "Gradient refit"), ("noedge", "No edge (shift, scale)"),
           ("linear", "Linear inputs"), ("cut", "Learned edge effects"),
+          ("gain", "Gains on one input of the learned network"),
           ("select", "Selected on held-out data")]
 
 

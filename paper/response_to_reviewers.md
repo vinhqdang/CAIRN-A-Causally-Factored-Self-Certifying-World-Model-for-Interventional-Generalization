@@ -160,7 +160,8 @@ new. The new parts concern what a learned causal model makes possible.
    on the motors disappears, because the graph misses the weak nonlinear edges. On the robot no method is consistently best, and on actuator faults with
    measured wind-tunnel responses simpler regressions rank better than CAIRN. A direct search over gains on the inputs of the learned network ranks edges as well as CAIRN in
    the simulated networks and better on the wind-tunnel responses with few samples, at 28 network
-   evaluations per edge instead of one and without a closed-form repair. The confidence set, which the regressions do not provide, contained the true edge in at
+   evaluations per edge instead of one. Its confidence set and repair, built in the same way, are also of similar
+   quality, except on the two motors, where its repair fails. The confidence set of CAIRN contained the true edge in at
    least 98% of the cases in which the learned graph contains that edge. Over all faults this is 88%
    for even influences and 72% for the motors with a learned graph, because an edge outside the
    graph cannot enter the set. The paper reports all of this.

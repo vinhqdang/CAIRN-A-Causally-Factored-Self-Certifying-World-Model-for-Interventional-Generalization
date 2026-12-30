@@ -58,12 +58,12 @@ When one mechanism of an environment changes, a
 learned world model cannot say where. We present CAIRN, whose variables have neural mechanisms over a
 learned causal graph that test their own predictions with bets. An alarm names
 the changed mechanism. Each of its learned edges
-becomes a fault hypothesis, shaped by the effect of cutting that edge. The evidence has a closed form and yields a confidence set and a gradient-free repair,
+becomes a fault hypothesis, shaped by the effect of cutting it. The evidence has a closed form and yields a confidence set and gradient-free repair,
 without a library of faults. Given the faulty mechanism and influences without a linear trace, it ranks the faulty edge first in $87\%$ of simulated faults after $50$ samples, against $56\%$ for linear effects.
 A costlier search over gains on the network's inputs matches it, and so do polynomial regressions from $100$ samples if their basis fits. On a simulated robot and wind-tunnel
 responses other methods do as well or better, and edges missing from the graph cannot be named.
 Nominal bands give every mechanism its own null, calibrated on healthy episodes. With enough of these, they bound the
-probability of any alarm in a further exchangeable episode even if the mechanisms are wrong. On the robot a recent conformal test with one threshold has a similar $F_1$ ($0.90$ against $0.93$) but needs over three times as many steps.
+probability of any alarm in a further exchangeable episode even if the mechanisms are wrong. On the robot a recent conformal test with one threshold has similar $F_1$ ($0.90$ against $0.93$) but needs over three times the steps.
 Thresholds per mechanism are as fast but less accurate on average, and the conformal test gains as much from bands. Without the supplied velocity-to-position edges within a step, CAIRN reaches $0.62$.
 With one healthy recording, in a wind tunnel, one tolerance works better.
 \end{abstract}
@@ -188,7 +188,7 @@ one edge, and the normal scores of the residuals are Gaussian. Our pipeline meet
 characterize which edges can be told apart, and show that effects without a linear
 trace are visible to it and invisible to methods that re-estimate linear
 effects. Against polynomial regressions the gain is one of sample size in the simulated systems: no basis has to be chosen, and $50$ samples often suffice.
-A direct search over gains on the inputs of the same network ranks edges as well; the closed form needs one evaluation per edge and also gives the set and the repair
+A direct search over gains on the inputs of the same network ranks edges as well and, with the same construction, gives a set and a repair of similar quality. The idea is thus to take the fault hypotheses from the learned mechanism; the cut effect does this with one evaluation of the network per edge instead of $28$
 (Sections~\ref{sec:edge} and~\ref{sec:edgeexp}).
 \item \emph{Nominal bands.} Every mechanism and payoff receives its own
 approximate null, and one width is calibrated on whole nominal episodes. The
@@ -1678,7 +1678,8 @@ a partial $F$-test for each input.
 The last alternative does use the learned mechanism, and asks what cutting an edge adds to the most direct use of it. It multiplies one input of the
 network by a gain, evaluates the network again, and scores the shifted prediction. We take $14$ gains between $0$ and $3$, each about zero and about the training mean, and
 average the evidence over these $28$ hypotheses for each edge, with a free shift and spread as in \eqref{eq:edgealt}. This matches how most of the faults are made, namely by multiplying
-one input. It costs $28$ evaluations of the network for each edge and sample, where the cut costs one, and has neither a fitted strength nor a repair in closed form.
+one input. It costs $28$ evaluations of the network for each edge and sample, where the cut costs one, and the strength of the change is limited to the grid. The confidence set and the repair carry over: each gain is a hypothesis with a known shift, so the argument for
+part 1 of Proposition~\ref{prop:edge} applies, and the repaired prediction is the average of the shifted predictions under the posterior.
 
 \input{tables/attribution}
 
@@ -1698,7 +1699,7 @@ practical gain, and it is modest once $100$ samples are at hand.
 
 The search over gains, which knows the learned shape as well, is as good as CAIRN in all three families at every sample size (differences of at most $0.03$, $p\ge0.26$). On the two motors with
 known parents it reaches $0.90$ with $50$ samples and $0.88$ with $100$, against $0.91$ and $0.96$ ($p=0.057$ at $100$). What saves samples is thus the learned mechanism as a source of hypotheses, and cutting an edge is the cheap way
-to use it: one linear coefficient replaces the search, and it also gives the repair. Averaging over the two shapes costs little against the learned effect alone, and
+to use it: one linear coefficient replaces the search. Averaging over the two shapes costs little against the learned effect alone, and
 nothing is gained by it in the simulated families.
 
 \input{tables/chain}
@@ -1714,11 +1715,12 @@ streams, the additive regression in $58\%$ and $78\%$, and the joint linear regr
 close to the largest value of the grid, and a rescaled effect describes it only roughly. On the robot, where the influence is nearly linear, the search is not better than CAIRN ($62\%$ against $73\%$ with $100$ samples and torque $0.3$). The second shape matters here. With the learned effect alone the figures are $25\%$ and $51\%$, less than with $200$ samples. That more data can make the diagnosis worse suggests that none of the
 hypotheses describes these responses well, so that with more samples the evidence follows the remaining misfit.
 
-What the regressions do not provide is a statement of how sure the answer is. The confidence set contains the true edge in at least $98\%$ of
+The evidence also says how sure the answer is. The confidence set of CAIRN contains the true edge in at least $98\%$ of
 the cases in which the learned graph contains it, in every system and at every sample size, including the measured responses. This is more than the nominal $95\%$. Over all faults it contains the true edge in $88\%$ of the cases for even effects and
 in $72\%$ on the motors with a learned graph, since a missing edge cannot enter the set. The set has about one edge after $400$ samples for the first two
 families, two for the interaction, and between one and two on the robot and in the wind tunnel. With torque $0.6$ it keeps more than five
-candidates, which says correctly that the data do not decide.
+candidates, which says correctly that the data do not decide. The set of the gain search is about as informative. In the three families it always contains a true edge that is in the graph, and it is
+slightly smaller, by at most $0.33$ edges on average. On the motors with known parents and on the robot with torque $0.3$ its coverage falls to $95\%$ and $93\%$ at some sample sizes. We did not build such sets from the regressions, although the same construction would allow it.
 
 \input{tables/motor}
 
@@ -1752,6 +1754,10 @@ recognizes this and chooses the refit in $76\%$ of the cases with $50$ samples a
 comparison on held-out data belongs to the method. We corrected the scale factor $z_{0.9}$ in
 \eqref{eq:repair} after the runs on the new robot seeds and then repeated all repair experiments; the correction does not touch detection or diagnosis. The learned effect gives a lower mean loss than linear inputs and than a repair
 that ignores the edges in all systems and at all sample sizes. The margin over linear inputs is clear for even effects and small elsewhere.
+
+The repair from the gain search is as good as the closed form. In the three families it is even slightly better at nearly all sample sizes, but by at most $0.0013$, and on HalfCheetah the two differ by at most $0.001$. On the two
+motors with known parents it gets worse with more samples and ends above the loss without repair ($0.170$ against $0.156$ with $1{,}000$ samples), because it evaluates the network outside the range of its
+training data. The closed form is more stable there ($0.118$), though the refit is far better than both. The advantage of the cut effect over the gain search is therefore its cost and this stability, not its accuracy.
 
 \FloatBarrier
 \subsection{Refits after an alarm on real and simulated systems}\label{sec:adaptreal}

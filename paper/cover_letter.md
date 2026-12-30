@@ -47,6 +47,6 @@ competing interests to declare.
 
 Sincerely,
 
-Quang-Vinh Dang
-British University Vietnam, Hung Yen, Vietnam
+Quang-Vinh Dang\
+British University Vietnam, Hung Yen, Vietnam\
 vinh.dq4@buv.edu.vn
