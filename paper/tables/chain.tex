@@ -8,29 +8,33 @@ Method & $n=50$ & $n=100$ & $n=200$ & $n=400$ & $n=50$ & $n=100$ & $n=200$ & $n=
 \midrule
 \textbf{HalfCheetah} & \multicolumn{4}{c}{torque $\times0.3$, 60 faults, chance 0.20} & \multicolumn{4}{c}{torque $\times0.6$, 60 faults, chance 0.14} \\
 \cmidrule(lr){2-5}\cmidrule(lr){6-9}
-CAIRN, both shapes & $0.62\pm0.15$ & $0.73\pm0.20$ & $0.85\pm0.14$ & $0.85\pm0.11$ & $0.18\pm0.16$ & $0.35\pm0.09$ & $0.42\pm0.12$ & $0.47\pm0.19$ \\
-\quad learned effect only & $0.67\pm0.18$ & $0.73\pm0.19$ & $0.87\pm0.13$ & $0.87\pm0.10$ & $0.20\pm0.15$ & $0.40\pm0.12$ & $0.42\pm0.14$ & $0.47\pm0.19$ \\
-\quad linear shape only & $0.58\pm0.13$ & $0.83\pm0.08$ & $0.88\pm0.10$ & $0.92\pm0.12$ & $0.22\pm0.07$ & $0.30\pm0.15$ & $0.37\pm0.14$ & $0.48\pm0.15$ \\
-Joint linear regression \citep{niggemann2026laplacediag} & $0.50\pm0.08$ & $0.65\pm0.12$ & $0.83\pm0.06$ & $0.87\pm0.11$ & $0.20\pm0.10$ & $0.32\pm0.17$ & $0.33\pm0.13$ & $0.43\pm0.16$ \\
+CAIRN, three signatures & $0.62\pm0.10$ & $0.75\pm0.21$ & $0.85\pm0.14$ & $0.82\pm0.07$ & $0.23\pm0.16$ & $0.42\pm0.13$ & $0.38\pm0.07$ & $0.43\pm0.19$ \\
+\quad cut effect only & $0.67\pm0.18$ & $0.73\pm0.19$ & $0.87\pm0.13$ & $0.87\pm0.10$ & $0.20\pm0.15$ & $0.40\pm0.12$ & $0.42\pm0.14$ & $0.47\pm0.19$ \\
+\quad gradient effect only & $0.42\pm0.16$ & $0.45\pm0.23$ & $0.53\pm0.14$ & $0.48\pm0.09$ & $0.18\pm0.12$ & $0.33\pm0.06$ & $0.30\pm0.05$ & $0.33\pm0.16$ \\
+\quad input only & $0.58\pm0.13$ & $0.83\pm0.08$ & $0.88\pm0.10$ & $0.92\pm0.12$ & $0.22\pm0.07$ & $0.30\pm0.15$ & $0.37\pm0.14$ & $0.48\pm0.15$ \\
+LaplaceDiag-inspired joint linear regression \citep{niggemann2026laplacediag} & $0.50\pm0.08$ & $0.65\pm0.12$ & $0.83\pm0.06$ & $0.87\pm0.11$ & $0.20\pm0.10$ & $0.32\pm0.17$ & $0.33\pm0.13$ & $0.43\pm0.16$ \\
 Cubic polynomial of each input & $0.48\pm0.15$ & $0.78\pm0.11$ & $0.85\pm0.11$ & $0.93\pm0.11$ & $0.27\pm0.12$ & $0.33\pm0.14$ & $0.37\pm0.10$ & $0.45\pm0.13$ \\
 Quadratic and pairwise products & $0.57\pm0.16$ & $0.70\pm0.13$ & $0.88\pm0.10$ & $0.92\pm0.12$ & $0.28\pm0.13$ & $0.33\pm0.20$ & $0.37\pm0.10$ & $0.53\pm0.16$ \\
 Joint additive cubic regression & $0.38\pm0.13$ & $0.57\pm0.12$ & $0.77\pm0.04$ & $0.80\pm0.13$ & $0.25\pm0.12$ & $0.30\pm0.10$ & $0.33\pm0.06$ & $0.35\pm0.12$ \\
 Gain on one input of the learned network & $0.57\pm0.09$ & $0.62\pm0.20$ & $0.88\pm0.14$ & $0.80\pm0.10$ & $0.22\pm0.15$ & $0.33\pm0.10$ & $0.33\pm0.10$ & $0.40\pm0.18$ \\
-\quad true edge in the 95\% set & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
-\quad edges in the set & $5.43\pm0.28$ & $5.20\pm0.22$ & $3.18\pm0.34$ & $1.70\pm0.29$ & $5.70\pm0.62$ & $5.70\pm0.62$ & $5.56\pm0.88$ & $5.22\pm1.41$ \\
+\quad CAIRN: true edge in the 95\% set & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
+\quad CAIRN: edges in the set & $5.43\pm0.28$ & $5.25\pm0.25$ & $3.37\pm0.28$ & $1.95\pm0.32$ & $5.70\pm0.62$ & $5.70\pm0.62$ & $5.59\pm0.90$ & $5.28\pm1.34$ \\
+\quad CAIRN: set equals all candidates & $1.00\pm0.00$ & $0.87\pm0.07$ & $0.34\pm0.09$ & $0.07\pm0.10$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.92\pm0.08$ & $0.75\pm0.17$ \\
 \midrule
 \textbf{Wind-tunnel responses} & \multicolumn{4}{c}{deployed on \texttt{single}, 60 faults, chance 0.29} & \multicolumn{4}{c}{deployed on \texttt{multi}, 72 faults, chance 0.42} \\
 \cmidrule(lr){2-5}\cmidrule(lr){6-9}
-CAIRN, both shapes & $0.37\pm0.06$ & $0.35\pm0.05$ & $0.55\pm0.00$ & $0.47\pm0.06$ & $0.49\pm0.06$ & $0.65\pm0.02$ & $0.64\pm0.02$ & $0.69\pm0.02$ \\
-\quad learned effect only & $0.35\pm0.00$ & $0.40\pm0.05$ & $0.47\pm0.06$ & $0.25\pm0.09$ & $0.42\pm0.17$ & $0.64\pm0.09$ & $0.67\pm0.04$ & $0.51\pm0.06$ \\
-\quad linear shape only & $0.32\pm0.03$ & $0.28\pm0.06$ & $0.50\pm0.00$ & $0.53\pm0.03$ & $0.42\pm0.07$ & $0.46\pm0.13$ & $0.67\pm0.04$ & $0.81\pm0.05$ \\
-Joint linear regression \citep{niggemann2026laplacediag} & $0.43\pm0.03$ & $0.53\pm0.03$ & $0.60\pm0.00$ & $0.58\pm0.03$ & $0.51\pm0.09$ & $0.60\pm0.09$ & $0.69\pm0.09$ & $0.75\pm0.04$ \\
+CAIRN, three signatures & $0.37\pm0.06$ & $0.42\pm0.03$ & $0.53\pm0.03$ & $0.47\pm0.06$ & $0.53\pm0.05$ & $0.67\pm0.00$ & $0.67\pm0.07$ & $0.69\pm0.05$ \\
+\quad cut effect only & $0.35\pm0.00$ & $0.40\pm0.05$ & $0.47\pm0.06$ & $0.25\pm0.09$ & $0.42\pm0.17$ & $0.64\pm0.09$ & $0.67\pm0.04$ & $0.51\pm0.06$ \\
+\quad gradient effect only & $0.35\pm0.00$ & $0.47\pm0.03$ & $0.57\pm0.06$ & $0.32\pm0.03$ & $0.47\pm0.13$ & $0.67\pm0.07$ & $0.68\pm0.06$ & $0.54\pm0.08$ \\
+\quad input only & $0.32\pm0.03$ & $0.28\pm0.06$ & $0.50\pm0.00$ & $0.53\pm0.03$ & $0.42\pm0.07$ & $0.46\pm0.13$ & $0.67\pm0.04$ & $0.81\pm0.05$ \\
+LaplaceDiag-inspired joint linear regression \citep{niggemann2026laplacediag} & $0.43\pm0.03$ & $0.53\pm0.03$ & $0.60\pm0.00$ & $0.58\pm0.03$ & $0.51\pm0.09$ & $0.60\pm0.09$ & $0.69\pm0.09$ & $0.75\pm0.04$ \\
 Cubic polynomial of each input & $0.23\pm0.03$ & $0.20\pm0.09$ & $0.37\pm0.08$ & $0.30\pm0.05$ & $0.38\pm0.08$ & $0.43\pm0.10$ & $0.44\pm0.05$ & $0.47\pm0.02$ \\
 Quadratic and pairwise products & $0.30\pm0.05$ & $0.18\pm0.03$ & $0.20\pm0.05$ & $0.22\pm0.03$ & $0.43\pm0.02$ & $0.49\pm0.09$ & $0.36\pm0.06$ & $0.51\pm0.05$ \\
 Joint additive cubic regression & $0.40\pm0.05$ & $0.52\pm0.03$ & $0.65\pm0.00$ & $0.58\pm0.03$ & $0.47\pm0.06$ & $0.62\pm0.04$ & $0.68\pm0.09$ & $0.78\pm0.05$ \\
 Gain on one input of the learned network & $0.60\pm0.05$ & $0.58\pm0.08$ & $0.67\pm0.03$ & $0.58\pm0.03$ & $0.57\pm0.17$ & $0.65\pm0.10$ & $0.72\pm0.09$ & $0.68\pm0.05$ \\
-\quad true edge in the 95\% set & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.98\pm0.03$ \\
-\quad edges in the set & $2.25\pm0.05$ & $2.15\pm0.01$ & $1.65\pm0.10$ & $1.70\pm0.05$ & $2.19\pm0.14$ & $2.00\pm0.18$ & $1.62\pm0.07$ & $1.43\pm0.24$ \\
+\quad CAIRN: true edge in the 95\% set & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.98\pm0.03$ \\
+\quad CAIRN: edges in the set & $2.25\pm0.05$ & $2.15\pm0.01$ & $1.58\pm0.04$ & $1.54\pm0.04$ & $2.19\pm0.14$ & $2.00\pm0.18$ & $1.60\pm0.09$ & $1.41\pm0.25$ \\
+\quad CAIRN: set equals all candidates & $0.92\pm0.00$ & $0.85\pm0.01$ & $0.38\pm0.02$ & $0.38\pm0.05$ & $0.93\pm0.04$ & $0.79\pm0.05$ & $0.59\pm0.03$ & $0.50\pm0.05$ \\
 \bottomrule
 \end{tabular}}
 \end{table}
