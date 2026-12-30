@@ -1,7 +1,7 @@
 \begin{table}[tbp]
 \centering
 \small
-\caption{Detection when only the strength of one input edge changes, pooled over ten seeds. A fault multiplies one input of one mechanism by the remaining gain (columns $0.3$, $0.6$, $0.8$) from step $200$; an episode has $200$ healthy steps and $800$ further steps. Cells: fraction of faults detected / median delay in steps ($--$ if infinite; a missed fault counts as infinite). Quadratic bets use degree-two polynomials of all inputs, products included. The last column: healthy episodes with any alarm, out of all healthy episodes.}\label{tab:inputs}
+\caption{Detection when only the strength of one input edge changes, pooled over ten seeds (HalfCheetah: seeds 1 to 10; the others: seeds 20 to 29). A fault multiplies one input of one mechanism by the remaining gain (columns $0.3$, $0.6$, $0.8$) from step $200$; an episode has $200$ healthy steps and $800$ further steps. Cells: fraction of faults detected / median delay in steps (-- if infinite; a missed fault counts as infinite). Quadratic bets use degree-two polynomials of all inputs that are parents in the learned graph, products of two included. The last column: healthy episodes with any alarm, out of all healthy episodes. On HalfCheetah the conditional CTM and CUSUM were not run with this protocol: n/a.}\label{tab:inputs}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccc@{\hspace{1.5em}}lcccc}
 \toprule
@@ -31,8 +31,8 @@ PIT and cut bets (CAIRN) & 0.88 / 210 & 0.49 / -- & 0.02 / -- & 0/200 & PIT and 
 PIT and quadratic bets & 0.88 / 272 & 0.41 / -- & 0.01 / -- & 0/200 & PIT and quadratic bets & 0.97 / 124 & 0.79 / 353 & 0.03 / -- & 3/200 \\
 PIT and gradient bets & 0.89 / 215 & 0.47 / -- & 0.03 / -- & 0/200 & PIT and gradient bets & 0.97 / 124 & 0.76 / 360 & 0.03 / -- & 4/200 \\
 PIT and input bets & 0.38 / -- & 0.29 / -- & 0.00 / -- & 0/200 & PIT and input bets & 0.97 / 128 & 0.73 / 398 & 0.02 / -- & 3/200 \\
-Conditional CTM \citep{shaer2026testing} & 0.07 / -- & 0.00 / -- & 0.00 / -- & 0/200 & Conditional CTM \citep{shaer2026testing} & -- & -- & -- & -- \\
-CUSUM \citep{page1954continuous} & 0.26 / -- & 0.01 / -- & 0.01 / -- & 10/200 & CUSUM \citep{page1954continuous} & -- & -- & -- & -- \\
+Conditional CTM \citep{shaer2026testing} & 0.07 / -- & 0.00 / -- & 0.00 / -- & 0/200 & Conditional CTM \citep{shaer2026testing} & n/a & n/a & n/a & n/a \\
+CUSUM \citep{page1954continuous} & 0.26 / -- & 0.01 / -- & 0.01 / -- & 10/200 & CUSUM \citep{page1954continuous} & n/a & n/a & n/a & n/a \\
 \bottomrule
 \end{tabular}}
 \end{table}

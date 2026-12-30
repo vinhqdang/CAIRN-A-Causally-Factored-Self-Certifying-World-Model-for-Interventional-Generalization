@@ -1,6 +1,6 @@
 \begin{table}[tbp]
 \centering
-\caption{Gate copies with lifetimes. Each row runs $20$ parallel streams of $T$ steps with the change at step $T/2$, so $T/2$ steps come before it and $T/2$ after it. Active copies: copies alive at the end of a stream. Time: wall-clock microseconds per step for the $20$ streams together. Delay: median steps after the change, with a miss counted as $T$. No copy set raised a false alarm before the change.}\label{tab:copies}
+\caption{Gate copies with lifetimes. Each row runs $20$ parallel streams of $T$ steps with the change at step $T/2$, so $T/2$ steps come before it and $T/2$ after it. Active copies: copies alive at the end of a stream. The life $c$ of a copy: copy $j$, started at grid point $j$ of spacing $25$, bets for $c$ times the largest power of two dividing $j$ grid points. Time: wall-clock microseconds per step for the $20$ streams together. Delay: median steps after the change, with a miss counted as $T$. No copy set raised a false alarm before the change.}\label{tab:copies}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrrrrrr}
 \toprule
@@ -8,9 +8,9 @@
 \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
 Copies & active & $\mu$s per step & delay & active & $\mu$s per step & delay & active & $\mu$s per step & delay \\
 \midrule
-all copies kept & 80 & 27.9 & 182 & 320 & 71.5 & 212 & 1280 & 317.6 & 240 \\
-$c=4$ & 12 & 16.6 & 205 & 16 & 18.9 & 228 & 20 & 21.3 & 273 \\
-$c=1$ & 2 & 14.0 & 241 & 2 & 14.7 & 230 & 2 & 15.5 & 277 \\
+all copies kept & 80 & 27.9 & 181.5 & 320 & 71.5 & 211.5 & 1280 & 317.6 & 240 \\
+$c=4$ & 12 & 16.6 & 205 & 16 & 18.9 & 228.5 & 20 & 21.3 & 273 \\
+$c=1$ & 2 & 14.0 & 241 & 2 & 14.7 & 230.5 & 2 & 15.5 & 277 \\
 \bottomrule
 \end{tabular}}
 \end{table}
