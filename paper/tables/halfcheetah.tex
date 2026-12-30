@@ -1,28 +1,28 @@
 \begin{table}[tbp]
 \centering
-\caption{Silent actuator faults on HalfCheetah (5 seeds, twelve faults and six healthy episodes per seed). Columns as in Table~\ref{tab:wind}; the additional column gives the fraction of healthy episodes in which any gate alarms. One rule, conformal calibration on whole nominal episodes, sets every method, with one number per method in the first group and one per mechanism in the second.}\label{tab:cheetah}
+\caption{Silent actuator faults on HalfCheetah (five seeds in each block, twelve faults and six healthy episodes per seed). Seeds 6 to 10 were run after all settings were fixed. $F_1$, top-1, and delay as in Table~\ref{tab:wind}; ``healthy'' is the fraction of healthy episodes in which any gate alarms. One rule, conformal calibration on whole nominal episodes, sets every method, with one number per method in the first group and one per mechanism in the second.}\label{tab:cheetah}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccccccc}
 \toprule
- & \multicolumn{6}{c}{threshold as listed} & \multicolumn{2}{c}{matched threshold} \\
-\cmidrule(lr){2-7}\cmidrule(lr){8-9}
-Method & $F_1$ & top-1 & delay & null alarms & healthy alarms & null episodes & $F_1$ & delay \\
+ & \multicolumn{4}{c}{seeds 1--5} & \multicolumn{4}{c}{seeds 6--10} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+Method & $F_1$ & top-1 & delay & healthy & $F_1$ & top-1 & delay & healthy \\
 \midrule
 \multicolumn{9}{l}{\quad\emph{Threshold or tolerance calibrated per episode, level 5\%}} \\
-CAIRN, nominal bands & $0.89\pm0.04$ & $1.00\pm0.00$ & $104$ & $0.00\pm0.00$ & $0.01\pm0.01$ & $0.00\pm0.00$ & $0.63\pm0.14$ & $74$ \\
-CAIRN, one tolerance $\varepsilon=0.2$ & $0.79\pm0.13$ & $0.95\pm0.05$ & $347$ & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.61\pm0.04$ & $204$ \\
-Conditional CTM \citep{shaer2026testing} & $0.91\pm0.04$ & $0.97\pm0.05$ & $358$ & $0.00\pm0.00$ & $0.01\pm0.01$ & $0.00\pm0.00$ & $0.54\pm0.10$ & $129$ \\
-WATCH \citep{prinster2025watch} & $0.93\pm0.01$ & $1.00\pm0.00$ & $444$ & $0.00\pm0.01$ & $0.01\pm0.01$ & $0.03\pm0.07$ & $0.56\pm0.10$ & $184$ \\
-Conformal test martingale & $0.90\pm0.06$ & $0.97\pm0.05$ & $430$ & $0.00\pm0.00$ & $0.01\pm0.01$ & $0.00\pm0.00$ & $0.51\pm0.11$ & $140$ \\
-CAIRN, one tolerance $\varepsilon_{n,\beta}$ & $0.88\pm0.07$ & $0.97\pm0.05$ & $472$ & $0.00\pm0.00$ & $0.02\pm0.01$ & $0.00\pm0.00$ & $0.51\pm0.06$ & $172$ \\
-CUSUM \citep{page1954continuous} & $0.74\pm0.09$ & $1.00\pm0.00$ & $60$ & $0.01\pm0.01$ & $0.05\pm0.03$ & $0.07\pm0.09$ & $0.54\pm0.11$ & $44$ \\
-\multicolumn{9}{l}{\quad\emph{Threshold or tolerance one per mechanism, by the rule that sets the bands}} \\
-Conditional CTM \citep{shaer2026testing}, tolerance & $0.95\pm0.03$ & $1.00\pm0.00$ & $98$ & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.67\pm0.11$ & $102$ \\
-Conditional CTM \citep{shaer2026testing}, threshold & $0.83\pm0.12$ & $1.00\pm0.00$ & $109$ & $0.00\pm0.00$ & $0.04\pm0.04$ & $0.00\pm0.00$ & $0.47\pm0.12$ & $74$ \\
-WATCH \citep{prinster2025watch}, threshold & $0.73\pm0.13$ & $0.87\pm0.10$ & $352$ & $0.00\pm0.00$ & $0.02\pm0.02$ & $0.03\pm0.07$ & $0.50\pm0.13$ & $186$ \\
-Conformal test martingale, threshold & $0.80\pm0.17$ & $1.00\pm0.00$ & $116$ & $0.00\pm0.00$ & $0.05\pm0.05$ & $0.00\pm0.00$ & $0.43\pm0.12$ & $69$ \\
-CAIRN, $\varepsilon_{n,\beta}$, threshold & $0.79\pm0.12$ & $1.00\pm0.00$ & $143$ & $0.00\pm0.00$ & $0.05\pm0.04$ & $0.03\pm0.07$ & $0.42\pm0.08$ & $74$ \\
-CUSUM \citep{page1954continuous}, threshold & $0.85\pm0.08$ & $1.00\pm0.00$ & $99$ & $0.01\pm0.01$ & $0.02\pm0.01$ & $0.07\pm0.09$ & $0.51\pm0.05$ & $44$ \\
+CAIRN, nominal bands & $0.89\pm0.04$ & $1.00\pm0.00$ & $104$ & $0.00\pm0.00$ & $0.96\pm0.05$ & $1.00\pm0.00$ & $100$ & $0.03\pm0.07$ \\
+CAIRN, one tolerance $\varepsilon=0.2$ & $0.79\pm0.13$ & $0.95\pm0.05$ & $347$ & $0.00\pm0.00$ & $0.80\pm0.11$ & $0.92\pm0.08$ & $506$ & $0.03\pm0.07$ \\
+Conditional CTM \citep{shaer2026testing} & $0.91\pm0.04$ & $0.97\pm0.05$ & $358$ & $0.00\pm0.00$ & $0.89\pm0.09$ & $0.95\pm0.05$ & $455$ & $0.03\pm0.07$ \\
+WATCH \citep{prinster2025watch} & $0.93\pm0.01$ & $1.00\pm0.00$ & $444$ & $0.03\pm0.07$ & $0.83\pm0.19$ & $0.95\pm0.07$ & $422$ & $0.13\pm0.14$ \\
+Conformal test martingale & $0.90\pm0.06$ & $0.97\pm0.05$ & $430$ & $0.00\pm0.00$ & $0.91\pm0.06$ & $0.93\pm0.07$ & $464$ & $0.03\pm0.07$ \\
+CAIRN, one tolerance $\varepsilon_{n,\beta}$ & $0.88\pm0.07$ & $0.97\pm0.05$ & $472$ & $0.00\pm0.00$ & $0.86\pm0.09$ & $0.92\pm0.08$ & $576$ & $0.03\pm0.07$ \\
+CUSUM \citep{page1954continuous} & $0.74\pm0.09$ & $1.00\pm0.00$ & $60$ & $0.07\pm0.09$ & $0.70\pm0.07$ & $1.00\pm0.00$ & $60$ & $0.17\pm0.20$ \\
+\multicolumn{9}{l}{\quad\emph{Threshold or tolerance set per mechanism by the same rule}} \\
+Conditional CTM \citep{shaer2026testing}, tolerance & $0.95\pm0.03$ & $1.00\pm0.00$ & $98$ & $0.00\pm0.00$ & $0.97\pm0.04$ & $1.00\pm0.00$ & $100$ & $0.00\pm0.00$ \\
+Conditional CTM \citep{shaer2026testing}, threshold & $0.83\pm0.12$ & $1.00\pm0.00$ & $109$ & $0.00\pm0.00$ & $0.82\pm0.10$ & $1.00\pm0.00$ & $110$ & $0.03\pm0.07$ \\
+WATCH \citep{prinster2025watch}, threshold & $0.73\pm0.13$ & $0.87\pm0.10$ & $352$ & $0.03\pm0.07$ & $0.82\pm0.13$ & $0.90\pm0.14$ & $322$ & $0.07\pm0.09$ \\
+Conformal test martingale, threshold & $0.80\pm0.17$ & $1.00\pm0.00$ & $116$ & $0.00\pm0.00$ & $0.85\pm0.06$ & $1.00\pm0.00$ & $126$ & $0.00\pm0.00$ \\
+CAIRN, $\varepsilon_{n,\beta}$, threshold & $0.79\pm0.12$ & $1.00\pm0.00$ & $143$ & $0.03\pm0.07$ & $0.79\pm0.11$ & $1.00\pm0.00$ & $104$ & $0.03\pm0.07$ \\
+CUSUM \citep{page1954continuous}, threshold & $0.85\pm0.08$ & $1.00\pm0.00$ & $99$ & $0.07\pm0.09$ & $0.78\pm0.11$ & $1.00\pm0.00$ & $78$ & $0.10\pm0.22$ \\
 StableRCA \citep{lin2026stablerca} (offline) & -- & $0.25\pm0.18$ & -- & -- & -- & -- & -- & -- \\
 tsDCI \citep{ruer2026root} (offline) & -- & $0.13\pm0.07$ & -- & -- & -- & -- & -- & -- \\
 \bottomrule
