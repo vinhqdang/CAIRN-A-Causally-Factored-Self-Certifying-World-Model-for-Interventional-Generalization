@@ -14,8 +14,9 @@ has its own neural mechanism over a learned graph, the network can be asked how 
 prediction would change if one input were weakened. We use the answer three times: to
 bet on changes that a calibration test cannot see, to rank the edges after an alarm
 with closed-form evidence and a confidence set, and to repair the prediction without
-gradient steps. We state what each step guarantees and under which assumptions, and
-run the whole loop through repeated faults and recovery.
+gradient steps. We state what each step guarantees and under which assumptions, quantify what a
+monitor loses when it ignores the inputs, and run the whole loop through repeated
+faults and recovery.
 
 We believe the manuscript suits Neural Networks because the learned network itself is
 the source of the hypotheses, and because the results concern the reliability of

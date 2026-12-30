@@ -1,24 +1,24 @@
 \begin{table}[tbp]
 \centering
-\caption{Blind spot of the PIT gate. Each row has $100$ episodes with a change at the start; a gate alarms when its evidence reaches $20$. In each step the score $C$ is standard normal and the PIT is $u=\Phi(-\kappa C+s\varepsilon)$ with $\varepsilon$ standard normal, $\kappa$ the strength of the dependence on $C$, and $s=\sqrt{1-\kappa^2}$ (uniform PITs) or $s=1$ (unit spread). Detected: fraction of episodes with an alarm after the change. Delays are medians in steps (a median ending in $.5$ has one decimal), and -- where fewer than half of the episodes are detected. The edge gate adds one bet on the score to the PIT bets. The bound is $\log 20$ divided by the Kullback--Leibler divergence per step between the shifted and the nominal normal scores, a Wald-type lower bound on the expected delay of the PIT gate. Stream length $T$: $5{,}000$ steps in the uniform mode and $\min(20000, 400/\kappa^3)$ in the shift mode.}\label{tab:blind}
+\caption{Blind spot of the PIT gate. Each row has $100$ episodes with a change at the start; a gate alarms when its evidence reaches $20$. In each step the score $C$ is standard normal and the PIT is $u=\Phi(-\kappa C+s\varepsilon)$ with $\varepsilon$ standard normal, $\kappa$ the strength of the dependence on $C$, and $s=\sqrt{1-\kappa^2}$ (uniform PITs) or $s=1$ (unit spread). Detected: fraction of episodes with an alarm after the change. Delays are medians in steps (a median ending in $.5$ has one decimal), and -- where fewer than half of the episodes are detected. The edge gate adds one bet on the score to the PIT bets. The bounds are $\log 20$ divided by the Kullback--Leibler divergences \eqref{eq:klgauss}: no test of the PITs, or of the pairs of PIT and score, that alarms with probability one has a smaller expected delay. Stream length $T$: $5{,}000$ steps in the uniform mode and $\min(20000, 400/\kappa^3)$ in the shift mode.}\label{tab:blind}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{lrrrrrr}
+\begin{tabular}{lrrrrrrr}
 \toprule
-$\kappa$ & $T$ & PIT detected & PIT delay & edge detected & edge delay & bound \\
+$\kappa$ & $T$ & PIT detected & PIT delay & edge detected & edge delay & PIT bound & pair bound \\
 \midrule
-\multicolumn{7}{l}{\textbf{PITs stay uniform}} \\
-$0.8$ & $5{,}000$ & 0.04 & -- & 1.00 & $34$ & -- \\
-$0.6$ & $5{,}000$ & 0.04 & -- & 1.00 & $52.5$ & -- \\
-$0.4$ & $5{,}000$ & 0.07 & -- & 1.00 & $97$ & -- \\
-$0.3$ & $5{,}000$ & 0.05 & -- & 1.00 & $164.5$ & -- \\
-$0.2$ & $5{,}000$ & 0.03 & -- & 1.00 & $318.5$ & -- \\
+\multicolumn{8}{l}{\textbf{PITs stay uniform}} \\
+$0.8$ & $5{,}000$ & 0.04 & -- & 1.00 & $34$ & -- & -- \\
+$0.6$ & $5{,}000$ & 0.04 & -- & 1.00 & $52.5$ & -- & -- \\
+$0.4$ & $5{,}000$ & 0.07 & -- & 1.00 & $97$ & -- & -- \\
+$0.3$ & $5{,}000$ & 0.05 & -- & 1.00 & $164.5$ & -- & -- \\
+$0.2$ & $5{,}000$ & 0.03 & -- & 1.00 & $318.5$ & -- & -- \\
 \midrule
-\multicolumn{7}{l}{\textbf{Unit spread, $b=0$}} \\
-$0.8$ & $781$ & 1.00 & $127$ & 1.00 & $43$ & $41.2$ \\
-$0.6$ & $1{,}851$ & 1.00 & $323$ & 1.00 & $60$ & $114.1$ \\
-$0.4$ & $6{,}249$ & 1.00 & $1246.5$ & 1.00 & $100$ & $517.4$ \\
-$0.3$ & $14{,}814$ & 0.99 & $4604.5$ & 1.00 & $148.5$ & $1567.5$ \\
-$0.2$ & $20{,}000$ & 0.39 & -- & 1.00 & $273$ & $7688.4$ \\
+\multicolumn{8}{l}{\textbf{Unit spread, $b=0$}} \\
+$0.8$ & $781$ & 1.00 & $127$ & 1.00 & $43$ & $41.2$ & $9.4$ \\
+$0.6$ & $1{,}851$ & 1.00 & $323$ & 1.00 & $60$ & $114.1$ & $16.6$ \\
+$0.4$ & $6{,}249$ & 1.00 & $1246.5$ & 1.00 & $100$ & $517.4$ & $37.4$ \\
+$0.3$ & $14{,}814$ & 0.99 & $4604.5$ & 1.00 & $148.5$ & $1567.5$ & $66.6$ \\
+$0.2$ & $20{,}000$ & 0.39 & -- & 1.00 & $273$ & $7688.4$ & $149.8$ \\
 \bottomrule
 \end{tabular}}
 \end{table}

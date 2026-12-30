@@ -95,6 +95,8 @@ python experiments/motor_faults.py --graph learned --seed 0   # also known; seed
 python experiments/structure_ablation.py --seed 6 --steps 2500   # seeds 1-10
 python experiments/wind_structure.py --src multi --seed 0   # also single; seeds 0-2
 python experiments/diagnosis_stress.py --kind even --seed 20   # also monotone, interaction; seeds 20-29
+python experiments/interaction_order.py --order 3 --seed 20   # orders 2-4; seeds 20-29
+python experiments/stopping_learned.py --kind even --seed 20    # also monotone, interaction; seeds 20-29
 python experiments/offline_rca.py --data halfcheetah --seed 1
 python experiments/wind_graph.py --src multi --seed 0      # also --src single; seeds 0-2
 python experiments/unknown_variables.py --noise laplace --seed 10   # seeds 10-19

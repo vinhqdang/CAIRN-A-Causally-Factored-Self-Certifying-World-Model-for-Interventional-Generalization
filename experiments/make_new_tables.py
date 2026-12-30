@@ -517,8 +517,10 @@ def repair():
                 ms([np.mean([r[k][j] for r in s]) for s in R], 3) if ok else "--"
                 for j in range(len(ns))]))
     write("repair.tex", "Pinball loss of the faulty mechanism on held-out "
-          "episodes after a repair from the first $n$ samples (standardized "
-          "units).", "tab:repair", "lccccc",
+          "episodes after a repair from the first $n$ samples after the fault "
+          "(standardized units). On HalfCheetah these are consecutive steps of one episode of "
+          "$1{,}000$ steps per motor, with the motor at $30\\%$ from the first step, and the "
+          "loss is measured on three further episodes with the same fault.", "tab:repair", "lccccc",
           "Repair & " + " & ".join(f"$n={n:,}$".replace(",", "{,}")
                                    for n in ns), rows)
 
@@ -697,13 +699,14 @@ def blind():
     rows = []
     for i, (mode, lab) in enumerate((("uniform", "PITs stay uniform"),
                                      ("shift", "Unit spread, $b=0$"))):
-        rows += [r"\midrule"] * bool(i) + [rf"\multicolumn{{7}}{{l}}{{\textbf{{{lab}}}}} \\"]
+        rows += [r"\midrule"] * bool(i) + [rf"\multicolumn{{8}}{{l}}{{\textbf{{{lab}}}}} \\"]
         for x in (y for y in R if y["mode"] == mode):
             rows.append(" & ".join([f"${x['kappa']}$",
                                     f"${x['T']:,}$".replace(",", "{,}"),
                                     f"{x['pit_detected']:.2f}", num(x["pit"]),
                                     f"{x['edge_detected']:.2f}", num(x["edge"]),
-                                    num(x.get("pit_bound"))]))
+                                    num(x.get("pit_bound")),
+                                    num(2 * np.log(20) / x["kappa"] ** 2) if "pit_bound" in x else "--"]))
     write("blind.tex", "Blind spot of the PIT gate. Each row has $100$ episodes "
           "with a change at the start; a gate alarms when its evidence reaches "
           "$20$. In each step the score $C$ is standard normal and the PIT is "
@@ -714,13 +717,14 @@ def blind():
           "Delays are medians in steps (a median ending in $.5$ has one decimal), "
           "and -- where fewer than half of the "
           "episodes are detected. The edge gate adds one bet on the score to the "
-          "PIT bets. The bound is $\\log 20$ divided by the Kullback--Leibler "
-          "divergence per step between the shifted and the nominal normal scores, "
-          "a Wald-type lower bound on the expected delay of the PIT gate. Stream "
+          "PIT bets. The bounds are $\\log 20$ divided by the "
+          "Kullback--Leibler divergences \\eqref{eq:klgauss}: no test of the PITs, or of "
+          "the pairs of PIT and score, that alarms with probability one has a smaller "
+          "expected delay. Stream "
           "length $T$: $5{,}000$ steps in the uniform mode and "
           "$\\min(20000, 400/\\kappa^3)$ in the shift mode.", "tab:blind",
-          "lrrrrrr", r"$\kappa$ & $T$ & PIT detected & PIT delay & edge detected "
-          r"& edge delay & bound", rows)
+          "lrrrrrrr", r"$\kappa$ & $T$ & PIT detected & PIT delay & edge detected "
+          r"& edge delay & PIT bound & pair bound", rows)
 
 
 def copies():
@@ -823,7 +827,7 @@ LOOP_SYS = [("monotone", "Monotone"), ("even", "Even"), ("interaction", "Interac
 LOOP_ON, LOOP_OFF = (2000, 5000), 8000  # as in closed_loop.py
 LOOP_V = [("none", "No action"), ("closed", "Closed form or healthy model"),
           ("refit", "Refit or healthy model"),
-          ("cairn", "All three candidates (CAIRN)"),
+          ("cairn", "CAIRN (closed form, refit, or healthy model)"),
           ("PIT gates", r"\quad same, alarms from the PIT only"),
           ("CUSUM alarms", r"\quad same, alarms from CUSUM"),
           ("no signatures", "Quadratic bets, linear repair, refit"),
@@ -897,9 +901,12 @@ def loop():
           f"seeds ($N={N}$ faults). A fault is alarmed when its mechanism raises an "
           "alarm between its onset and the end of the fault, with the delay in steps "
           "from the onset. Replaced: mechanisms put in service other than the current "
-          "one, per stream. Harmful: among the exchanges (events with a measured "
-          "change whose choice is not the current mechanism), the share after which "
-          "the prediction became worse. Edge named: share of alarmed faults whose "
+          "one, per stream. Harmful: share of the exchanges after which "
+          "the prediction became worse. For this we apply the old and the new mechanism to "
+          "the same later samples, from the exchange to the next change of the system "
+          "(second fault, recovery, or end of the stream), and compare their mean realized "
+          "pinball loss; the few exchanges with fewer than $100$ such samples are left "
+          "out. Edge named: share of alarmed faults whose "
           "first event blames the true input; in parentheses, the faults whose target "
           "edge is in the graph, since an edge outside it cannot be named. Seconds: "
           "mean time per event. Variants without alarms show dashes in the alarm "
@@ -1002,11 +1009,60 @@ def tests():
           "diagnosis runs use seeds 30 to 39. E and F: total excess loss, CAIRN "
           "minus the other variant, so negative favours CAIRN. The variants in F were "
           "added after those in E had been tested. With ten seeds the smallest "
-          "possible uncorrected $p$ is $0.002$, so in one family of the $40$ loop comparisons "
-          "no corrected $p$ could fall below $0.078$.",
+          "possible uncorrected $p$ is $0.002$. F is exploratory. If E and F are "
+          "corrected as one family of $40$ comparisons, none is significant at $0.05$: the "
+          "$17$ comparisons whose sign agrees in all ten seeds get $p=0.078$.",
           "tab:tests", "lccccc",
           "Comparison & Monotone & Even & Interaction & Motors known & Motors learned",
           rows, size="\\small\n")
+
+ORDER_V = [("pit", "PIT only"), ("cut", "PIT and cut signature (CAIRN)"),
+           ("grad", "PIT and gradient signature"), ("linear", "PIT and linear bets"),
+           ("quadratic", "PIT and quadratic bets"), ("cubic", "PIT and cubic bets"),
+           ("oracle", "PIT and the true effect"),
+           ("ctm", "Conditional CTM, tolerance per score"), ("cusum", "CUSUM")]
+
+
+def order_delays(files, v, keep):
+    """Per file, the delay of every fault with this gain; an alarm before the
+    change counts as a miss."""
+    out = []
+    for o in files:
+        a = [x[0] for s, x in zip(o["streams"], o["alarms"][v]) if s["keep"] == keep]
+        out.append([x - o["pre"] if x >= o["pre"] else np.inf for x in a])
+    return np.array(out, float)
+
+
+def order():
+    R = {k: load(f"order_k{k}_seed2[0-9].json", 10) for k in (2, 3, 4)}
+    rate = lambda k, v, g: np.isfinite(order_delays(R[k], v, g)).mean(1)
+    comp = [(v, k, g) for v in ("quadratic", "cubic") for k in R for g in (0.3, 0.6)]
+    d = {c: rate(c[1], "cut", c[2]) - rate(c[1], c[0], c[2]) for c in comp}
+    for c, p in zip(comp, holm([wil(d[c]) for c in comp])):
+        print("order: cut -", *c, f"{d[c].mean():.3f} p={p:.3f}")
+    rows = []
+    for v, lab in ORDER_V:
+        cells = [lab]
+        for k in R:
+            for g in (0.3, 0.6):
+                D = order_delays(R[k], v, g)
+                m = np.median(D)
+                cells.append(f"${np.isfinite(D).mean():.2f}$ "
+                             f"({'--' if np.isinf(m) else f'{m:.0f}'})")
+        null = [x[0] >= 0 for k in R for o in R[k]
+                for s, x in zip(o["streams"], o["alarms"][v]) if s["node"] is None]
+        rows.append(" & ".join(cells + [f"{sum(null)}/{len(null)}"]))
+    c = [np.mean([o["corr_a1"] for o in R[k]]) for k in R]
+    write("order.tex", "Detection when only a product of $k$ inputs weakens: rate of "
+          "detection and, in parentheses, median delay in steps (-- if fewer than half "
+          "of the faults are found), for two remaining gains. Ten seeds with $30$ "
+          "faulty episodes for each gain. Healthy: healthy episodes with an alarm. The correlation of "
+          "the learned cut signature with the true effect is on average "
+          + ", ".join(f"${x:.2f}$" for x in c) + " for $k=2,3,4$.", "tab:order", "lccccccc",
+          r" & \multicolumn{2}{c}{$k=2$} & \multicolumn{2}{c}{$k=3$} & "
+          r"\multicolumn{2}{c}{$k=4$} & \\ Bets & "
+          + " & ".join(["$0.3$ & $0.6$"] * 3) + " & healthy", rows)
+
 
 def stress():
     R = {k: load(f"stress_{k}_seed2[0-9].json") for k, _ in KINDS}
@@ -1055,16 +1111,17 @@ def stress():
           "signature at $n=50$ when the input is set to zero, replaced by values of "
           "the calibration data, or replaced by its prediction from the other "
           "parents. Two edges: both parents of one node weakened to $0.3$ ($18$ pairs "
-          "per seed); the $95\\%$ set is the averaged confidence set of the three "
+          "per seed); the $95\\%$ set is the confidence set from the averaged evidence of the three "
           "signatures.", "tab:stress", "lccc", "Model and test & "
           + " & ".join(l for _, l in KINDS), rows)
 
 
 def stopping():
     R = {k: load(f"stress_{k}_seed2[0-9].json") for k, _ in KINDS}
+    L = {k: load(f"stoplearned_{k}_seed2[0-9].json", 10) for k, _ in KINDS}
     rows = []
     for i, (k, lab) in enumerate(KINDS):
-        rows += [r"\midrule"] * bool(i) + [rf"\multicolumn{{8}}{{l}}{{\textbf{{{lab}}}}} \\"]
+        rows += [r"\midrule"] * bool(i) + [rf"\multicolumn{{10}}{{l}}{{\textbf{{{lab}}}}} \\"]
         for g in (0.3, 0.6, 0.8):
             S = [s for o in R[k] for s in o["strength"] if s["gain"] == g]
             top = [ms([np.mean([r["mix3"] for s in o["strength"] if s["gain"] == g
@@ -1073,19 +1130,24 @@ def stopping():
             stopped = [s["stop_n"] for s in S if s["stop_n"] is not None]
             med = np.median([s["stop_n"] if s["stop_n"] is not None else np.inf for s in S])
             right = [s["stop_right"] for s in S if s["stop_n"] is not None]
+            ls = [s for o in L[k] for s in o["records"] if s["gain"] == g]
+            lr = [bool(s["right"]) for s in ls if s["stop_n"] is not None]
             rows.append(" & ".join([f"${g}$"] + top + [
                 f"{len(stopped) / len(S):.2f}", "--" if np.isinf(med) else f"{med:.0f}",
-                f"{sum(right)}/{len(right)}"]))
+                f"{sum(right)}/{len(right)}"]
+                + [f"{len(lr) / len(ls):.2f}", f"{sum(lr)}/{len(lr)}"]))
     write("stopping.tex", "Stopping: top-1 rate of the three-signature diagnosis for "
           "single faults at four buffer lengths (mean and standard deviation over "
-          "seeds), and the first sample count at which the averaged confidence set "
+          "seeds), and the first sample count at which the confidence set from the averaged evidence "
           "holds one edge, checked every $10$ samples up to $1{,}000$. Stopped: "
           "fraction of the faults for which this happens, pooled over seeds. Median: "
           "over all faults, a fault that never stops counting as infinite; -- if "
           "the median is infinite. Right edge: stopped faults whose remaining edge is "
-          "the faulty one, pooled over seeds.", "tab:stop", "lccccccc",
+          "the faulty one, pooled over seeds. The last two columns repeat the rule on the "
+          "same streams with the learned graph; a faulty edge that this graph misses "
+          "counts as wrong when the rule stops.", "tab:stop", "lccccccccc",
           "Gain & $n=50$ & $n=100$ & $n=200$ & $n=400$ & stopped & median $n$ "
-          "& right edge", rows)
+          "& right edge & stopped, learned & right, learned", rows)
 
 
 if __name__ == "__main__":
@@ -1094,7 +1156,7 @@ if __name__ == "__main__":
               lambda: cheetah(False), adaptation, attribution, chain, repair,
               motor, structure, wind_structure, discovery, wind_graph,
               corruption, unknown, misspec, blind, copies, inputs, loop, tests,
-              stress, stopping):
+              order, stress, stopping):
         try:
             f()
             print("ok     ", f.__name__)

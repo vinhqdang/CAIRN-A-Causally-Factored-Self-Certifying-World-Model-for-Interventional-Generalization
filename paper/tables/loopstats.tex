@@ -1,6 +1,6 @@
 \begin{table}[tbp]
 \centering
-\caption{Loop statistics pooled over the five settings and ten seeds ($N=300$ faults). A fault is alarmed when its mechanism raises an alarm between its onset and the end of the fault, with the delay in steps from the onset. Replaced: mechanisms put in service other than the current one, per stream. Harmful: among the exchanges (events with a measured change whose choice is not the current mechanism), the share after which the prediction became worse. Edge named: share of alarmed faults whose first event blames the true input; in parentheses, the faults whose target edge is in the graph, since an edge outside it cannot be named. Seconds: mean time per event. Variants without alarms show dashes in the alarm columns. A dash also means that no event of the variant has the quantity.}\label{tab:loopstats}
+\caption{Loop statistics pooled over the five settings and ten seeds ($N=300$ faults). A fault is alarmed when its mechanism raises an alarm between its onset and the end of the fault, with the delay in steps from the onset. Replaced: mechanisms put in service other than the current one, per stream. Harmful: share of the exchanges after which the prediction became worse. For this we apply the old and the new mechanism to the same later samples, from the exchange to the next change of the system (second fault, recovery, or end of the stream), and compare their mean realized pinball loss; the few exchanges with fewer than $100$ such samples are left out. Edge named: share of alarmed faults whose first event blames the true input; in parentheses, the faults whose target edge is in the graph, since an edge outside it cannot be named. Seconds: mean time per event. Variants without alarms show dashes in the alarm columns. A dash also means that no event of the variant has the quantity.}\label{tab:loopstats}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccccc}
 \toprule
@@ -9,7 +9,7 @@ Variant & alarmed & median delay & replaced per stream & harmful & edge named & 
 No action & 285/300 & 150 & -- & -- & -- & -- \\
 Closed form or healthy model & 296/300 & 150 & 5.63 & 0.06 & 247/296 (247/269) & 0.00 \\
 Refit or healthy model & 296/300 & 150 & 4.36 & 0.04 & 247/296 (247/269) & 3.17 \\
-All three candidates (CAIRN) & 296/300 & 150 & 4.71 & 0.02 & 247/296 (247/269) & 2.71 \\
+CAIRN (closed form, refit, or healthy model) & 296/300 & 150 & 4.71 & 0.02 & 247/296 (247/269) & 2.71 \\
 \quad same, alarms from the PIT only & 233/300 & 92 & 3.60 & 0.01 & 203/233 (203/207) & 2.80 \\
 \quad same, alarms from CUSUM & 263/300 & 40 & 5.49 & 0.10 & 223/263 (223/236) & 2.55 \\
 Quadratic bets, linear repair, refit & 294/300 & 164 & 4.63 & 0.03 & 209/294 (209/267) & 2.78 \\
