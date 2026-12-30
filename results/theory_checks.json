@@ -781,5 +781,17 @@
    "regret": 294.0,
    "regret_early": 0.0
   }
+ ],
+ "wrong_edge": [
+  {
+   "n": 50,
+   "covered": 0.065,
+   "top1": 0.0
+  },
+  {
+   "n": 200,
+   "covered": 0.0,
+   "top1": 0.0
+  }
  ]
 }

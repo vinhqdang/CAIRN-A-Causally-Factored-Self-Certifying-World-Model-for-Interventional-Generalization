@@ -43,6 +43,9 @@ BLOCK, FLOOR = 400, 0.02
 EPSS = (0.1, 0.2, 0.3, 0.4, 0.5)
 # A payoff 2u - 1 moves twice as fast as u, the scale of the CTM margin.
 MARGINS = tuple(e / 2 for e in EPSS)
+# Larger margins, so that the grid of the CTM is not the shorter one.  They
+# are evaluated without advancing the generator of the PITs.
+WIDE = (0.3, 0.35, 0.4, 0.45, 0.5)
 
 
 def cut(e, a, b):
@@ -189,6 +192,11 @@ def run(src, seed, L, steps):
                             flat(ent), flat(cal), stream(flat, w), DELTA, seed, drop))
         P.update({f"cctm_margin{e}": ctm_margin_path(
             ref_u, stream(lambda x: raw(m, x), w), e, DELTA) for e in MARGINS})
+        state = gen.get_state()
+        uw = stream(lambda x: raw(m, x), w)
+        gen.set_state(state)
+        P.update({f"cctm_margin{e}": ctm_margin_path(ref_u, uw, e, DELTA)
+                  for e in WIDE})
         P.update({f"{k}_nominal": P[k] / c for k, c in out["nominal"].items()})
         paths.append(P)
         # One gate fed with all PITs in turn: no localization.
@@ -227,7 +235,10 @@ def run(src, seed, L, steps):
     fracm = {e: float(np.mean((ctm_margin_path(ref_u, raw(m, tune), e, DELTA)
                                >= 1).any(0))) for e in MARGINS}
     out["eps_tuned"] = tune_tolerance(frac.get, EPSS)
-    out["margin_tuned"] = tune_tolerance(fracm.get, MARGINS)
+    uw = raw(m, tune)
+    fracm.update({e: float(np.mean((ctm_margin_path(ref_u, uw, e, DELTA)
+                                    >= 1).any(0))) for e in WIDE})
+    out["margin_tuned"] = tune_tolerance(fracm.get, MARGINS + WIDE)
     out["tune_alarms"] = {"eps": list(frac.items()),
                           "margin": list(fracm.items())}
     for P in paths:

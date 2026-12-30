@@ -112,6 +112,24 @@ def shapes(rng, reps=300, J=4, gains=(.3, .6, .9)):
     return out
 
 
+def wrong_edge(rng, reps=200, sizes=(50, 200)):
+    """A fault on input 1 with the form of the effect of a correlated input 2:
+    how often the set still contains input 1."""
+    out = []
+    for n in sizes:
+        cov, first = [], []
+        for _ in range(reps):
+            x1 = rng.normal(size=n)
+            x2 = .99 * x1 + np.sqrt(1 - .99 ** 2) * rng.normal(size=n)
+            u = norm.cdf(-(x1 ** 2 - 1) + rng.normal(size=n))
+            C = np.c_[x1, x2 ** 2 - 1]
+            dg = EdgeDiagnosis(2).update(u, C)
+            cov.append(0 in average_shapes([dg])[1])
+            first.append(dg.best == 0)
+        out.append(dict(n=n, covered=float(np.mean(cov)), top1=float(np.mean(first))))
+    return out
+
+
 def copies(rng, delta=25):
     """Time per step, live copies and delay with all copies or with sparse ones."""
     out = []
@@ -159,6 +177,7 @@ if __name__ == "__main__":
     rng = np.random.default_rng(82)
     o = {"rate": rate(rng), "blind": blind(rng), "shapes": shapes(rng), "copies": copies(rng)}
     o["ons"] = ons(np.random.default_rng(84))
+    o["wrong_edge"] = wrong_edge(np.random.default_rng(85))
     p = os.path.join(os.path.dirname(__file__), "..", "results", "theory_checks.json")
     with open(p, "w") as f:
         json.dump(o, f, indent=1)
@@ -166,6 +185,6 @@ if __name__ == "__main__":
     print("rate: max |measured - theory| / theory",
           max(abs(x["measured"] / x["theory"] - 1) for x in r),
           "corr", np.corrcoef([x["measured"] for x in r], [x["theory"] for x in r])[0, 1])
-    for k in ("blind", "shapes", "copies", "ons"):
+    for k in ("blind", "shapes", "copies", "ons", "wrong_edge"):
         for x in o[k]:
             print(k, {a: round(b, 3) if isinstance(b, float) else b for a, b in x.items()})
