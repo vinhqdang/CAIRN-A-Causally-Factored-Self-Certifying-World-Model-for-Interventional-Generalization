@@ -16,6 +16,7 @@ from scipy.stats import norm
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import cairn.edge_gate as edge_gate
 from cairn.diagnosis import EdgeDiagnosis, average_shapes
 from cairn.edge_gate import edge_payoffs, gate_log_wealth, mixture_log_wealth, pit_payoffs
 
@@ -133,9 +134,31 @@ def copies(rng, delta=25):
     return out
 
 
+def ons(rng, E=200, T=6000, pre=2000):
+    """Median delay of the mixture gate with the step constant of the gates and
+    with the one of the regret bound, for a mean shift of the normal scores."""
+    out, own = [], edge_gate._ONS_C
+    for eps in (.04, .3):
+        for shift in (.2, .5, 1.):
+            z = rng.normal(size=(E, T))
+            z[:, pre:] += shift
+            r = dict(eps=eps, shift=shift)
+            for name, c in (("gate", own), ("regret", 16 * (1 + eps) / (1 - eps))):
+                edge_gate._ONS_C = c
+                W = gate_log_wealth(mixture_log_wealth(pit_payoffs(norm.cdf(z)), eps=eps),
+                                    np.zeros(2, int), np.ones(2) / 2)[..., 0]
+                hit = W[:, pre:] >= LOG20
+                r[name] = float(np.median(np.where(hit.any(1), hit.argmax(1) + 1., np.inf)))
+                r[name + "_early"] = float((W[:, :pre].max(1) >= LOG20).mean())
+            edge_gate._ONS_C = own
+            out.append({k: None if v == np.inf else v for k, v in r.items()})
+    return out
+
+
 if __name__ == "__main__":
     rng = np.random.default_rng(82)
     o = {"rate": rate(rng), "blind": blind(rng), "shapes": shapes(rng), "copies": copies(rng)}
+    o["ons"] = ons(np.random.default_rng(84))
     p = os.path.join(os.path.dirname(__file__), "..", "results", "theory_checks.json")
     with open(p, "w") as f:
         json.dump(o, f, indent=1)
@@ -143,6 +166,6 @@ if __name__ == "__main__":
     print("rate: max |measured - theory| / theory",
           max(abs(x["measured"] / x["theory"] - 1) for x in r),
           "corr", np.corrcoef([x["measured"] for x in r], [x["theory"] for x in r])[0, 1])
-    for k in ("blind", "shapes", "copies"):
+    for k in ("blind", "shapes", "copies", "ons"):
         for x in o[k]:
             print(k, {a: round(b, 3) if isinstance(b, float) else b for a, b in x.items()})
