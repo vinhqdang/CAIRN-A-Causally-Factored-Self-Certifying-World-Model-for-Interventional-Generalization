@@ -966,12 +966,93 @@ def tests():
           rows, size="\\small\n")
 
 
+def stress():
+    R = {k: load(f"stress_{k}_seed2[0-9].json") for k, _ in KINDS}
+
+    def cells(lab, f):
+        return row([lab] + [ms([f(o) for o in R[k]]) for k, _ in KINDS])
+
+    def graph(name, present=None):
+        return lambda o: np.mean([r.get("mix3", False) for r in o["graph"]
+                                  if r["graph"] == name and (present is None
+                                                             or r["present"] == present)])
+
+    def mask(k):
+        return lambda o: np.mean([r[k] for r in o["mask"] if r["n"] == 50])
+
+    def pair(n, key):
+        return lambda o: np.mean([(not r["any"]) if key == "none" else r[key]
+                                  for r in o["pairs"] if r["n"] == n])
+
+    block = lambda t: rf"\multicolumn{{4}}{{l}}{{\textbf{{{t}}}}} \\"
+    rows = [block("Graph given to the diagnosis ($n=100$, gain $0.3$, three signatures)")]
+    for name, lab in (("true", "True graph"), ("add4", "4 wrong edges added"),
+                      ("add8", "8 wrong edges added"), ("full", "Full graph"),
+                      ("drop4", "4 true edges removed"), ("drop8", "8 true edges removed")):
+        rows.append(cells(lab, graph(name)))
+        if name.startswith("drop"):
+            rows.append(cells(r"\quad faulty edge still in the graph", graph(name, True)))
+    rows += [r"\midrule", block("Masking of the cut signature ($n=50$)")]
+    rows += [cells(lab, mask(k)) for k, lab in (
+        ("zero", "Training mean (default)"),
+        ("marginal", "Average over 32 calibration values"),
+        ("conditional", "Prediction from the other inputs"))]
+    rows += [r"\midrule", block("Two edges of one mechanism change")]
+    for n in (100, 400):
+        for key, lab in (("top_one", "top-ranked edge is one of the two"),
+                         ("top_two", "the two top-ranked are the two"),
+                         ("both", "95\\% set contains both"),
+                         ("none", "95\\% set contains none")):
+            rows.append(cells(f"$n={n}$: {lab}", pair(n, key)))
+    write("stress.tex", "Stress tests of the edge diagnosis, mean and standard "
+          "deviation over seeds. Graph: the diagnosis uses a graph refit from "
+          "scratch with wrong edges added or true edges removed; the entry is the "
+          "top-1 rate over the $18$ single faults at gain $0.3$, a faulty edge missing "
+          "from the graph counting as a failure (the indented row only counts faults "
+          "whose edge is still in the graph). Masking: top-1 rate of the cut "
+          "signature at $n=50$ when the input is set to zero, replaced by values of "
+          "the calibration data, or replaced by its prediction from the other "
+          "parents. Two edges: both parents of one node weakened to $0.3$ ($18$ pairs "
+          "per seed); the $95\\%$ set is the averaged confidence set of the three "
+          "signatures.", "tab:stress", "lccc", "Model and test & "
+          + " & ".join(l for _, l in KINDS), rows)
+
+
+def stopping():
+    R = {k: load(f"stress_{k}_seed2[0-9].json") for k, _ in KINDS}
+    rows = []
+    for i, (k, lab) in enumerate(KINDS):
+        rows += [r"\midrule"] * bool(i) + [rf"\multicolumn{{8}}{{l}}{{\textbf{{{lab}}}}} \\"]
+        for g in (0.3, 0.6, 0.8):
+            S = [s for o in R[k] for s in o["strength"] if s["gain"] == g]
+            top = [ms([np.mean([r["mix3"] for s in o["strength"] if s["gain"] == g
+                                for r in s["rows"] if r["n"] == n]) for o in R[k]])
+                   for n in (50, 100, 200, 400)]
+            stopped = [s["stop_n"] for s in S if s["stop_n"] is not None]
+            med = np.median([s["stop_n"] if s["stop_n"] is not None else np.inf for s in S])
+            right = [s["stop_right"] for s in S if s["stop_n"] is not None]
+            rows.append(" & ".join([f"${g}$"] + top + [
+                f"{len(stopped) / len(S):.2f}", "--" if np.isinf(med) else f"{med:.0f}",
+                f"{sum(right)}/{len(right)}"]))
+    write("stopping.tex", "Stopping: top-1 rate of the three-signature diagnosis for "
+          "single faults at four buffer lengths (mean and standard deviation over "
+          "seeds), and the first sample count at which the averaged confidence set "
+          "holds one edge, checked every $10$ samples up to $1{,}000$. Stopped: "
+          "fraction of the faults for which this happens, pooled over seeds. Median: "
+          "over all faults, a fault that never stops counting as infinite; $--$ if "
+          "the median is infinite. Right edge: stopped faults whose remaining edge is "
+          "the faulty one, pooled over seeds.", "tab:stop", "lccccccc",
+          "Gain & $n=50$ & $n=100$ & $n=200$ & $n=400$ & stopped & median $n$ "
+          "& right edge", rows)
+
+
 if __name__ == "__main__":
     failed = []
     for f in (tolerance, wind, lambda: wind(False), cheetah,
               lambda: cheetah(False), adaptation, attribution, chain, repair,
               motor, structure, wind_structure, discovery, wind_graph,
-              corruption, unknown, misspec, blind, copies, inputs, loop, tests):
+              corruption, unknown, misspec, blind, copies, inputs, loop, tests,
+              stress, stopping):
         try:
             f()
             print("ok     ", f.__name__)
