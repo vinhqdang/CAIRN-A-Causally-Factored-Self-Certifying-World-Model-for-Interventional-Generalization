@@ -778,12 +778,12 @@ def healthy(files, m):
     return sum(h), len(h)
 
 
-def input_block(s, lab):
+def input_block(s, lab, methods=None):
     """Header line and one line per method for one system."""
     files = load("inputgate_robot_seed*.json" if s == "robot"
                  else f"inputgate_{s}_seed2[0-9].json")
     out = [rf"\multicolumn{{5}}{{l}}{{\textbf{{{lab}}}}}"]
-    for m, name in INPUT_M:
+    for m, name in methods or INPUT_M:
         c = [name]
         if not all(m in o["alarms"] for o in files):  # robot: no CTM, CUSUM
             out.append(" & ".join([name] + ["n/a"] * 4))
@@ -797,6 +797,21 @@ def input_block(s, lab):
         c.append(f"{k}/{n}")
         out.append(" & ".join(c))
     return out
+
+
+def inputs_more():
+    """The two combined sets of bets that Table tab:inputs leaves out."""
+    M = [("cut+linear", "PIT, cut, and input bets"), ("cut+grad", "PIT, cut, and gradient bets")]
+    left = [input_block(s, lab, M) for s, lab in INPUT_SYS[:3]]
+    right = [input_block(s, lab, M) for s, lab in INPUT_SYS[3:]]
+    rows = []
+    for i in range(3):
+        rows += [r"\midrule"] * bool(i)
+        rows += [row([a, b]) for a, b in zip(left[i], right[i])]
+    head = " & ".join(["Method", "$0.3$", "$0.6$", "$0.8$", "healthy alarms"] * 2)
+    write("inputs_more.tex", "The two combinations of bets that Table~\\ref{tab:inputs} "
+          "leaves out, with the same episodes, seeds, and entries.", "tab:inputsmore",
+          "lcccc@{\\hspace{1.5em}}lcccc", head, rows, size="\\small\n")
 
 
 def inputs():
@@ -1059,7 +1074,7 @@ def order():
         null = [x[0] >= 0 for k in R for o in R[k]
                 for s, x in zip(o["streams"], o["alarms"][v]) if s["node"] is None]
         rows.append(" & ".join(cells + [f"{sum(null)}/{len(null)}"]))
-    # Betting feature of the inputs of the product (columns 1, ..., k of the actions).
+    # Betting feature of the interacting inputs (columns 1, ..., k of the actions).
     c = [np.mean([abs(o["corr_feature"][o["inputs"].index(j + 2)])
                   for o in Q[k] for j in range(k) if j + 2 in o["inputs"]]) for k in Q]
     for k in Q:
@@ -1068,7 +1083,7 @@ def order():
             print("order:", k, v, "bets", sorted({x["bets"] for x in I}), "microseconds per step",
                   f"{np.mean([x['payoff_us'] for x in I]):.1f} + {np.mean([x['gate_us'] for x in I]):.1f}",
                   "certified", all(x["certified"] for x in I))
-    write("order.tex", "Detection when only a product of $k$ inputs weakens: rate of "
+    write("order.tex", "Detection when only an interaction of $k$ inputs weakens: rate of "
           "detection and, in parentheses, median delay in steps (-- if fewer than half "
           "of the faults are found), for two remaining gains. Ten seeds with $30$ "
           "faulty episodes for each gain. Healthy: healthy episodes with an alarm. The correlation of "
@@ -1170,7 +1185,7 @@ if __name__ == "__main__":
     for f in (tolerance, wind, lambda: wind(False), cheetah,
               lambda: cheetah(False), adaptation, attribution, chain, repair,
               motor, structure, wind_structure, discovery, wind_graph,
-              corruption, unknown, misspec, blind, copies, inputs, loop, tests,
+              corruption, unknown, misspec, blind, copies, inputs, inputs_more, loop, tests,
               order, stress, stopping):
         try:
             f()

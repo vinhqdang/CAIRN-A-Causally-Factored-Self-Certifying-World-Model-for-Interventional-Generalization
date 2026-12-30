@@ -1,0 +1,23 @@
+\begin{table}[tbp]
+\centering
+\small
+\caption{The two combinations of bets that Table~\ref{tab:inputs} leaves out, with the same episodes, seeds, and entries.}\label{tab:inputsmore}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccc@{\hspace{1.5em}}lcccc}
+\toprule
+Method & $0.3$ & $0.6$ & $0.8$ & healthy alarms & Method & $0.3$ & $0.6$ & $0.8$ & healthy alarms \\
+\midrule
+\multicolumn{5}{l}{\textbf{Monotone effects}} & \multicolumn{5}{l}{\textbf{Two motors, known graph}} \\
+PIT, cut, and input bets & 1.00 / 98 & 0.96 / 250 & 0.12 / -- & 1/200 & PIT, cut, and input bets & 1.00 / 27 & 1.00 / 39 & 0.99 / 64 & 4/200 \\
+PIT, cut, and gradient bets & 1.00 / 98 & 0.96 / 249 & 0.13 / -- & 1/200 & PIT, cut, and gradient bets & 1.00 / 27 & 1.00 / 38 & 0.99 / 64 & 4/200 \\
+\midrule
+\multicolumn{5}{l}{\textbf{Even effects}} & \multicolumn{5}{l}{\textbf{Two motors, learned graph}} \\
+PIT, cut, and input bets & 0.94 / 70 & 0.86 / 122 & 0.58 / 652 & 7/200 & PIT, cut, and input bets & 1.00 / 40 & 0.83 / 82 & 0.53 / 148 & 7/200 \\
+PIT, cut, and gradient bets & 0.94 / 70 & 0.86 / 122 & 0.59 / 590 & 7/200 & PIT, cut, and gradient bets & 1.00 / 40 & 0.83 / 82 & 0.52 / 332 & 6/200 \\
+\midrule
+\multicolumn{5}{l}{\textbf{Interaction}} & \multicolumn{5}{l}{\textbf{HalfCheetah}} \\
+PIT, cut, and input bets & 0.88 / 224 & 0.45 / -- & 0.02 / -- & 0/200 & PIT, cut, and input bets & 0.97 / 128 & 0.73 / 398 & 0.02 / -- & 4/200 \\
+PIT, cut, and gradient bets & 0.88 / 211 & 0.46 / -- & 0.02 / -- & 0/200 & PIT, cut, and gradient bets & 0.97 / 124 & 0.76 / 360 & 0.03 / -- & 4/200 \\
+\bottomrule
+\end{tabular}}
+\end{table}
