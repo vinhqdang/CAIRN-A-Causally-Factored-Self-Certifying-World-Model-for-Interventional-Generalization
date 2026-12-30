@@ -60,9 +60,9 @@ learned causal graph that test their own predictions with bets. An alarm names
 the changed mechanism. Each of its learned edges
 becomes a fault hypothesis, shaped by the effect of cutting that edge. The evidence has a closed form and yields a confidence set and a gradient-free repair,
 without a library of faults. Given the faulty mechanism and influences without a linear trace, it ranks the faulty edge first in $87\%$ of simulated faults after $50$ samples, against $56\%$ for linear effects.
-A costlier search over gains on the network's inputs matches it, and so do polynomial regressions from $100$ samples. On a simulated robot and wind-tunnel
+A costlier search over gains on the network's inputs matches it, and so do polynomial regressions from $100$ samples if their basis fits. On a simulated robot and wind-tunnel
 responses other methods do as well or better, and edges missing from the graph cannot be named.
-Nominal bands give every mechanism its own null, calibrated on healthy episodes. They bound the
+Nominal bands give every mechanism its own null, calibrated on healthy episodes. With enough of these, they bound the
 probability of any alarm in a further exchangeable episode even if the mechanisms are wrong. On the robot a recent conformal test with one threshold has a similar $F_1$ ($0.90$ against $0.93$) but needs over three times as many steps.
 Thresholds per mechanism are as fast but less accurate on average, and the conformal test gains as much from bands. Models without causal order within a time step reach $0.64$.
 With one healthy recording, in a wind tunnel, one tolerance works better.
@@ -878,7 +878,7 @@ in use: whether any gate raises an alarm during a healthy episode. Let
 $E_1,\dots,E_N$ be nominal episodes that were used neither for the mechanisms
 nor for $c$ and $\hat\sigma$. For $\zeta$ in a finite grid $\mathcal{Z}$ let
 $L_\zeta(E)=1$ if, at the width $\zeta$ or at a larger width of the grid, some gate
-alarms within the episode $E$, and $L_\zeta(E)=0$ otherwise. We take
+alarms within the episode $E$, and $L_\zeta(E)=0$ otherwise. We use $\mathcal{Z}=\{2,3,4,6,8,12,16\}$ and take
 \begin{equation}\label{eq:crc}
 \hat \zeta=\min\Bigl\{\zeta\in\mathcal{Z}:\;
 \frac{1+\sum_{e=1}^{N}L_\zeta(E_e)}{N+1}\le\alpha\Bigr\}
@@ -1588,18 +1588,19 @@ faster still, with $60$ steps, but its $F_1$ is $0.74$ and $0.70$. All bands are
 $60$ healthy test episodes raised an alarm.
 
 This comparison gives the bands $34$ centres and spreads and every other test one number. The second group
-therefore calibrates the others per mechanism as well, by the same rule on the same episodes. With one threshold per
+therefore calibrates the others per mechanism as well, by the same rule on the same episodes: the threshold is the mean of the largest log-wealth per episode plus a multiple of its
+spread, with one multiple from $\{0,0.5,1,2,3,4,6,8,12,16\}$ for all mechanisms and at least a tenth of the nominal threshold. With one threshold per
 mechanism, conditional CTM, the unweighted martingale, and CUSUM are about as fast as the bands ($99$ to $116$ steps, and $78$ to $126$ on the new seeds). Speed
 thus comes from calibrating each mechanism separately and not from our bets. The $F_1$ of these three tests is
 $0.80$ to $0.85$, and $0.78$ to $0.85$ on the new seeds. This is lower than that of the bands on average, but not in every seed: the bands are ahead of
-conditional CTM with these thresholds in seven of ten. WATCH stays slow when it is calibrated this way ($352$ and $322$ steps). With one tolerance per score, set by the same rule (the mean payoff offset plus a multiple of its spread over
+conditional CTM with these thresholds in seven of ten ($p=0.047$, and $p\le0.02$ against the other three). WATCH stays slow when it is calibrated this way ($352$ and $322$ steps). With one tolerance per score, set by the same rule (the mean payoff offset plus a multiple of its spread over
 episodes), conditional CTM reaches $0.95$ after $98$ steps and $0.97$ after $100$, and is at least as accurate as
-our gate in nine of the ten seeds. We conclude that the band is the useful part, that it is better placed in the null than
+our gate in nine of the ten seeds ($p=0.047$ in its favour). We conclude that the band is the useful part, that it is better placed in the null than
 in the threshold, and that on this system the conformal test is the better carrier for it.
 
 With one tolerance for all
 mechanisms in place of the bands, the same calibration gives an $F_1$ of $0.79$ for $\varepsilon=0.2$ and $0.88$ for
-$\varepsilon_{n,\beta}$, with $3.3$ and $4.5$ times the delay. The chosen widths lie between $4$ and $12$. A
+$\varepsilon_{n,\beta}$, with $3.3$ and $4.5$ times the delay ($0.80$ and $0.86$ with $5.1$ and $5.8$ times the delay on the new seeds). The chosen widths lie between $4$ and $12$. A
 fixed width of $2$ (Table~\ref{tab:cheetahmore}) raises false alarms in half of the healthy episodes, and a width of $16$ misses
 most faults. If only the individual gates are kept below $5\%$ on
 nominal episodes, as in the first group of Table~\ref{tab:cheetahmore}, the scaled sequential tests alarm in at
@@ -1684,8 +1685,8 @@ accuracy stays near $0.62$. Part 2 of the proposition predicts this ceiling: onl
 factors of the product is right half of the time.
 
 The nonlinear regressions are stronger competitors. From $100$ samples on, the cubic polynomial and the additive regression do as well as CAIRN for even effects, and the products do as well for
-the interaction. Knowing the shape from the model saves samples. With $50$ samples CAIRN has the highest mean in all three families and on the two motors with known parents
-($0.96$, $0.87$, $0.63$, and $0.91$), and the best of the three regressions in each case has $0.93$, $0.81$, $0.49$, and $0.85$. It also saves the choice of a basis, since each of
+the interaction. Knowing the shape from the model saves samples. With $50$ samples CAIRN has a higher mean than each of the three in all families and on the two motors with known parents
+($0.96$, $0.87$, $0.63$, and $0.91$); the best of them in each case has $0.93$, $0.81$, $0.49$, and $0.85$. It also saves the choice of a basis, since each of
 the three falls behind on at least one system: the polynomial and the additive regression on the interaction, the products on the motors. We see this as the
 practical gain, and it is modest once $100$ samples are at hand.
 
@@ -1703,8 +1704,9 @@ methods stay below $55\%$.
 
 On the measured responses of the wind tunnel an alarm is raised in $40$ of $60$ and in $58$ of $72$ streams, never before the fault, and always by a sensor that the actuator does affect. The
 missed cases belong to two potentiometers. None of the unchanged versions of these streams raises an alarm. A random choice after the same alarms would be right in $29\%$ and $42\%$ of all streams. The diagnosis is better than that, but CAIRN is not the best method here: after $400$ samples it names the actuator in $47\%$ and $69\%$ of all
-streams, the additive regression in $58\%$ and $78\%$, and the joint linear regression in $58\%$ and $75\%$. The search over gains is the best method here with few samples: with $50$ it is right in $60\%$ and $57\%$, CAIRN in $37\%$ and $49\%$. The fault in this system is a strong gain on one input,
-which the search contains almost exactly and a rescaled effect describes only roughly. On the robot, where the influence is nearly linear, the search is not better than CAIRN ($62\%$ against $73\%$ with $100$ samples and torque $0.3$). The second shape matters here. With the learned effect alone the figures are $25\%$ and $51\%$.
+streams, the additive regression in $58\%$ and $78\%$, and the joint linear regression in $58\%$ and $75\%$. The search over gains is the best method here with few samples: with $50$ it is right in $60\%$ and $57\%$, CAIRN in $37\%$ and $49\%$. The fault in this system is a gain of $1/0.3$ on one input,
+close to the largest value of the grid, and a rescaled effect describes it only roughly. On the robot, where the influence is nearly linear, the search is not better than CAIRN ($62\%$ against $73\%$ with $100$ samples and torque $0.3$). The second shape matters here. With the learned effect alone the figures are $25\%$ and $51\%$, less than with $200$ samples. That more data can make the diagnosis worse suggests that none of the
+hypotheses describes these responses well, so that with more samples the evidence follows the remaining misfit.
 
 What the regressions do not provide is a statement of how sure the answer is. The confidence set contains the true edge in at least $98\%$ of
 the cases in which the learned graph contains it, in every system and at every sample size, including the measured responses. This is more than the nominal $95\%$. Over all faults it contains the true edge in $88\%$ of the cases for even effects and
@@ -1817,7 +1819,7 @@ give a confidence set, and a repair from a few dozen samples when the change is 
 The comparisons also narrow the claim. The gain in speed comes from calibrating each mechanism separately and not from our
 betting scheme: thresholds per mechanism are as fast, though less accurate on average, and a recent conformal test profits from the bands at least as much. We therefore see the bands as a layer for sequential tests
 in general, and the causal model as what makes them local. Within the model, the order of effects in a time step decides whether the right variable is named, and neither sparsity nor separate networks add anything measurable on the robot.
-For diagnosis, polynomial regressions catch up with the learned shapes from about $100$ samples on in the simulated networks but not on the two motors with known parents, and on the robot and the wind-tunnel responses simpler regressions do better. A search over gains on the inputs of the learned network ranks edges as well in the simulated networks and better on the wind-tunnel responses with few samples. The idea that carries the diagnosis is therefore
+For diagnosis, polynomial regressions catch up with the learned shapes from about $100$ samples on in the simulated networks but not on the two motors with known parents, no method is consistently best on the robot, and simpler regressions do better on the wind-tunnel responses. A search over gains on the inputs of the learned network ranks edges as well in the simulated networks and better on the wind-tunnel responses with few samples. The idea that carries the diagnosis is therefore
 that the learned mechanism supplies the hypotheses, and the effect of the cut is one economical way to do so. The learned
 graphs are as good as those of the best recent discovery method we tested, but
 not better, and a graph from that method can be used in their place. Bands

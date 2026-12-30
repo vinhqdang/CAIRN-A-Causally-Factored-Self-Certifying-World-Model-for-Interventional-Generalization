@@ -36,7 +36,7 @@ bands are not tied to our test, and the conformal test improves with them at lea
 as much. The manuscript also reports where CAIRN does not win. A recent discovery
 method recovers graphs of the same quality. Polynomial regressions match our
 diagnosis on simulated networks once about 100 samples are available, a costlier search
-over gains on the inputs of the learned network matches it throughout, and simpler regressions are better on the robot and
+over gains on the inputs of the learned network matches it throughout, no method is consistently best on the robot, and simpler regressions are better
 on wind-tunnel responses. The diagnosis cannot name an edge that the learned graph
 misses. In the wind tunnel, where only one healthy recording exists, a single
 tolerance works better than the calibrated bands.
