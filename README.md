@@ -69,6 +69,7 @@ experiments/
   wind_graph.py     Learned wind-tunnel graph against the published one
   author_code.py    Loads baselines from their authors' repositories
   make_new_tables.py  Writes paper/tables/ for these experiments
+  make_figures_method.py, make_figures_systems.py  Write the figures of the results to paper/figures/
   common.py         Shared setup: model zoo, deployment refits, calibration
 tests/              Unit tests (e-gate validity & power, surgery semantics,
                     PIT uniformity, training smoke, adaptation smoke)

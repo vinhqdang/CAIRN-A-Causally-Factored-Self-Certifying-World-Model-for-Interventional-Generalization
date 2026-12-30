@@ -279,8 +279,16 @@ The first is the effect of \emph{cutting} the edge. If the influence of $j$ is a
 an input gain: if the input is multiplied by $1-\epsilon$, the median moves by $-\epsilon\,C^3_{ij}\sigma_i$ to first order in $\epsilon$. One backward pass gives it for all inputs at once. The two agree for linear influences and differ otherwise. A cut
 describes a severe fault and the gradient a mild one. The second signature is a safeguard for inputs whose learned effect is inaccurate. It is the hypothesis behind methods that re-estimate a linear effect for each input
 \citep{niggemann2026laplacediag}.
+Figure~\ref{fig:signature} shows the first signature for one edge in each family of Section~\ref{sec:protocol}.
 
-\subsection{Evidence, ranking, and confidence set}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_signature.png}
+\caption{What a healthy network knows about a fault it has not seen. In each family of simulated networks the same edge, from the action $a_1$ to the state variable $z_0$, falls to $30\%$ of its strength for $1{,}000$ steps. Grey: residuals of the healthy network. Blue: its cut signature $C^1$, with the shift and the strength fitted to these residuals. Black: the change that the fault causes, without noise. The correlation of blue and black is $0.996$, $0.989$, and $0.876$. In the third panel the signature is wrong for large products, which are rare in the data. The edge is the first one of seed $30$ that the learned graph contains, and the evidence of Section~\ref{sec:evidence} ranks it first in all three cases.}
+\label{fig:signature}
+\end{figure}
+
+\subsection{Evidence, ranking, and confidence set}\label{sec:evidence}
 
 Let $u_t$ be the PIT of $z^i_{t+1}$ under the prediction, defined in Section~\ref{sec:egate}, and let $\xi_t=\Phi^{-1}(u_t)$ be its normal score. For a
 correct mechanism the scores are standard normal and independent of the inputs. The hypothesis that edge $j$ has changed with signature $h$ is
@@ -885,7 +893,15 @@ The candidates of CAIRN are the mechanism in use, the healthy one, the closed fo
 
 Four further variants ask whether our parts are needed. The first replaces the learned signatures everywhere: it bets on the quadratic polynomials of the inputs and corrects along the plain inputs. The second takes its alarms from CUSUM, with the thresholds of Section~\ref{sec:inputexp}; after a repair it estimates the location and scale of the residuals again on the recalibration samples and starts from zero with the same threshold. The other two do not wait for alarms. One compares the mechanism in use, the healthy one, and a refit for every mechanism after each $1{,}000$ steps, on the last $300$ samples. The other corrects the median of each mechanism at every step by recursive least squares, a standard tool of adaptive control, on its standardized inputs, with a forgetting factor of $0.995$, and shifts the other quantiles with it. This factor was the best of five on seeds $100$ to $102$.
 
-\paragraph{Results} The loop reduces the excess loss everywhere, by $61\%$, $33\%$, and $17\%$ in the three families and by $80\%$ and $21\%$ on the motors with known and learned parents (Table~\ref{tab:loop}). None of its gates alarmed in the 2,000 steps before the first fault in any of the 150 streams.
+\paragraph{Results} The loop reduces the excess loss everywhere, by $61\%$, $33\%$, and $17\%$ in the three families and by $80\%$ and $21\%$ on the motors with known and learned parents (Table~\ref{tab:loop}). None of its gates alarmed in the 2,000 steps before the first fault in any of the 150 streams. Figure~\ref{fig:loopstream} follows one stream.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_loop_stream.png}
+\caption{One stream of the loop: the first stream of the first seed (seed $20$) of the interaction family. Top and middle: excess loss of the two mechanisms that are hit, as a moving average over $200$ steps. Bottom: cumulative excess loss of all six mechanisms. The first fault is found after $101$ steps, the closed form removes almost all of its loss, and the healthy mechanism returns after the recovery. The second fault costs little. It is found after $867$ steps, and the refit that wins the comparison is slightly worse than no repair. Since the gate does not alarm after the recovery, this refit also stays in service too long. The right edge is named in both faults, and no other mechanism alarms.}
+\label{fig:loopstream}
+\end{figure}
+
 
 Neither repair is enough alone. The closed form is the best single repair in the three families, there even slightly better than the choice among all candidates, but leaves most of the loss on the motors, where the noise is small and the faults move the scores far beyond the range in which the linear correction holds. The refit is good on the motors, but in the interaction family it is worse than no action at all ($174$ against $162$). The comparison on held-out samples stays close to the better of the two everywhere. It lowers the loss relative to the refit alone in the three families (corrected $p=0.039$), and relative to a refit without a comparison in all five settings (Table~\ref{tab:tests}). The second margin is $43\%$ in the monotone family and only $3\%$ on the motors.
 A comparison on $75$ samples is not free of error: $2\%$ of the exchanges made the prediction worse, against $7\%$ for the refit without a comparison (Table~\ref{tab:loopstats}). In the interaction family these shares are $6\%$ and $20\%$.
@@ -910,6 +926,15 @@ The edge with the largest evidence is the true one after the first alarm in $247
 This section and the next concern the monitor alone and use the PIT payoffs without edge bets. Each seed of the robot has two faults per motor
 and six healthy episodes with $1{,}000$ steps after the change. StableRCA and tsDCI have no input for the integration order. We give them the
 velocities only, which leaves nine candidates instead of $17$.
+
+Figure~\ref{fig:robot} shows one of the fault streams.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_robot.png}
+\caption{A weak motor on HalfCheetah (seed $6$, first stream of the first motor). From step $200$ on, the motor of the rear thigh gives $30\%$ of its torque. Top: rendered states $0$ to $20$ steps after the fault. The second row receives the same torques as the healthy robot in the first row, whose pose is repeated in pale. The third row shows the healthy robot as the world model predicts it one step ahead, again over the true pose. These are one-step predictions, as the monitor uses them. Fed with its own predictions for $20$ steps, the model drifts by $1.0$ rad (root mean square over the joints). Bottom: log wealth of all $17$ gates, scaled so that a gate alarms at one. The gate of the driven joint (blue) alarms $64$ steps after the fault. One other gate (grey), of the angle of the rear foot, reaches the threshold before the fault, which is a false alarm.}
+\label{fig:robot}
+\end{figure}
 
 \input{tables/halfcheetah}
 
@@ -993,6 +1018,15 @@ nominal stretch raise alarms in most gates on the test streams.
 StableRCA, which is told when the change happened, ranks a shifted variable
 first about as often as CAIRN does online ($0.92$ against $1.00$, and $1.00$
 against $0.96$).
+
+Figure~\ref{fig:windstreams} shows the alarms of one run in full. Of the $24$ changes that act on a single sensor, $22$ are found. A change of the reference voltage of a current sensor, and in two of three streams of the resolution of the intake fan's speed sensor, also sets off gates of variables that are not its children. Both changes of the hatch, which act on six variables each, are missed.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_wind.png}
+\caption{Recordings of the wind tunnel and the alarms of CAIRN with the tuned tolerance (trained on the \texttt{multi} recording, deployed on \texttt{single}, seed $0$). Top: two of the eleven sensors in the first stream with a changed hatch. As in all streams, the last $500$ nominal steps are joined to the first $2{,}000$ steps of the changed regime, so the jump at zero is partly an effect of the joint. Bottom: all $31$ streams, one per column. The labels name the hidden parameter: resolution of a speed sensor, reference voltage, oversampling of a barometer, or hatch. Of the $36$ changed mechanisms $22$ raise an alarm, and $12$ of the $14$ missed ones belong to the hatch. There are $14$ alarms of mechanisms that did not change, and none in the five streams without a change.}
+\label{fig:windstreams}
+\end{figure}
 
 Nominal bands do not help here (Table~\ref{tab:windstructure}). The device has one nominal stretch and no
 separate episodes. Bands fitted to four short blocks of it are faster than one tuned tolerance
