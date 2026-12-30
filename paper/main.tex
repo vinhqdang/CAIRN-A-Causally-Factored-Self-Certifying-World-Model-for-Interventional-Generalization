@@ -56,15 +56,15 @@
 \begin{abstract}
 When one mechanism of an environment changes, such as a worn actuator, a
 learned world model cannot say where. We present CAIRN, a
-world model in which every state variable has a neural mechanism over a
-learned causal graph and tests its own predictions with bets. An alarm names
+world model whose variables have neural mechanisms over a
+learned causal graph that test their own predictions with bets. An alarm names
 the changed mechanism. Each of its learned edges
 then becomes a fault hypothesis whose shape is the effect of cutting that edge. The evidence has a closed form and yields a confidence set and a gradient-free repair,
 without a library of faults. Given the faulty mechanism and influences without a linear trace, it ranks the faulty edge first in $87\%$ of simulated faults after $50$ samples, against $56\%$ for linear effects.
 Polynomial regressions match it from $100$ samples. On a simulated robot and wind-tunnel
 responses simpler regressions do as well or better, and an edge missing from the graph cannot be named.
 Nominal bands give every mechanism its own null, calibrated on healthy episodes. They bound the
-probability of any alarm in a further exchangeable episode even if the mechanisms are wrong. On new seeds of the robot they reach an $F_1$ of $0.96$ after $100$ steps, against $0.89$ after $455$ for a recent conformal test with one threshold.
+probability of any alarm in a further exchangeable episode even if the mechanisms are wrong. On the robot a recent conformal test with one threshold has a similar $F_1$ ($0.90$ against $0.93$) but needs over three times as many steps.
 Thresholds per mechanism are as fast but less accurate on average, and the conformal test gains as much from bands. Models without causal order within a time step reach $0.64$.
 With one healthy recording, in a wind tunnel, one tolerance works better.
 \end{abstract}
@@ -141,10 +141,12 @@ Recent causal world-model research addresses the third point by factoring
 the transition over a learned causal graph
 \citep{wang2022causal,wang2022denoised}, and interventional causal
 representation learning provides identifiability foundations for such
-factorizations \citep{ahuja2023interventional}. What remains missing is
-any mechanism by which the model itself \emph{notices}, during deployment
-and with statistical guarantees, that one of its mechanisms has become
-invalid---and then responds locally rather than globally. Post-hoc
+factorizations \citep{ahuja2023interventional}. World models that notice a change
+in their environment also exist
+\citep{alegre2021minimum,zollicoffer2025novelty,yang2026changepoint}. They watch one
+signal for the whole model, and answer an alarm by adding a model, by forgetting old
+data, or by leaving the response to others. We know of none that tests each of its mechanisms with control of
+false alarms, names the input whose influence has changed, and repairs only that part. Post-hoc
 monitoring wrappers such as adaptive conformal inference
 \citep{gibbs2021adaptive} and online randomness testing
 \citep{vovk2021testing} operate outside the model on scalar summaries;
@@ -191,7 +193,7 @@ effects. Against polynomial regressions the gain is one of sample size: no basis
 \item \emph{Nominal bands.} Every mechanism and payoff receives its own
 approximate null, and one width is calibrated on whole nominal episodes. The
 probability of any alarm in a further healthy episode is then at most
-$\alpha$ even if the learned mechanisms are wrong. The bands can be used with other betting tests, and improve
+$\alpha$ even if the learned mechanisms are wrong, provided that the calibration certifies a width. The bands can be used with other betting tests, and improve
 one from the recent literature as much as ours. Per-mechanism calibration makes the tests fast, and on our robot placing it in the null keeps them more accurate on average than placing it in the threshold (Sections~\ref{sec:band} and~\ref{sec:cheetah}).
 \item \emph{Analysis of monitoring with learned mechanisms and graphs.} We derive the
 exact tolerance that a finite calibration set requires, and tolerances that
@@ -248,6 +250,14 @@ changes occur, and use them to adapt a policy. CAIRN is trained on
 nominal data only, tests online whether a change has occurred at all, with
 control of false alarms, and derives the possible changes from the
 nominal mechanisms.
+
+Other works detect a change with a world model and do not locate it. MBCD runs a multivariate CUSUM on the
+likelihoods of an ensemble of dynamics models and adds a model for a new context. Its bound on the rate of false alarms
+is that of CUSUM with known distributions, which the learned models replace \citep{alegre2021minimum}. Zollicoffer et al.\ compare latent predictions of a world model with and without
+the observation, which avoids a threshold but bounds no error rate \citep{zollicoffer2025novelty}. Yang applies CUSUM to the prediction loss of
+a world model and forgets the replay data from before the change \citep{yang2026changepoint}. Closer to the idea of a monitored mechanism, Neupane
+et al.\ detect industrial faults as deviations from one causal relation between two sensors, which is chosen beforehand
+\citep{neupane2026cross}. In these methods the monitored signal belongs to the whole model or to one given relation, so there is no choice among mechanisms or edges to make.
 
 \subsection{Anytime-valid inference and sequential monitoring}
 
@@ -322,9 +332,10 @@ isolates a fault through parameter estimation, observers, or parity equations
 innovations of a filter against the signature that a jump would leave, computed from a known linear model
 \citep{willsky1976generalized}. Structured parity equations are designed so that each fault excites its own pattern of residuals
 \citep{gertler1990new}. Jung trains neural residuals on fault-free data only, and isolates unknown faults through the physical structure
-built into the networks \citep{jung2019isolation}. In CAIRN, too, a fault is recognized by its signature. The signatures
-are obtained by cutting learned edges, so neither a parametric model nor a known structure is needed, and the evidence for them is a
-Bayesian mixture that gives a confidence set. A fault that rescales an influence is a multiplicative fault in
+built into the networks \citep{jung2019isolation}. In CAIRN, too, a fault is recognized by its signature, and matching signatures by likelihood ratios is not new. Nor is it new to measure the influence
+of an input by removing it from a network, which is how occlusion explains predictions \citep{zeiler2014visualizing}. What we add is the connection. The signature of a fault is
+the effect of cutting a learned edge, so neither a parametric model nor a known structure is needed. The evidence for it is a
+Bayesian mixture that gives a confidence set, the analysis says which edges have distinguishable signatures, and the fitted coefficient is at the same time the repair. A fault that rescales an influence is a multiplicative fault in
 this literature. Diagnosing it by parameter estimation needs a parametric process model, which
 an engineer supplies. Here the network and the graph are learned, and the
 effect of cutting an edge takes the place of the parameter. Differences between two
@@ -1363,7 +1374,7 @@ at step $300$. Differences in localization are therefore due to the graph.
 Hyperparameters of all baselines were chosen by a grid search on three separate
 seeds by the mean of the edge $F_1$ scores, and are fixed for the ten reported
 seeds. Those of CAIRN were set by hand in preliminary runs and are the same in
-all three settings. The gates use $\varepsilon=0.3$ here, in the experiment with
+all three settings. The gates use the fixed tolerance $\varepsilon=0.3$ and no bands here, in the experiment with
 graph errors, and in Section~\ref{sec:unknownexp}. We
 use the \texttt{tigramite} package for PCMCI. We found no public
 code for the Gumbel--Sinkhorn SVAR and the transformer method, and the
@@ -1372,7 +1383,7 @@ three from their papers; the differences are listed in the repository.
 If the oriented within-step edges of PCMCI$^+$ form a cycle, we drop the
 weakest edges that close it, since no model can be built otherwise.
 Comparisons below are paired by seed with Wilcoxon signed-rank tests, and
-the $p$-values are not corrected for the number of comparisons.
+the $p$-values are not corrected for the number of comparisons unless the text says so.
 
 \input{tables/discovery_rich}
 \input{tables/discovery_rich_laplace}
@@ -1567,17 +1578,18 @@ rule sets every method: on $40$ nominal episodes kept apart from training and te
 the probability of an alarm in a further healthy episode is calibrated to
 $5\%$. For CAIRN the rule chooses the width of the bands, with the first $20$
 episodes giving centres and spreads, and for the others the factor on the
-log-threshold. The bands reach an $F_1$ of $0.89$, close to conditional CTM
+log-threshold. On the first five seeds the bands reach an $F_1$ of $0.89$, close to conditional CTM
 ($0.91$), WATCH ($0.93$), and the unweighted martingale ($0.90$), and the
 differences lie within the spread over seeds. The bands alarm after $104$ steps, against
-$358$, $444$, and $430$. On the new seeds the bands reach $0.96$ after $100$ steps, and conditional CTM $0.89$ after $455$. In all
-ten seeds the bands alarm earlier than each of these three tests. CUSUM is
+$358$, $444$, and $430$. On the new seeds the bands reach $0.96$ after $100$ steps, and conditional CTM $0.89$ after $455$. Over all
+ten seeds the means are $0.93$ for the bands and $0.90$, $0.88$, and $0.90$ for the three tests, and the bands have the higher $F_1$ than conditional CTM in only four seeds. The two are thus equally accurate as far as these
+data show. The difference is speed: in all ten seeds the bands alarm earlier than each of the three tests. CUSUM is
 faster still, with $60$ steps, but its $F_1$ is $0.74$ and $0.70$. All bands are certified, and one of the
 $60$ healthy test episodes raised an alarm.
 
 This comparison gives the bands $34$ centres and spreads and every other test one number. The second group
 therefore calibrates the others per mechanism as well, by the same rule on the same episodes. With one threshold per
-mechanism, conditional CTM, the unweighted martingale, and CUSUM are as fast as the bands ($99$ to $116$ steps). Speed
+mechanism, conditional CTM, the unweighted martingale, and CUSUM are about as fast as the bands ($99$ to $116$ steps, and $78$ to $126$ on the new seeds). Speed
 thus comes from calibrating each mechanism separately and not from our bets. The $F_1$ of these three tests is
 $0.80$ to $0.85$, and $0.78$ to $0.85$ on the new seeds. This is lower than that of the bands on average, but not in every seed: the bands are ahead of
 conditional CTM with these thresholds in seven of ten. WATCH stays slow when it is calibrated this way ($352$ and $322$ steps). With one tolerance per score, set by the same rule (the mean payoff offset plus a multiple of its spread over
@@ -1600,12 +1612,12 @@ Neither offline method finds the faulty joint reliably on this system.
 \paragraph{A weaker fault and the role of the structure}
 Table~\ref{tab:structure} adds a weaker fault and other models on the same ten seeds. (Values that also appear in Table~\ref{tab:cheetah} differ
 slightly because the randomization of the PIT was drawn anew.) The gap between the bands and one threshold widens when the motor keeps $60\%$ of its torque. The bands then find the fault
-with an $F_1$ of $0.74$, conditional CTM with one threshold with $0.19$, and one tolerance for all mechanisms almost never,
-since the effect of the fault is smaller than the tolerance. Conditional CTM with bands has $0.76$. The spread is large at this gain: in one of the first five seeds the bands had a width of
+with an $F_1$ of $0.68$ on the first five seeds and $0.74$ on the new ones, conditional CTM with one threshold with $0.33$ and $0.19$, and one tolerance for all mechanisms almost never,
+since the effect of the fault is smaller than the tolerance. Conditional CTM with bands has $0.72$ and $0.76$. The spread is large at this gain: in one of the first five seeds the bands had a width of
 $12$ and missed every weak fault. A healthy episode raised an alarm in one of $60$ cases.
 
 The model decides whether the right joint is named. The largest statistic belongs to the faulty joint in all faults with torque
-$0.3$ when the model has within-step edges, and in $38\%$ to $70\%$ when all its inputs are lagged. The $F_1$ of the lagged models stays near $0.64$, because a fault reaches the coupled joints within the same simulation step and
+$0.3$ when the model has within-step edges and bands are used (in $88\%$ to $97\%$ with one threshold or one tolerance), and in $38\%$ to $70\%$ when all its inputs are lagged. The $F_1$ of the lagged models stays near $0.64$, because a fault reaches the coupled joints within the same simulation step and
 several gates alarm together. What helps is the order within the step and not the sparsity. A model with all lagged edges and all within-step edges that
 agree with the learned order does at least as well as the pruned graph ($0.96$ and $0.99$ against $0.91$ and $0.96$). This fits the effect of graph errors
 above: an extra parent costs little, a missing one a lot.
@@ -1685,8 +1697,8 @@ missed cases belong to two potentiometers. None of the unchanged versions of the
 streams, the additive regression in $58\%$ and $78\%$, and the joint linear regression in $58\%$ and $75\%$. We have not isolated the reason. The second shape matters here. With the learned effect alone the figures are $25\%$ and $51\%$.
 
 What the regressions do not provide is a statement of how sure the answer is. The confidence set contains the true edge in at least $98\%$ of
-the cases in which the learned graph contains it, in every system and at every sample size, including the measured responses. Over all faults it contains the true edge in $88\%$ of the cases for even effects and
-in $72\%$ on the motors with a learned graph, since a missing edge cannot enter the set. This is more than the nominal $95\%$. It has about one edge after $400$ samples for the first two
+the cases in which the learned graph contains it, in every system and at every sample size, including the measured responses. This is more than the nominal $95\%$. Over all faults it contains the true edge in $88\%$ of the cases for even effects and
+in $72\%$ on the motors with a learned graph, since a missing edge cannot enter the set. The set has about one edge after $400$ samples for the first two
 families, two for the interaction, and between one and two on the robot and in the wind tunnel. With torque $0.6$ it keeps more than five
 candidates, which says correctly that the data do not decide.
 
@@ -1718,7 +1730,8 @@ The two motors are the exception. Their noise is small, so a fault moves the sta
 standard deviations, while the normal scores are truncated at $\pm3.7$. The closed form then removes only a quarter of the loss
 ($0.117$ against $0.156$ without repair), and the refit is far better from $50$ samples on ($0.033$). The selection
 recognizes this and chooses the refit in $76\%$ of the cases with $50$ samples and in more with larger $n$. The closed form is thus a repair for moderate changes and few samples, and the
-comparison on held-out data belongs to the method. The learned effect gives a lower mean loss than linear inputs and than a repair
+comparison on held-out data belongs to the method. We corrected the scale factor $z_{0.9}$ in
+\eqref{eq:repair} after the runs on the new robot seeds and then repeated all repair experiments; the correction does not touch detection or diagnosis. The learned effect gives a lower mean loss than linear inputs and than a repair
 that ignores the edges in all systems and at all sample sizes. The margin over linear inputs is clear for even effects and small elsewhere.
 
 \FloatBarrier
@@ -1834,7 +1847,7 @@ the actuator faults were introduced by us. A refit on few samples can fail, as
 Table~\ref{tab:rq3} shows. In the first-order benchmark of \ref{app:first} the factored model predicts
 interventions no better than a monolithic one, and in one of three seeds a wrong edge raised the error on
 variables that the intervention should not reach by $66\%$. The gain of the factorization lies in finding
-and repairing changes and not in more accurate rollouts. We do not establish a benefit for planning. The $p$-values are not corrected for multiple comparisons.
+and repairing changes and not in more accurate rollouts. We do not establish a benefit for planning. Unless stated otherwise, the $p$-values are not corrected for multiple comparisons.
 
 \ifanon\else
 \section*{CRediT authorship contribution statement}

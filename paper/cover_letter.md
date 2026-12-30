@@ -17,7 +17,9 @@ which edges can be told apart, and gives a repair without gradient steps that
 works best for moderate changes and few samples.
 No library of faults is needed. Second, each mechanism has its own approximate
 null, calibrated on whole healthy episodes, which bounds the probability of a
-false alarm even when the learned mechanisms are wrong.
+false alarm even when the learned mechanisms are wrong. The manuscript is long because
+it keeps all proofs, ablations, and negative results; most of these are in the
+appendix.
 
 An earlier version was submitted to Artificial Intelligence
 (ARTINT-D-26-01176) and rejected after review. We have revised it
@@ -25,11 +27,11 @@ substantially in response. The state variables no longer have to be given, the
 graph may contain longer lags and within-step edges, the learned graph is
 compared with causal-discovery methods up to 2026, and the evaluation now
 includes recordings from a physical wind tunnel and a simulated robot with
-actuator faults. The file `response_to_reviewers.md` answers each comment.
+actuator faults. A separate document answers each comment.
 
-On a simulated robot with silent actuator faults the bands reach an F1 of 0.96
-after 100 steps on seeds that were not used before, against 0.89 after 455 steps
-for a recent conformal test with one threshold calibrated by the same rule. The
+On a simulated robot with silent actuator faults the bands and a recent conformal
+test with one threshold calibrated by the same rule have a similar F1 over ten seeds
+(0.93 and 0.90), and the bands need less than a third of the steps. The
 bands are not tied to our test, and the conformal test improves with them at least
 as much. The manuscript also reports where CAIRN does not win. A recent discovery
 method recovers graphs of the same quality. Polynomial regressions match our

@@ -58,8 +58,8 @@ We added both.
   the model is deployed on another. CAIRN reaches an F1 of 0.74 and 0.71 in the
   two directions.
 - **HalfCheetah.** One of six motors silently loses torque. With nominal bands
-  CAIRN reaches an F1 of 0.89, and 0.96 on five further seeds that were run after
-  all settings had been fixed.
+  CAIRN reaches a mean F1 of 0.93 over ten seeds (0.89 on the first five, and 0.96 on
+  five that were run after all settings had been fixed).
 
 Both are compared with conditional conformal test martingales, WATCH, CUSUM,
 ensemble disagreement (wind tunnel), StableRCA, and tsDCI. At their published
@@ -71,7 +71,7 @@ spread of our 0.89, and need 358 and 444 steps where CAIRN needs 104. We also ca
 other tests per mechanism. Conditional CTM, the unweighted martingale, and CUSUM then become as fast
 as CAIRN, with an F1 of 0.80 to 0.85; WATCH does not (0.73 after 352 steps). On five new seeds the
 picture is the same: 0.96 after 100 steps for CAIRN, 0.89 after 455 for conditional CTM with one
-threshold, and 0.78 to 0.85 for the three fast tests with one threshold per mechanism. If our bands are
+threshold (over all ten seeds 0.93 against 0.90, so the difference lies in speed and not in accuracy), and 0.78 to 0.85 for the three fast tests with one threshold per mechanism. If our bands are
 placed inside conditional CTM, it reaches 0.95 after 98 steps and is better than our own gate. The
 paper therefore presents the bands as a calibration layer for sequential tests and does not claim
 that our betting scheme is superior.
