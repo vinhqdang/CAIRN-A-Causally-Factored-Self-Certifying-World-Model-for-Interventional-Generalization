@@ -110,6 +110,8 @@ class PayoffBand:
     def fit(self, G_fit, G_cal):
         m = np.asarray(G_fit).mean(1)
         self.centre, self.scale = m.mean(0), m.std(0, ddof=1)
+        if np.abs(self.centre).max() >= _EPS_CAP:
+            raise ValueError("a payoff mean is too close to one for a band")
         raw = np.array([(self.path(G_cal, z) >= 1).any((1, 2)) for z in self.widths], float)
         k, self.certified = crc_select(_monotone_losses(raw).sum(1), len(G_cal), self.alpha)
         self.width = float(self.widths[k])
