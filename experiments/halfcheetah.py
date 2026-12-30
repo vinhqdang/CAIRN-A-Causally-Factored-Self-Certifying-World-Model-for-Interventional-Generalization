@@ -271,6 +271,16 @@ def add_gain_repair(path, seed, steps):
     m0 = cached(f"hc_cairn_{seed}_{steps}",
                 lambda: build(True, tr, va, seed, steps))
     mon = Monitor(m0, ca, seed)
+    # Bring both random streams of the monitor to their state in run():
+    # scores of the calibration set, two scores and one gate per tuning
+    # episode, the bands (40), the margins (40), the 18 streams (seven scores,
+    # five of them recalibrated), and one pass per tolerance tried.
+    w = make_windows([ep(300)], 1)
+    tried = EPSS.index(old["eps_tuned"]) + 1
+    mon._raw(ca)
+    for _ in range(40 * 2 + 40 + 40 + 18 * 7 + 40 * tried):
+        mon._raw(w)
+    mon.rng.random((40 + 40 + 18 * 5 + 40 * tried, *w["y"].shape))
     for row in old["adapt"]:
         f = row["fault"]
         fit = make_windows([ep(700 + f, fault=f, gain=0.3)], 1)
