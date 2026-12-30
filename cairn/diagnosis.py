@@ -62,6 +62,21 @@ def edge_effects(model, x, node: int):
     return inputs, C[:, keep], q.numpy().astype(float), sd.numpy().astype(float)
 
 
+def gradient_effects(model, x, node: int, inputs) -> np.ndarray:
+    """First-order effect x_j dm/dx_j / sd of each listed input on the median
+    of one node, in standardised units and clipped like ``edge_effects``.  It is
+    the limit of a small loss of gain about the training mean, and one backward
+    pass gives it for all inputs at once.  Returns (N, len(inputs))."""
+    x = _as_2d(x)
+    with torch.enable_grad():
+        xs = model._std_x(x).detach().clone().requires_grad_(True)
+        q = model._mlp(xs, model._mask_in(*model._eval_masks()))[:, node]
+        g, = torch.autograd.grad(q[:, 3].sum(), xs)
+    sd = (q[:, 5] - q[:, 1]).abs().detach() / 2.0 + 1e-3
+    G = (g * xs).detach()[:, list(inputs)] / sd[:, None]
+    return np.clip(G.numpy().astype(float), -_CLIP, _CLIP)
+
+
 def input_name(model, index: int):
     """("state", lag, var) or ("action", lag, var) for a flat input index."""
     d, m, L = model.d, model.m, model.L
