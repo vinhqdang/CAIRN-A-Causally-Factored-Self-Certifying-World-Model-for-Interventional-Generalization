@@ -21,13 +21,10 @@ false alarm even when the learned mechanisms are wrong. The manuscript is long b
 it keeps all proofs, ablations, and negative results; most of these are in the
 appendix.
 
-An earlier version was submitted to Artificial Intelligence
-(ARTINT-D-26-01176) and rejected after review. We have revised it
-substantially in response. The state variables no longer have to be given, the
-graph may contain longer lags and within-step edges, the learned graph is
-compared with causal-discovery methods up to 2026, and the evaluation now
-includes recordings from a physical wind tunnel and a simulated robot with
-actuator faults. A separate document answers each comment.
+The state variables need not be given, and the graph may contain longer lags and
+within-step edges. The learned graph is compared with causal-discovery methods up
+to 2026, and the evaluation includes recordings from a physical wind tunnel and a
+simulated robot with actuator faults.
 
 On a simulated robot with silent actuator faults the bands and a recent conformal
 test with one threshold calibrated by the same rule have a similar F1 over ten seeds
