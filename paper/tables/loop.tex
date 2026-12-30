@@ -1,0 +1,18 @@
+\begin{table}[tbp]
+\centering
+\caption{Total excess pinball loss over the true conditional quantiles, summed over the four periods (before the first fault, with the first fault only, with both faults, after recovery) and over the nodes. Mean and standard deviation over ten seeds; each seed value is the mean over three streams with two faults each. Lower is better.}\label{tab:loop}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Variant & Monotone & Even & Interaction & Motors known & Motors learned \\
+\midrule
+No action & $217.6\pm28.3$ & $1452.7\pm650.4$ & $139.7\pm59.2$ & $1461.6\pm811.9$ & $2790.2\pm369.5$ \\
+Closed form or healthy model & $81.1\pm9.5$ & $965.5\pm497.0$ & $112.8\pm40.5$ & $1151.8\pm756.0$ & $2513.5\pm360.9$ \\
+Refit or healthy model & $123.2\pm27.5$ & $993.4\pm491.6$ & $154.0\pm59.6$ & $289.7\pm139.1$ & $2257.8\pm414.4$ \\
+All three candidates (CAIRN) & $83.7\pm9.5$ & $971.4\pm495.6$ & $119.7\pm48.4$ & $288.6\pm138.7$ & $2223.5\pm398.0$ \\
+\quad same, alarms from the PIT only & $176.5\pm25.7$ & $974.9\pm508.7$ & $149.4\pm71.1$ & $290.9\pm150.3$ & $2226.1\pm409.8$ \\
+Refit without a check & $150.9\pm41.2$ & $1074.5\pm492.1$ & $193.2\pm73.9$ & $298.6\pm144.5$ & $2276.5\pm400.1$ \\
+Refit of all mechanisms & $137.7\pm30.2$ & $997.7\pm482.5$ & $165.4\pm71.0$ & $286.3\pm146.9$ & $2218.5\pm412.7$ \\
+\bottomrule
+\end{tabular}}
+\end{table}

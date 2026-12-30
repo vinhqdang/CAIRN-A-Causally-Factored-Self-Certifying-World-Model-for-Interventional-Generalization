@@ -1,0 +1,18 @@
+\begin{table}[tbp]
+\centering
+\caption{Loop statistics pooled over the five systems and ten seeds ($N=300$ faults). A fault is alarmed when its mechanism raises an alarm between its onset and the end of the fault, with the delay in steps from the onset. Replaced: mechanisms put in service other than the current one, per stream. Harmful: share of measured exchanges after which the prediction became worse. Edge named: share of alarmed faults whose first event blames the true input; in parentheses, the faults whose target edge is in the graph, since an edge outside it cannot be named. Seconds: mean time per event. A dash means that no event of the variant has the quantity.}\label{tab:loopstats}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+Variant & alarmed & median delay & replaced per stream & harmful & edge named & seconds per event \\
+\midrule
+No action & 281/300 & 151 & -- & -- & -- & -- \\
+Closed form or healthy model & 292/300 & 154 & 5.64 & 0.05 & 242/292 (242/266) & 0.01 \\
+Refit or healthy model & 293/300 & 154 & 4.31 & 0.04 & 243/293 (243/267) & 2.53 \\
+All three candidates (CAIRN) & 292/300 & 154 & 4.67 & 0.03 & 242/292 (242/266) & 2.18 \\
+\quad same, alarms from the PIT only & 235/300 & 96 & 3.68 & 0.03 & 201/235 (201/210) & 2.27 \\
+Refit without a check & 294/300 & 154 & 4.85 & 0.09 & 243/294 (243/268) & 3.35 \\
+Refit of all mechanisms & 286/300 & 149 & 6.79 & 0.08 & 237/286 (237/260) & 2.09 \\
+\bottomrule
+\end{tabular}}
+\end{table}
