@@ -1,12 +1,12 @@
 \begin{table}[tbp]
 \centering
-\caption{Detection followed by diagnosis. The first gate that alarms is diagnosed, and a missed fault or a wrong first alarm counts as a failure. The rows on the confidence set describe the faults with a correct first alarm, and so does the chance level.}\label{tab:chain}
+\caption{Detection followed by diagnosis. The first gate that alarms is diagnosed, and a missed fault or a wrong first alarm counts as a failure. The rows on the confidence set describe the faults with a correct first alarm. Chance is the accuracy of a random choice of the edge after the same alarms.}\label{tab:chain}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccccccc}
 \toprule
 Method & $n=50$ & $n=100$ & $n=200$ & $n=400$ & $n=50$ & $n=100$ & $n=200$ & $n=400$ \\
 \midrule
-\textbf{HalfCheetah} & \multicolumn{4}{c}{torque $\times0.3$, 60 faults, chance 0.20} & \multicolumn{4}{c}{torque $\times0.6$, 60 faults, chance 0.20} \\
+\textbf{HalfCheetah} & \multicolumn{4}{c}{torque $\times0.3$, 60 faults, chance 0.20} & \multicolumn{4}{c}{torque $\times0.6$, 60 faults, chance 0.14} \\
 \cmidrule(lr){2-5}\cmidrule(lr){6-9}
 CAIRN, both shapes & $0.62\pm0.15$ & $0.73\pm0.20$ & $0.85\pm0.14$ & $0.85\pm0.11$ & $0.18\pm0.16$ & $0.35\pm0.09$ & $0.42\pm0.12$ & $0.47\pm0.19$ \\
 \quad learned effect only & $0.67\pm0.18$ & $0.73\pm0.19$ & $0.87\pm0.13$ & $0.87\pm0.10$ & $0.20\pm0.15$ & $0.40\pm0.12$ & $0.42\pm0.14$ & $0.47\pm0.19$ \\
@@ -18,7 +18,7 @@ Joint additive cubic regression & $0.38\pm0.13$ & $0.57\pm0.12$ & $0.77\pm0.04$ 
 \quad true edge in the 95\% set & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
 \quad edges in the set & $5.43\pm0.28$ & $5.20\pm0.22$ & $3.18\pm0.34$ & $1.70\pm0.29$ & $5.70\pm0.62$ & $5.70\pm0.62$ & $5.56\pm0.88$ & $5.22\pm1.41$ \\
 \midrule
-\textbf{Wind-tunnel responses} & \multicolumn{4}{c}{deployed on \texttt{single}, 60 faults, chance 0.44} & \multicolumn{4}{c}{deployed on \texttt{multi}, 72 faults, chance 0.53} \\
+\textbf{Wind-tunnel responses} & \multicolumn{4}{c}{deployed on \texttt{single}, 60 faults, chance 0.29} & \multicolumn{4}{c}{deployed on \texttt{multi}, 72 faults, chance 0.42} \\
 \cmidrule(lr){2-5}\cmidrule(lr){6-9}
 CAIRN, both shapes & $0.37\pm0.06$ & $0.35\pm0.05$ & $0.55\pm0.00$ & $0.47\pm0.06$ & $0.49\pm0.06$ & $0.65\pm0.02$ & $0.64\pm0.02$ & $0.69\pm0.02$ \\
 \quad learned effect only & $0.35\pm0.00$ & $0.40\pm0.05$ & $0.47\pm0.06$ & $0.25\pm0.09$ & $0.42\pm0.17$ & $0.64\pm0.09$ & $0.67\pm0.04$ & $0.51\pm0.06$ \\

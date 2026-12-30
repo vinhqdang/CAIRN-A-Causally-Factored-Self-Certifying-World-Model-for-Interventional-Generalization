@@ -28,12 +28,12 @@ includes recordings from a physical wind tunnel and a simulated robot with
 actuator faults. The file `response_to_reviewers.md` answers each comment.
 
 On a simulated robot with silent actuator faults the bands reach an F1 of 0.96
-after 103 steps on seeds that were not used before, against 0.89 after 457 steps
+after 100 steps on seeds that were not used before, against 0.89 after 455 steps
 for a recent conformal test with one threshold calibrated by the same rule. The
 bands are not tied to our test, and the conformal test improves with them at least
 as much. The manuscript also reports where CAIRN does not win. A recent discovery
 method recovers graphs of the same quality. Polynomial regressions match our
-diagnosis once about 100 samples are available, and simpler regressions are better on the robot and
+diagnosis on simulated networks once about 100 samples are available, and simpler regressions are better on the robot and
 on wind-tunnel responses. The diagnosis cannot name an edge that the learned graph
 misses. In the wind tunnel, where only one healthy recording exists, a single
 tolerance works better than the calibrated bands.

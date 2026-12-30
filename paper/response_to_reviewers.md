@@ -69,14 +69,18 @@ HalfCheetah one rule, conformal calibration on whole healthy episodes, sets ever
 method. With one threshold each, conditional CTM and WATCH reach 0.91 and 0.93, within the
 spread of our 0.89, and need 358 and 444 steps where CAIRN needs 104. We also calibrated the
 other tests per mechanism. Conditional CTM, the unweighted martingale, and CUSUM then become as fast
-as CAIRN, with an F1 of 0.80 to 0.85; WATCH does not (0.73 after 352 steps). If our bands are
+as CAIRN, with an F1 of 0.80 to 0.85; WATCH does not (0.73 after 352 steps). On five new seeds the
+picture is the same: 0.96 after 100 steps for CAIRN, 0.89 after 455 for conditional CTM with one
+threshold, and 0.78 to 0.85 for the three fast tests with one threshold per mechanism. If our bands are
 placed inside conditional CTM, it reaches 0.95 after 98 steps and is better than our own gate. The
 paper therefore presents the bands as a calibration layer for sequential tests and does not claim
 that our betting scheme is superior.
 
-A new table shows what the causal model contributes. On the robot, one network for all variables
-under the same monitor reaches an F1 of 0.64, as does a model without within-step edges, and CAIRN
-0.91 to 0.96. The order of effects within a time step makes the difference. Sparsity does not.
+A new table shows what the causal model contributes. On the robot, models that predict each
+variable from the past alone reach an F1 of 0.62 to 0.64 under the same monitor, and CAIRN 0.91 to
+0.96. The learned order of effects within a time step makes the difference. Sparsity does not, and
+neither do separate networks: one shared network with the inputs of the learned order reaches 0.95
+and 0.94. Separate mechanisms matter for a repair that leaves the rest of the model unchanged.
 
 In the wind tunnel scaled conditional CTM localizes slightly better than CAIRN with one
 tolerance (0.77 and 0.76 against 0.74 and 0.71) and needs 1,289 and 1,095 steps where CAIRN
@@ -126,7 +130,7 @@ step, with an acyclicity constraint for the latter. When such edges exist,
 modelling them raises the F1 of the lagged graph from 0.48 to 0.84. The gain in
 localization, from 0.74 to 0.82, is not significant (p = 0.055). On HalfCheetah,
 within-step edges raise the share of faults for which the correct joint ranks
-first from 67% to 95%.
+first from 67% to 95% with one fixed tolerance, and from 52% to 100% with nominal bands.
 
 ### Weakness 3: novelty of the e-gate
 
@@ -148,11 +152,13 @@ new. The new parts concern what a learned causal model makes possible.
    the cases after 100 samples, against 62% and 60% for methods based on linear effects. On a
    simulation of two DC motors with known parents the figures are 96%, 71%, and 69%. We also
    compare with polynomial and additive regressions. They match CAIRN from about 100 samples on
-   where their basis fits, and need more samples otherwise. With a learned graph the advantage
+   where their basis fits, and stay behind where it does not. With a learned graph the advantage
    on the motors disappears, because the graph misses the weak nonlinear edges. On the robot and
    on actuator faults with measured wind-tunnel responses, simpler regressions rank better than
    CAIRN. The confidence set, which the regressions do not provide, contained the true edge in at
-   least 98% of the cases in every system. The paper reports all of this.
+   least 98% of the cases in which the learned graph contains that edge. Over all faults this is 88%
+   for even influences and 72% for the motors with a learned graph, because an edge outside the
+   graph cannot enter the set. The paper reports all of this.
 2. *Repair.* The same quantities rescale the affected edge without gradient steps.
    With 50 samples this is better than retraining in four of five systems. On the two motors
    the faults are too large for it and retraining is far better, so a comparison on held-out
