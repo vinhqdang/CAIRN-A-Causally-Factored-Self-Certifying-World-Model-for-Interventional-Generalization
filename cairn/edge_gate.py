@@ -33,34 +33,50 @@ def edge_payoffs(u, C, mean, spread):
     return (2 * u - 1)[..., None] * np.tanh((C - mean) / np.maximum(spread, 1e-6))
 
 
-def mixture_log_wealth(G, centre=0.0, eps=0.0, grid=25, single=False):
+def _lifetime(j, life):
+    """Number of grid steps for which copy j >= 1 bets: life times the largest
+    power of two that divides j."""
+    return life * (j & -j)
+
+
+def mixture_log_wealth(G, centre=0.0, eps=0.0, grid=25, single=False, life=None):
     """Age-mixture log-wealth of every payoff process.
 
     G (E, T, K) holds E streams of K bounded payoffs; centre and eps broadcast
     to (K,).  Returns (E, T, K).  Processes and streams are independent copies
-    of the recursion of ``AgeMixtureGate``.
+    of the recursion of ``AgeMixtureGate``.  With ``life`` the j-th copy stops
+    betting after life * 2^v grid steps, 2^v the largest power of two dividing
+    j, and its wealth is frozen.  Stopping keeps every copy a supermartingale,
+    and only O(life log T) copies are alive at a time.
     """
     G = np.asarray(G, float)
     E, T, K = G.shape
     c, r = np.broadcast_to(centre, K), np.broadcast_to(eps, K)
-    J = 1 if single else (T - 1) // grid + 1
-    lw, lam, gs = np.zeros((J, E, K)), np.zeros((J, E, K)), np.ones((J, E, K))
-    lpi = np.zeros(1) if single else -np.log(np.arange(1, J + 1.) * np.arange(2, J + 2.))
+    lw = np.zeros((0, E, K))
+    lam, gs, lpi, end = lw.copy(), lw.copy(), np.zeros(0), np.zeros(0)
+    frozen = np.zeros((E, K))
     out = np.empty((E, T, K))
+    n = 0
     for t in range(T):
-        n = 1 if single else t // grid + 1
-        l = lam[:n]
-        g = (G[:, t] - c)[None] - r * np.sign(l)
-        f = 1 + l * g
-        lw[:n] = np.minimum(lw[:n] + np.log(f), _LOG_WEALTH_CAP)
+        if t % grid == 0 and (t == 0 or not single):
+            n += 1
+            if life is not None and (end <= t).any():
+                dead = end <= t
+                frozen += np.exp(lw[dead] + lpi[dead, None, None]).sum(0)
+                lw, lam, gs, lpi, end = (v[~dead] for v in (lw, lam, gs, lpi, end))
+            lw = np.concatenate([lw, np.zeros((1, E, K))])
+            lam = np.concatenate([lam, np.zeros((1, E, K))])
+            gs = np.concatenate([gs, np.ones((1, E, K))])
+            lpi = np.r_[lpi, 0.0 if single else -np.log(n * (n + 1.0))]
+            end = np.r_[end, np.inf if life is None else t + grid * _lifetime(n, life)]
+        g = (G[:, t] - c)[None] - r * np.sign(lam)
+        f = 1 + lam * g
+        lw = np.minimum(lw + np.log(f), _LOG_WEALTH_CAP)
         d = g / f
-        gs[:n] += d * d
-        lam[:n] = np.clip(l + _ONS_C * d / gs[:n], -_LAMBDA_MAX, _LAMBDA_MAX)
-        if single:
-            out[:, t] = lw[0]
-        else:
-            w = np.exp(lw[:n] + lpi[:n, None, None]).sum(0) + 1 / (n + 1.)
-            out[:, t] = np.log(w)
+        gs = gs + d * d
+        lam = np.clip(lam + _ONS_C * d / gs, -_LAMBDA_MAX, _LAMBDA_MAX)
+        rest = 0.0 if single else 1 / (n + 1.0)
+        out[:, t] = np.log(np.exp(lw + lpi[:, None, None]).sum(0) + frozen + rest)
     return out
 
 

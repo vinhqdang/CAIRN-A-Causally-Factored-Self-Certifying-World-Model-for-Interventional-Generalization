@@ -255,6 +255,15 @@ def repair_quantiles(diag: EdgeDiagnosis, q, sd, C) -> np.ndarray:
     return med + (shift @ w)[:, None] + float(w @ scale) * (q - med)
 
 
+def repair_average(diags, q, sd, Cs) -> np.ndarray:
+    """``repair_quantiles`` averaged over shapes: one diagnosis per shape on the
+    same samples and the effects ``Cs`` of that shape on the new inputs, weighted
+    by the evidence of every pair of an edge and a shape."""
+    le = np.array([logsumexp(d.log_evidence) for d in diags])
+    w = np.exp(le - logsumexp(le))
+    return sum(a * repair_quantiles(d, q, sd, C) for a, d, C in zip(w, diags, Cs))
+
+
 def _pinball(q, y) -> float:
     e = np.asarray(y, float)[:, None] - np.asarray(q, float)
     t = TAUS.numpy().astype(float)

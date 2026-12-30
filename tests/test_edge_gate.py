@@ -55,3 +55,41 @@ def test_weights_and_band():
     H = pit_payoffs(r.random((40, 300, 2))).reshape(40, 300, 4)
     b = PayoffBand([0, 0, 1, 1], np.full(4, .5)).fit(H[:20], H[20:])
     assert b.certified and b.path(H[:3]).shape == (3, 300, 2)
+
+
+def test_sparse_copies_are_few_and_nearly_as_fast():
+    r = np.random.default_rng(5)
+    G = np.clip(r.normal(0, .4, (30, 3000, 1)), -1, 1)
+    G[:, 2000:] = np.clip(G[:, 2000:] + .25, -1, 1)
+    full = mixture_log_wealth(G, eps=.03)
+    sparse = mixture_log_wealth(G, eps=.03, life=4)
+    t = [(w[..., 0] >= np.log(20)).argmax(1) for w in (full, sparse)]
+    assert (np.median(t[0]) >= 2000) and np.median(t[1]) - np.median(t[0]) < 60
+
+
+def test_gradient_effect_of_a_small_loss():
+    import torch
+    from cairn.diagnosis import edge_effects, gradient_effects
+    from cairn.temporal import TemporalCairn, make_windows
+    ep = {"z": r_(200, 2), "a": r_(199, 1), "do_mask": np.zeros((199, 2)), "regime": 0}
+    w = make_windows([ep], 1)
+    torch.manual_seed(0)
+    m = TemporalCairn(2, 1, L=1, hidden=16)
+    A = np.ones((2, 2, 2), int)
+    A[0] = 0
+    m.set_structure(A, np.ones((1, 1, 2), int))
+    m.fit_mechanisms(w, steps=50)
+    idx, _, q, sd = edge_effects(m, w["x"], 0)
+    G = gradient_effects(m, w["x"], 0, idx)
+    xs, mask, h = m._std_x(w["x"]), m._mask_in(*m._eval_masks()), 1e-2
+    for c, j in enumerate(idx):
+        up, dn = xs.clone(), xs.clone()
+        up[:, j] *= 1 + h
+        dn[:, j] *= 1 - h
+        with torch.no_grad():
+            fd = (m._mlp(up, mask) - m._mlp(dn, mask))[:, 0, 3].numpy() / (2 * h) / sd
+        assert np.abs(fd - G[:, c]).max() < 2e-2
+
+
+def r_(*shape):
+    return np.random.default_rng(shape[0]).normal(size=shape)
