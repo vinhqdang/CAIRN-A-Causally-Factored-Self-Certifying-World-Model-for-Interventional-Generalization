@@ -2,45 +2,33 @@
 
 Dear Editors,
 
-Please consider our manuscript, "CAIRN: A causally-factored, self-certifying
-world model for interventional generalization," for publication in Neural
+Please consider our manuscript, "CAIRN: Learning fault hypotheses from neural
+world models for sequential diagnosis and repair," for publication in Neural
 Networks.
 
-A learned world model becomes wrong when one mechanism of its environment
-changes, and usually cannot say which one. CAIRN gives every state variable
-its own neural mechanism over a learned causal graph, and lets each
-mechanism test its own predictions. The paper has two main contributions. First,
-after an alarm every learned edge of the affected mechanism becomes a fault
-hypothesis whose shape is the effect of cutting that edge in the network. The
-evidence has a closed form, comes with a confidence set and with an analysis of
-which edges can be told apart, and gives a repair without gradient steps that
-works best for moderate changes and few samples.
-No library of faults is needed. Second, each mechanism has its own approximate
-null, calibrated on whole healthy episodes, which bounds the probability of a
-false alarm in a further healthy episode even when the learned mechanisms are wrong. The manuscript is long because
-it keeps all proofs, ablations, and negative results; most of these are in the
-appendix.
+Model-based fault diagnosis compares prediction errors with the signature that each
+possible fault would leave. The signatures come from equations or from examples of
+faults, and a neural world model has neither. The manuscript shows that a network
+trained only on healthy data already contains such signatures. If each state variable
+has its own neural mechanism over a learned graph, the network can be asked how its
+prediction would change if one input were weakened. We use the answer three times: to
+bet on changes that a calibration test cannot see, to rank the edges after an alarm
+with closed-form evidence and a confidence set, and to repair the prediction without
+gradient steps. We prove what each step guarantees and under which assumptions, and
+run the whole loop through repeated faults and recovery.
 
-The state variables need not be given, and the graph may contain longer lags and
-within-step edges. The learned graph is compared with causal-discovery methods up
-to 2026, and the evaluation includes recordings from a physical wind tunnel and a
-simulated robot with actuator faults.
+We believe the manuscript suits Neural Networks because the learned network itself is
+the source of the hypotheses, and because the results concern the reliability of
+neural models after deployment.
 
-On a simulated robot with silent actuator faults the bands and a recent conformal
-test with one threshold calibrated by the same rule have a similar F1 over ten seeds
-(0.93 and 0.90), and the bands need less than a third of the steps. The
-same calibration rule also improves the conformal test, which is then slightly more
-accurate than ours. The manuscript also reports where CAIRN does not win. A recent discovery
-method recovers graphs of the same quality. Polynomial regressions match our
-diagnosis on simulated networks once about 100 samples are available, a costlier search
-over gains on the inputs of the learned network matches it throughout, no method is consistently best on the robot, and simpler regressions are better
-on wind-tunnel responses. The diagnosis cannot name an edge that the learned graph
-misses. In the wind tunnel, where only one healthy recording exists, a single
-tolerance works better than the calibrated bands.
+The manuscript reports where the method does not win. Nonlinear regressions on the
+residuals reach the accuracy of our diagnosis from about 100 samples on. The bets on
+the inputs do not help on a simulated robot. A refit is the better repair for severe
+faults. An edge that the learned graph misses cannot be named.
 
-The code, the result files, and the scripts that produce every table are
-public. The manuscript is not under consideration elsewhere, and we have no
-competing interests to declare.
+The code, the result files, and the scripts that produce every table are public. The
+manuscript is not under consideration elsewhere, and we have no competing interests to
+declare.
 
 Sincerely,
 

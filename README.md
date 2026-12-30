@@ -1,17 +1,20 @@
-# CAIRN: A Causally-Factored, Self-Certifying World Model for Interventional Generalization
+# CAIRN: Learning fault hypotheses from neural world models for sequential diagnosis and repair
 
-**CAIRN** (**C**ausal **A**ction-conditioned **I**nterventional **R**ollout
-**N**etwork) is a world-model architecture and training algorithm in which
-(i) latent dynamics are factored over a learned sparse causal graph,
-(ii) actions and external shocks enter as *interventions on specific
-mechanisms* (Pearl graph surgery, implemented architecturally), and
-(iii) every mechanism carries an internal betting martingale — the
-**e-gate** — so the model knows, with anytime-valid statistical evidence,
-which parts of itself are currently wrong, enabling mechanism-level
-adaptation instead of whole-model failure under distribution shift.
+**CAIRN** is a world model with one neural mechanism per state variable over a
+learned graph, and a deployment loop built on it:
 
-The full specification, motivation, related work, theory targets, and paper
-plan are in [`algorithm.md`](algorithm.md).  This repository implements the
+1. **Fault signatures.** Every learned edge supplies a hypothesis of how the
+   prediction errors look when that edge weakens: the effect of cutting the
+   input in the trained network, its first-order effect, and the input itself.
+   No example of a fault is needed.
+2. **Detection.** Each mechanism bets against the calibration of its own
+   predictions, on the probability integral transform and along the signatures.
+3. **Diagnosis.** After an alarm the edges are ranked with closed-form evidence,
+   together with a confidence set.
+4. **Repair.** The coefficient of the signature corrects the prediction in
+   closed form; a gradient refit is compared with it on held-out samples.
+
+This repository implements the
 algorithm and its evaluation on synthetic networks, on recordings from a
 physical wind tunnel (Causal Chambers, CC BY 4.0), and on HalfCheetah with
 silent actuator faults.  `algorithm.md` is the original plan; where it differs
@@ -59,6 +62,10 @@ experiments/
   make_tables.py    Regenerates RESULTS.md from the result JSONs
   causal_discovery.py, unknown_variables.py, wind_tunnel.py, halfcheetah.py,
   offline_rca.py, tolerance.py, edge_faults.py, motor_faults.py   Experiments of the other sections
+  input_gate.py     Detection with bets on the inputs
+  closed_loop.py    Alarm, diagnosis, repair, and restart under repeated faults
+  diagnosis_stress.py  Wrong graphs, fault strength, double faults, masking
+  theory_checks.py  Simulations of the propositions
   wind_graph.py     Learned wind-tunnel graph against the published one
   author_code.py    Loads baselines from their authors' repositories
   make_new_tables.py  Writes paper/tables/ for these experiments
@@ -86,6 +93,7 @@ python experiments/edge_faults.py --kind even --seed 0     # also monotone, inte
 python experiments/motor_faults.py --graph learned --seed 0   # also known; seeds 10-19 in the paper
 python experiments/structure_ablation.py --seed 6 --steps 2500   # seeds 1-10
 python experiments/wind_structure.py --src multi --seed 0   # also single; seeds 0-2
+python experiments/diagnosis_stress.py --kind even --seed 20   # also monotone, interaction; seeds 20-29
 python experiments/offline_rca.py --data halfcheetah --seed 1
 python experiments/wind_graph.py --src multi --seed 0      # also --src single; seeds 0-2
 python experiments/unknown_variables.py --noise laplace --seed 10   # seeds 10-19
@@ -103,18 +111,8 @@ are skipped when they are missing.
 The first-order benchmark is reported in [`RESULTS.md`](RESULTS.md), regenerated only via
 `make_tables.py` from the JSONs in `results/`.
 
-## What the experiments show (see RESULTS.md for numbers)
+## First-order benchmark (RESULTS.md)
 
-- **RQ1 Interventional generalization**: rollout error under held-out
-  do-interventions, with the structural descendant/non-descendant split.
-- **RQ2 Detection & localization**: anytime-valid per-mechanism alarms vs
-  tuned CUSUM, ensemble disagreement, and an unlocalized global
-  e-gate; includes an exact-null verification of the Ville guarantee.
-- **RQ3 Adaptation speed**: e-gate-triggered localized mechanism refits vs
-  full fine-tuning at a matched gradient budget.
-- **RQ4 Calibration**: horizon-resolved rollout interval coverage
-  in-distribution, under shift (with and without evidence-driven
-  uncertainty inflation), and after adaptation.
-- **RQ5 Planning**: CVaR-CEM control before/after mechanism shifts.
-- **RQ6 Structure recovery**: SHD/F1 of the learned graph and action-target
-  mask vs regime diversity.
+`run_all.py` covers rollout error under interventions, detection and
+localization, adaptation, calibration of rollouts, planning, and recovery of the
+graph. The paper reports these results in an appendix.

@@ -1,0 +1,35 @@
+\begin{table}[tbp]
+\centering
+\caption{Stress tests of the edge diagnosis, mean and standard deviation over seeds. Graph: the diagnosis uses a graph refit from scratch with wrong edges added or true edges removed; the entry is the top-1 rate over the $18$ single faults at gain $0.3$, a faulty edge missing from the graph counting as a failure (the indented row only counts faults whose edge is still in the graph). Masking: top-1 rate of the cut signature at $n=50$ when the input is set to zero, replaced by values of the calibration data, or replaced by its prediction from the other parents. Two edges: both parents of one node weakened to $0.3$ ($18$ pairs per seed); the $95\%$ set is the averaged confidence set of the three signatures.}\label{tab:stress}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+Model and test & Monotone effects & Even effects & Interaction \\
+\midrule
+\multicolumn{4}{l}{\textbf{Graph given to the diagnosis ($n=100$, gain $0.3$, three signatures)}} \\
+True graph & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.64\pm0.10$ \\
+4 wrong edges added & $1.00\pm0.00$ & $0.99\pm0.02$ & $0.64\pm0.08$ \\
+8 wrong edges added & $1.00\pm0.00$ & $0.98\pm0.04$ & $0.62\pm0.09$ \\
+Full graph & $1.00\pm0.00$ & $0.97\pm0.05$ & $0.64\pm0.12$ \\
+4 true edges removed & $0.77\pm0.02$ & $0.77\pm0.02$ & $0.59\pm0.12$ \\
+\quad faulty edge still in the graph & $0.99\pm0.03$ & $0.99\pm0.02$ & $0.76\pm0.15$ \\
+8 true edges removed & $0.55\pm0.02$ & $0.53\pm0.05$ & $0.42\pm0.08$ \\
+\quad faulty edge still in the graph & $0.99\pm0.03$ & $0.95\pm0.08$ & $0.75\pm0.14$ \\
+\midrule
+\multicolumn{4}{l}{\textbf{Masking of the cut signature ($n=50$)}} \\
+Training mean (default) & $0.95\pm0.04$ & $0.96\pm0.04$ & $0.58\pm0.07$ \\
+Average over 32 calibration values & $0.94\pm0.04$ & $0.96\pm0.04$ & $0.57\pm0.07$ \\
+Prediction from the other inputs & $0.93\pm0.06$ & $0.94\pm0.06$ & $0.53\pm0.12$ \\
+\midrule
+\multicolumn{4}{l}{\textbf{Two edges of one mechanism change}} \\
+$n=100$: top-ranked edge is one of the two & $0.96\pm0.04$ & $0.99\pm0.02$ & $0.94\pm0.04$ \\
+$n=100$: the two top-ranked are the two & $0.78\pm0.10$ & $0.82\pm0.12$ & $0.57\pm0.10$ \\
+$n=100$: 95\% set contains both & $0.73\pm0.10$ & $0.77\pm0.13$ & $0.79\pm0.14$ \\
+$n=100$: 95\% set contains none & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.00\pm0.00$ \\
+$n=400$: top-ranked edge is one of the two & $0.99\pm0.02$ & $1.00\pm0.00$ & $0.93\pm0.05$ \\
+$n=400$: the two top-ranked are the two & $0.88\pm0.08$ & $0.91\pm0.06$ & $0.57\pm0.12$ \\
+$n=400$: 95\% set contains both & $0.26\pm0.08$ & $0.33\pm0.09$ & $0.53\pm0.12$ \\
+$n=400$: 95\% set contains none & $0.00\pm0.00$ & $0.00\pm0.00$ & $0.00\pm0.00$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
