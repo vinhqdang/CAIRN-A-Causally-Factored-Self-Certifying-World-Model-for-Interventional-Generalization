@@ -89,8 +89,8 @@ The other experiments take a seed and write one JSON each into `results/`:
 ```bash
 python experiments/wind_tunnel.py --src multi --seed 0     # also --src single; seeds 0-2
 python experiments/halfcheetah.py --seed 1 --steps 2500    # seeds 1-5
-python experiments/edge_faults.py --kind even --seed 0     # also monotone, interaction; seeds 10-19 in the paper
-python experiments/motor_faults.py --graph learned --seed 0   # also known; seeds 10-19 in the paper
+python experiments/edge_faults.py --kind even --seed 0     # also monotone, interaction; seeds 30-39 in the paper
+python experiments/motor_faults.py --graph learned --seed 0   # also known; seeds 30-39 in the paper
 python experiments/structure_ablation.py --seed 6 --steps 2500   # seeds 1-10
 python experiments/wind_structure.py --src multi --seed 0   # also single; seeds 0-2
 python experiments/diagnosis_stress.py --kind even --seed 20   # also monotone, interaction; seeds 20-29
