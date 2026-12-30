@@ -394,7 +394,7 @@ def structure():
              ("full_band", "Full lagged graph"),
              ("shared_band", "One network, inputs of the second row"),
              ("joint_band", "One network for all variables, lagged inputs"),
-             ("cctm_margin", "CAIRN, bands in conditional CTM"),
+             ("cctm_margin", "Conditional CTM, one tolerance per score"),
              ("cctm_episode", "Conditional CTM, one threshold"),
              ("cairn_eps0.2", r"CAIRN, one tolerance $\varepsilon=0.2$")]
     for i, (seeds, lab) in enumerate((

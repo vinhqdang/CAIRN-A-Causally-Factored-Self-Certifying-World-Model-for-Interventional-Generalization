@@ -64,8 +64,8 @@ A costlier search over gains on the network's inputs matches it, and so do polyn
 responses other methods do as well or better, and edges missing from the graph cannot be named.
 Nominal bands give every mechanism its own null, calibrated on healthy episodes. With enough of these, they bound the
 probability of any alarm in a further exchangeable episode even if the mechanisms are wrong. On the robot a recent conformal test with one threshold has similar $F_1$ ($0.90$ against $0.93$) but needs over three times the steps.
-Thresholds per mechanism are as fast but less accurate on average, and the conformal test gains as much from bands. Without the supplied velocity-to-position edges within a step, CAIRN reaches $0.62$.
-With one healthy recording, in a wind tunnel, one tolerance works better.
+Thresholds per mechanism are as fast but less accurate on average, and calibrated tolerances make the conformal test slightly better. The directions of within-step edges are supplied; learned freely, they cut $F_1$ to $0.26$.
+With one healthy wind-tunnel recording, one tolerance works better.
 \end{abstract}
 
 \begin{keyword}
@@ -193,12 +193,12 @@ A direct search over gains on the inputs of the same network ranks edges as well
 \item \emph{Nominal bands.} Every mechanism and payoff receives its own
 approximate null, and one width is calibrated on whole nominal episodes. The
 probability of any alarm in a further healthy episode is then at most
-$\alpha$ even if the learned mechanisms are wrong, provided that the calibration certifies a width. The bands can be used with other betting tests, and improve
-one from the recent literature as much as ours. Per-mechanism calibration makes the tests fast, and on our robot placing it in the null keeps them more accurate on average than placing it in the threshold (Sections~\ref{sec:band} and~\ref{sec:cheetah}).
+$\alpha$ even if the learned mechanisms are wrong, provided that the calibration certifies a width. The same rule applies to other betting tests: tolerances calibrated in this way improve
+one from the recent literature, which is then slightly more accurate than ours on the robot. Per-mechanism calibration makes the tests fast, and on our robot placing it in the null keeps them more accurate on average than placing it in the threshold (Sections~\ref{sec:band} and~\ref{sec:cheetah}).
 \item \emph{Analysis of monitoring with learned mechanisms and graphs.} We derive the
 exact tolerance that a finite calibration set requires, and tolerances that
 suffice when the learned graph has extra or missing parents. Experiments then show
-that missing parents damage localization most (Sections~\ref{sec:egate}
+that missing parents damage localization more than a few extra ones (Sections~\ref{sec:egate}
 and~\ref{sec:localtheory}).
 \item \emph{A causal world model that carries these tests.} Its transition kernel
 factors over a learned graph with several lags and within-step edges. If the
@@ -303,7 +303,7 @@ across streams with a proximity graph \citep{spertus2026model}. Root-cause
 methods such as StableRCA compare conditional distributions between a
 normal and an anomalous sample \citep{lin2026stablerca}, and tsDCI looks for
 regression coefficients that differ between a normal and an anomalous regime
-of a linear time series \citep{ruer2026root}. These methods
+of a linear time series \citep{ruer2026root}. RCA-DCM fits neural causal models to both samples and allows for unobserved confounders \citep{rahman2026beyond}. These methods
 monitor given data streams or compare two given samples. In CAIRN, the
 monitored quantity is the conditional prediction of a learned mechanism, so
 a change that merely propagates downstream is not blamed on the variables
@@ -410,7 +410,7 @@ CAIRN is that the learned edges serve as fault hypotheses with nonlinear shapes,
 domains, simulated faults, or a parametric process model, and that the null of each mechanism is
 calibrated on whole episodes. Dependence within a time step matters for the first step as well. On the robot, models
 that predict every variable from the past alone localize faults with an $F_1$ of $0.62$ to $0.64$, and models in which the positions may also depend on the
-velocities of the same step with $0.91$ to $0.99$ (Table~\ref{tab:structure}). That direction is knowledge we supply; without it the learned within-step edges make localization worse. Neither sparsity nor a separate network for each
+velocities of the same step with $0.82$ (own velocity only) to $0.99$ (Table~\ref{tab:structure}). That direction is knowledge we supply; without it the learned within-step edges make localization worse. Neither sparsity nor a separate network for each
 variable helps.
 
 \section{The CAIRN world model}\label{sec:method}
@@ -1180,8 +1180,8 @@ guarantees only on data never used for fitting.
 \label{sec:deploy}
 
 When a gate alarms, the mechanism is repaired by \eqref{eq:repair} or refitted on recent
-data. The refit uses the earlier three quarters of the window, and the held-out tail serves to compare the two and to
-recalibrate the new gate. The rest of the graph is untouched. Until the new mechanism has been checked, the
+data. The held-out tail of the window serves to compare the two. The better one is then fitted on the whole window, so the new gate must be recalibrated on samples that arrive
+later, and it spends a new level $\delta$. The rest of the graph is untouched. Until the new mechanism has been checked, the
 predictive spread of the suspected one is inflated around its median in every rollout, by the factor
 \begin{equation}\label{eq:inflation}
 \iota_i \;=\; \min\Bigl\{\iota_{\max},\;
@@ -1194,10 +1194,9 @@ The published code contains three further uses of the wealth that we have not ev
 not count as contributions: a library that keeps the old copies of a mechanism and weights them by
 $1/W$, a local search over the parents of a mechanism whose alarms persist after a refit, and a sampling-based planner on the
 quantile rollouts. Algorithm~\ref{alg:deploy} summarizes the loop, and
-Figure~\ref{fig:flow} the architecture. In the experiments the two parts of the
-loop are tested separately: age-mixture gates monitor without adaptation, and
+Figure~\ref{fig:flow} the architecture. The complete loop, with the closed-form repair and the restart of the gate, is neither implemented nor evaluated as one program. The experiments test its parts: age-mixture gates monitor without adaptation, the diagnosis and the repair start from the alarm or from the fault, and
 the adaptation experiments on the first-order benchmark use gates with a single
-start.
+start, gradient refits, and recalibration on the tail of the window.
 
 \begin{algorithm}[t]
 \caption{CAIRN deployment loop. The experiments evaluate its parts separately, apart from the chain from the gates to the diagnosis, which is run as a whole on HalfCheetah and on the wind-tunnel responses.}\label{alg:deploy}
@@ -1577,7 +1576,7 @@ rule sets every method: on $40$ nominal episodes kept apart from training and te
 the probability of an alarm in a further healthy episode is calibrated to
 $5\%$. For CAIRN the rule chooses the width of the bands, with the first $20$
 episodes giving centres and spreads, and for the others the factor on the
-log-threshold. On the first five seeds the bands reach an $F_1$ of $0.89$, close to conditional CTM
+log-threshold, which is not allowed below one. This limit binds for one tolerance $\varepsilon=0.2$ in three seeds, which may lengthen its delay, and for no other test in this group. On the first five seeds the bands reach an $F_1$ of $0.89$, close to conditional CTM
 ($0.91$), WATCH ($0.93$), and the unweighted martingale ($0.90$), and the
 differences lie within the spread over seeds. The bands alarm after $104$ steps, against
 $358$, $444$, and $430$. On the new seeds the bands reach $0.96$ after $100$ steps, and conditional CTM $0.89$ after $455$. Over all
@@ -1592,9 +1591,9 @@ spread, with one multiple from $\{0,0.5,1,2,3,4,6,8,12,16\}$ for all mechanisms 
 mechanism, conditional CTM, the unweighted martingale, and CUSUM are about as fast as the bands ($99$ to $116$ steps, and $78$ to $126$ on the new seeds). Speed
 thus comes from calibrating each mechanism separately and not from our bets. The $F_1$ of these three tests is
 $0.80$ to $0.85$, and $0.78$ to $0.85$ on the new seeds. This is lower than that of the bands on average, but not in every seed: the bands are ahead of
-conditional CTM with these thresholds in seven of ten ($p=0.047$, and $p\le0.02$ against the other three). WATCH stays slow when it is calibrated this way ($352$ and $322$ steps). With one tolerance per score, set by the same rule (the mean payoff offset plus a multiple of its spread over
-episodes), conditional CTM reaches $0.95$ after $98$ steps and $0.97$ after $100$, and is at least as accurate as
-our gate in nine of the ten seeds ($p=0.047$ in its favour). We conclude that the band is the useful part, that it is better placed in the null than
+conditional CTM with these thresholds in seven of ten ($p=0.047$, and $p\le0.02$ against the other three). WATCH stays slow when it is calibrated this way ($352$ and $322$ steps). Conditional CTM can also be calibrated in its null. Its tolerance is a symmetric margin around the calibration distribution. We give each of its scores its own margin, the absolute mean offset plus a multiple of the spread over
+episodes, set by the same rule and never below its original margin. This is the idea of the bands but not the same object, since the margin has no centre. In this form conditional CTM reaches $0.95$ after $98$ steps and $0.97$ after $100$, and is at least as accurate as
+our gate in nine of the ten seeds ($p=0.047$ in its favour). These $p$-values are not corrected and include the five seeds on which the bands had been compared before; five new seeds alone are too few for this test. The results suggest that calibration per mechanism is the useful part, that it is better placed in the null than
 in the threshold, and that on this system the conformal test is the better carrier for it.
 
 With one tolerance for all
@@ -1613,7 +1612,7 @@ Neither offline method finds the faulty joint reliably on this system.
 Table~\ref{tab:structure} adds a weaker fault and other models on the same ten seeds. (Values that also appear in Table~\ref{tab:cheetah} differ
 slightly because the randomization of the PIT was drawn anew.) The gap between the bands and one threshold widens when the motor keeps $60\%$ of its torque. The bands then find the fault
 with an $F_1$ of $0.68$ on the first five seeds and $0.74$ on the new ones, conditional CTM with one threshold with $0.33$ and $0.19$, and one tolerance for all mechanisms almost never,
-since the effect of the fault is smaller than the tolerance. Conditional CTM with bands has $0.72$ and $0.76$. The spread is large at this gain: in one of the first five seeds the bands had a width of
+since the effect of the fault is smaller than the tolerance. Conditional CTM with one tolerance per score has $0.72$ and $0.76$. The spread is large at this gain: in one of the first five seeds the bands had a width of
 $12$ and missed every weak fault. A healthy episode raised an alarm in one of $60$ cases.
 
 The model decides whether the right joint is named. The largest statistic belongs to the faulty joint in all faults with torque
@@ -1720,7 +1719,7 @@ the cases in which the learned graph contains it, in every system and at every s
 in $72\%$ on the motors with a learned graph, since a missing edge cannot enter the set. The set has about one edge after $400$ samples for the first two
 families, two for the interaction, and between one and two on the robot and in the wind tunnel. With torque $0.6$ it keeps more than five
 candidates, which says correctly that the data do not decide. The set of the gain search is about as informative. In the three families it always contains a true edge that is in the graph, and it is
-slightly smaller, by at most $0.33$ edges on average. On the motors with known parents and on the robot with torque $0.3$ its coverage falls to $95\%$ and $93\%$ at some sample sizes. We did not build such sets from the regressions, although the same construction would allow it.
+slightly smaller, by at most $0.34$ edges on average. On the motors with known parents and on the robot with torque $0.3$ its coverage falls to $95\%$ and $93\%$ at some sample sizes. We did not build such sets from the regressions, although the same construction would allow it.
 
 \input{tables/motor}
 
@@ -1829,7 +1828,7 @@ learned shape makes the faulty edge visible with few samples, provided that the 
 give a confidence set, and a repair from a few dozen samples when the change is moderate.
 
 The comparisons also narrow the claim. The gain in speed comes from calibrating each mechanism separately and not from our
-betting scheme: thresholds per mechanism are as fast, though less accurate on average, and a recent conformal test profits from the bands at least as much. We therefore see the bands as a layer for sequential tests
+betting scheme: thresholds per mechanism are as fast, though less accurate on average, and a recent conformal test with tolerances calibrated by the same rule is slightly more accurate. We therefore see calibration per mechanism as a layer for sequential tests
 in general, and the causal model as what makes them local. Within the model, the parents in the same time step decide whether the right variable is named on the robot, and there their direction had to be supplied. Learned without that knowledge, they made localization worse. Neither sparsity nor separate networks add anything measurable.
 For diagnosis, polynomial regressions catch up with the learned shapes from about $100$ samples on in the simulated networks but not on the two motors with known parents, no method is consistently best on the robot, and simpler regressions do better on the wind-tunnel responses. A search over gains on the inputs of the learned network ranks edges as well in the simulated networks and better on the wind-tunnel responses with few samples. The idea that carries the diagnosis is therefore
 that the learned mechanism supplies the hypotheses, and the effect of the cut is one economical way to do so. The learned

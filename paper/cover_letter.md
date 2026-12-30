@@ -17,7 +17,7 @@ which edges can be told apart, and gives a repair without gradient steps that
 works best for moderate changes and few samples.
 No library of faults is needed. Second, each mechanism has its own approximate
 null, calibrated on whole healthy episodes, which bounds the probability of a
-false alarm even when the learned mechanisms are wrong. The manuscript is long because
+false alarm in a further healthy episode even when the learned mechanisms are wrong. The manuscript is long because
 it keeps all proofs, ablations, and negative results; most of these are in the
 appendix.
 
@@ -29,8 +29,8 @@ simulated robot with actuator faults.
 On a simulated robot with silent actuator faults the bands and a recent conformal
 test with one threshold calibrated by the same rule have a similar F1 over ten seeds
 (0.93 and 0.90), and the bands need less than a third of the steps. The
-bands are not tied to our test, and the conformal test improves with them at least
-as much. The manuscript also reports where CAIRN does not win. A recent discovery
+same calibration rule also improves the conformal test, which is then slightly more
+accurate than ours. The manuscript also reports where CAIRN does not win. A recent discovery
 method recovers graphs of the same quality. Polynomial regressions match our
 diagnosis on simulated networks once about 100 samples are available, a costlier search
 over gains on the inputs of the learned network matches it throughout, no method is consistently best on the robot, and simpler regressions are better
