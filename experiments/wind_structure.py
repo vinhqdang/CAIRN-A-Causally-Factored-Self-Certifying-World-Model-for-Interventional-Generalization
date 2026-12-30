@@ -19,6 +19,10 @@ and the ground-truth graph is diagnosed from its own post-fault alarm.  Healthy
 versions of the same regimes are checked for alarms.
 
     OMP_NUM_THREADS=1 CAIRN_CACHE=... python experiments/wind_structure.py --src multi --seed 0
+    OMP_NUM_THREADS=1 CAIRN_CACHE=... python experiments/wind_structure.py --src multi --seed 0 --chain-only
+
+--chain-only recomputes the whole run, then replaces only "c2" in the stored
+file, and only if every stored value of "c2" is reproduced exactly.
 """
 
 from __future__ import annotations
@@ -43,6 +47,7 @@ from cairn.tolerance import tune_tolerance
 from experiments.diagnosis_eval import BUFFERS, METHODS, attribute
 from experiments.halfcheetah import cached
 from experiments.scoring import aggregate, score
+from experiments.structure_ablation import stored_diffs
 from experiments.wind_tunnel import (D, DELTA, DIFF, EPSS, FLOOR, M, PRE, POST,
                                      cut)
 
@@ -171,7 +176,7 @@ def run(src, seed):
                    "early": t1 is not None and t1 < FAULT_AT, "rows": []}
             if t1 is not None and t1 >= FAULT_AT and t1 + 10 < len(u):
                 rec["rows"] = attribute(m, x[t1 + 1:], u[t1 + 1:, i1], i1,
-                                        2 * D + k)
+                                        2 * D + k, gradient=True)
             kids = [i for i in range(D) if G[k, i] and Mk[0, k, i]]
             given = []
             for i in kids:
@@ -180,7 +185,8 @@ def run(src, seed):
                 t = None if ti is None else FAULT_AT + ti
                 rows = []
                 if t is not None and t + 10 < len(u):
-                    rows = attribute(m, x[t + 1:], u[t + 1:, i], i, 2 * D + k)
+                    rows = attribute(m, x[t + 1:], u[t + 1:, i], i, 2 * D + k,
+                                     gradient=True)
                 given.append({"i": i, "alarm": t, "rows": rows})
             rec["children"] = kids
             rec["given"] = given
@@ -190,6 +196,25 @@ def run(src, seed):
                                          if G[k, i] and Mk[0, k, i]]
                                      for k in range(M)}}
     return out
+
+
+def merge_c2(path, res):
+    """Replaces "c2" of the stored file by the one in ``res`` if every stored value
+    of "c2" is reproduced exactly (JSON data: int keys become strings and tuples
+    lists, so ``res`` is round-tripped first).  Otherwise exits with status 1
+    without writing."""
+    with open(path) as fh:
+        old = json.load(fh)
+    new = json.loads(json.dumps(res["c2"]))
+    bad = stored_diffs(old["c2"], new, "c2")
+    if bad:
+        sys.exit(f"{path}: {len(bad)} stored c2 values differ, e.g. {bad[:10]}; "
+                 f"not written")
+    old["c2"] = new
+    with open(path, "w") as fh:
+        json.dump(old, fh)
+    print(f"all stored c2 values identical; replaced c2 in {path}")
+    return old
 
 
 def _rate(recs, n, method):
@@ -249,11 +274,17 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", choices=["single", "multi"], default="multi")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--chain-only", action="store_true",
+                    help="recompute the run and replace only the stored c2 entry, "
+                         "if the stored values agree")
     a = ap.parse_args()
     torch.set_num_threads(1)
     res = run(a.src, a.seed)
     p = os.path.join(os.path.dirname(__file__), "..", "results",
                      f"windstruct_{a.src}_seed{a.seed}.json")
-    with open(p, "w") as f:
-        json.dump(res, f)
-    summary(res)
+    if a.chain_only:
+        merge_c2(p, res)
+    else:
+        with open(p, "w") as f:
+            json.dump(res, f)
+        summary(res)

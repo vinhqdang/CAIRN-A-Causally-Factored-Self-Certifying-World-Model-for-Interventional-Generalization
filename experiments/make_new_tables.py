@@ -16,8 +16,9 @@ import re
 import sys
 
 import numpy as np
+from scipy.stats import wilcoxon
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT =os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from experiments.scoring import aggregate
@@ -49,10 +50,10 @@ def delay(v):
     return f"${m:.0f}$" if np.isfinite(m) else "missed"
 
 
-def write(name, caption, label, cols, head, rows, star=False):
+def write(name, caption, label, cols, head, rows, star=False, size=""):
     body = "\n".join(r if r.startswith("\\") else r + r" \\" for r in rows)
     with open(os.path.join(OUT, name), "w") as f:
-        f.write("\\begin{table}[tbp]\n\\centering\n\\caption{" + caption
+        f.write("\\begin{table}[tbp]\n\\centering\n" + size + "\\caption{" + caption
                 + "}\\label{" + label + "}\n\\resizebox{\\textwidth}{!}{%\n"
                 "\\begin{tabular}{" + cols + "}\n\\toprule\n" + head
                 + " \\\\\n\\midrule\n" + body
@@ -298,17 +299,24 @@ KINDS = [("monotone", "Monotone effects"), ("even", "Even effects"),
 
 # Runs made after the method had been fixed (see the protocol section).
 FRESH = "seed1[0-9].json"
-ATTR = [("mix", "CAIRN, both shapes"),
-        ("cut", "\\quad learned effect only"),
-        ("linear", "\\quad linear shape only"),
-        ("ols", r"Joint linear regression \citep{niggemann2026laplacediag}"),
+ATTR = [("mix3", "CAIRN, three signatures"),
+        ("cut", "\\quad cut effect only"),
+        ("grad", "\\quad gradient effect only"),
+        ("linear", "\\quad input only"),
+        ("ols", r"LaplaceDiag-inspired joint linear regression \citep{niggemann2026laplacediag}"),
         ("poly", "Cubic polynomial of each input"),
         ("pairs", "Quadratic and pairwise products"),
         ("gam", "Joint additive cubic regression"),
         ("gain", "Gain on one input of the learned network")]
 
-SET = [("mix_covered", "\\quad true edge in the 95\\% set"),
-       ("mix_size", "\\quad edges in the set")]
+SET = [("mix3_covered", "\\quad CAIRN: true edge in the 95\\% set"),
+       ("mix3_size", "\\quad CAIRN: edges in the set"),
+       ("full", "\\quad CAIRN: set equals all candidates")]
+
+
+def _get(r, k):
+    """A field of a diagnosis row; ``full`` says whether the set is all candidates."""
+    return float(r["mix3_size"] >= r["J"]) if k == "full" else r[k]
 
 
 def row(cells):
@@ -329,7 +337,7 @@ def attribution():
     out, ns = [], (50, 100, 200, 400)
     for kind, lab in KINDS:
         seeds = [o["attribution"] for o in load(f"edgefault_{kind}_{FRESH}")]
-        at = lambda k, n: [np.mean([r[k] for r in s if r["n"] == n])
+        at = lambda k, n: [np.mean([_get(r, k) for r in s if r["n"] == n])
                            for s in seeds]
         one = [r for s in seeds for r in s if r["n"] == 50]
         out += [r"\midrule"] * bool(out) + [
@@ -339,7 +347,7 @@ def attribution():
     write("attribution.tex", "Which input edge of a faulty mechanism has "
           "changed: fraction of faults for which the correct edge ranks "
           "first, against the number of samples used. The mechanism is given, and all "
-          "methods see the same scores and candidates. The last two rows of each block "
+          "methods see the same scores and candidates. The last three rows of each block "
           "describe the confidence set of CAIRN.", "tab:edge",
           "lcccc", "Method & " + " & ".join(f"$n={n}$" for n in ns), out)
 
@@ -364,7 +372,7 @@ def chain():
                 for l, s in pair) + r" \\", r"\cmidrule(lr){2-5}\cmidrule(lr){6-9}"]
         out += [row([l] + [ms([chain_at(x, k, n) for x in s])
                            for _, s in pair for n in ns]) for k, l in ATTR]
-        out += [row([l] + [ms([np.mean([q[k] for r in x for q in r
+        out += [row([l] + [ms([np.mean([_get(q, k) for r in x for q in r
                                         if q["n"] == n]) for x in s])
                            for _, s in pair for n in ns]) for k, l in SET]
     write("chain.tex", "Detection followed by diagnosis. The first gate that "
@@ -455,6 +463,8 @@ def wind_structure():
 
 REPAIR = [("refit", "Gradient refit"), ("noedge", "No edge (shift, scale)"),
           ("linear", "Linear inputs"), ("cut", "Learned edge effects"),
+          ("grad", "Gradient effects"),
+          ("average", "Average over cut and gradient"),
           ("gain", "Gains on one input of the learned network"),
           ("select", "Selected on held-out data")]
 
@@ -502,8 +512,9 @@ def repair():
             r"\multicolumn{6}{l}{\textbf{" + lab + r"} (loss without "
             "repair " + ms(st, 3) + r")} \\"]
         for k, l in REPAIR:
+            ok = all(k in r for s in R for r in s)
             rows.append(" & ".join([l] + [
-                ms([np.mean([r[k][j] for r in s]) for s in R], 3)
+                ms([np.mean([r[k][j] for r in s]) for s in R], 3) if ok else "--"
                 for j in range(len(ns))]))
     write("repair.tex", "Pinball loss of the faulty mechanism on held-out "
           "episodes after a repair from the first $n$ samples (standardized "
@@ -657,12 +668,310 @@ def tolerance():
           "Change & " + " & ".join(n for _, n in names), rows)
 
 
+MISS = {"x + x^2": "x+x^2", "sin 2x": r"\sin 2x", "tanh 2x": r"\tanh 2x"}
+
+
+def misspec():
+    rows = []
+    R = [x for x in load("theory_checks.json")[0]["shapes"] if x["clip"]]
+    for i, f in enumerate(MISS):
+        rows += [r"\midrule"] * bool(i)
+        for x in (y for y in R if y["f"] == f):
+            rows.append(" & ".join([f"${MISS[f]}$, $a={x['gain']}$"]
+                                   + [f"{x[k]:.2f}" for k in ("cut", "grad", "linear", "all")]
+                                   + [f"{x['size']:.2f}", f"{x['covered']:.2f}"]))
+    write("misspec.tex", "A gain inside a known function. The input $x$ of $f$ is "
+          "multiplied by the gain $a$; $100$ samples, four correlated candidate "
+          "inputs, $300$ simulations per row, scores clipped at $\\pm3.7$. Fraction "
+          "of simulations in which the right input ranks first, for one signature "
+          "(cut, gradient, input) and for the average over the three (all), and the "
+          "$95\\%$ set of the latter (mean size and coverage).", "tab:misspec",
+          "lcccccc", r" & \multicolumn{4}{c}{accuracy} & \multicolumn{2}{c}{$95\%$ set} \\"
+          "\n" r"\cmidrule(lr){2-5}\cmidrule(lr){6-7}" "\n"
+          "Function and gain & cut & grad & linear & average & size & coverage", rows)
+
+
+def blind():
+    R = load("theory_checks.json")[0]["blind"]
+    num = lambda v, nd=0: "--" if v is None else f"${v:.{nd}f}$"
+    rows = []
+    for i, (mode, lab) in enumerate((("uniform", "PITs stay uniform"),
+                                     ("shift", "Unit spread, $b=0$"))):
+        rows += [r"\midrule"] * bool(i) + [rf"\multicolumn{{7}}{{l}}{{\textbf{{{lab}}}}} \\"]
+        for x in (y for y in R if y["mode"] == mode):
+            rows.append(" & ".join([f"${x['kappa']}$",
+                                    f"${x['T']:,}$".replace(",", "{,}"),
+                                    f"{x['pit_detected']:.2f}", num(x["pit"]),
+                                    f"{x['edge_detected']:.2f}", num(x["edge"]),
+                                    num(x.get("pit_bound"))]))
+    write("blind.tex", "Blind spot of the PIT gate. Each row has $100$ episodes "
+          "with a change at the start; a gate alarms when its evidence reaches "
+          "$20$. Detected: fraction of episodes with an alarm after the change. "
+          "Delays are medians in steps, and $--$ where fewer than half of the "
+          "episodes are detected. The edge gate adds one bet on the score to the "
+          "PIT bets. The bound is $\\log 20$ divided by the Kullback--Leibler "
+          "divergence per step between the shifted and the nominal normal scores, "
+          "a Wald-type lower bound on the expected delay of the PIT gate. Stream "
+          "length $T$: $5{,}000$ steps in the uniform mode and "
+          "$\\min(20000, 400/\\kappa^3)$ in the shift mode.", "tab:blind",
+          "lrrrrrr", r"$\kappa$ & $T$ & PIT detected & PIT delay & edge detected "
+          r"& edge delay & bound", rows)
+
+
+def copies():
+    R = load("theory_checks.json")[0]["copies"]
+    rows = []
+    for life, lab in ((None, "all copies kept"), (4, "$c=4$"), (1, "$c=1$")):
+        c = [lab]
+        for T in (2000, 8000, 32000):
+            x = next(y for y in R if y["T"] == T and y["life"] == life)
+            c += [f"{x['live']}", f"{x['us_per_step']:.1f}", f"{x['delay']:.0f}"]
+        rows.append(" & ".join(c))
+    worst = max(x["false"] for x in R)
+    note = ("No copy set raised a false alarm before the change." if worst == 0 else
+            f"The largest false-alarm rate before the change is ${worst:.3f}$.")
+    write("copies.tex", "Gate copies with lifetimes. Each row runs $20$ parallel "
+          "streams of $T$ steps with the change at step $T/2$, so $T/2$ steps "
+          "come before it and $T/2$ after it. Active copies: copies alive at the "
+          "end of a stream. Time: wall-clock microseconds per step for the $20$ "
+          "streams together. Delay: median steps after the change, with a miss "
+          f"counted as $T$. {note}", "tab:copies", "lrrrrrrrrr",
+          r" & \multicolumn{3}{c}{$T=2{,}000$} & \multicolumn{3}{c}{$T=8{,}000$} "
+          r"& \multicolumn{3}{c}{$T=32{,}000$} \\" "\n"
+          r"\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}" "\n"
+          r"Copies" + " & active & $\\mu$s per step & delay" * 3, rows)
+
+
+INPUT_SYS = [("monotone", "Monotone effects"), ("even", "Even effects"),
+             ("interaction", "Interaction"), ("motor-known", "Two motors, known graph"),
+             ("motor-learned", "Two motors, learned graph"), ("robot", "HalfCheetah")]
+INPUT_M = [("pit", "PIT only"), ("cut", "PIT and cut bets (CAIRN)"),
+           ("poly", "PIT and quadratic bets"), ("grad", "PIT and gradient bets"),
+           ("linear", "PIT and input bets"), ("ctm", CTM),
+           ("cusum", r"CUSUM \citep{page1954continuous}")]
+
+
+def detect(files, m, keep):
+    """Delay of every fault with the given remaining gain, pooled over files.
+    A fault is detected when its mechanism alarms after the onset; the first
+    alarm of a mechanism before the onset makes it missed (delay inf)."""
+    return [a[s["node"]] - o["pre"] if a[s["node"]] >= o["pre"] else np.inf
+            for o in files for s, a in zip(o["streams"], o["alarms"][m])
+            if s.get("keep") == keep]
+
+
+def healthy(files, m):
+    h = [max(a) >= 0 for o in files for s, a in zip(o["streams"], o["alarms"][m])
+         if s["node"] is None]
+    return sum(h), len(h)
+
+
+def input_block(s, lab):
+    """Header line and one line per method for one system."""
+    files = load("inputgate_robot_seed*.json" if s == "robot"
+                 else f"inputgate_{s}_seed2[0-9].json")
+    out = [rf"\multicolumn{{5}}{{l}}{{\textbf{{{lab}}}}}"]
+    for m, name in INPUT_M:
+        c = [name]
+        if not all(m in o["alarms"] for o in files):  # robot: no CTM, CUSUM
+            out.append(" & ".join([name] + ["--"] * 4))
+            continue
+        for g in (0.3, 0.6, 0.8):
+            d = detect(files, m, g)
+            med = np.median(d)
+            c.append(f"{np.mean(np.isfinite(d)):.2f} / "
+                     + ("--" if np.isinf(med) else f"{med:.0f}"))
+        k, n = healthy(files, m)
+        c.append(f"{k}/{n}")
+        out.append(" & ".join(c))
+    return out
+
+
+def inputs():
+    # Two halves side by side: three systems each, with equal numbers of lines.
+    left = [input_block(s, lab) for s, lab in INPUT_SYS[:3]]
+    right = [input_block(s, lab) for s, lab in INPUT_SYS[3:]]
+    rows = []
+    for i in range(3):
+        rows += [r"\midrule"] * bool(i)
+        rows += [row([a, b]) for a, b in zip(left[i], right[i])]
+    head = " & ".join(["Method", "$0.3$", "$0.6$", "$0.8$", "healthy alarms"] * 2)
+    write("inputs.tex", "Detection when only the strength of one input edge changes, "
+          "pooled over ten seeds. A fault multiplies one input of one mechanism by "
+          "the remaining gain (columns $0.3$, $0.6$, $0.8$) from step $200$; an "
+          "episode has $200$ healthy steps and $800$ further steps. Cells: fraction "
+          "of faults detected / median delay in steps ($--$ if infinite; a missed "
+          "fault counts as infinite). Quadratic bets use degree-two polynomials of "
+          "all inputs, products included. The last column: healthy episodes with any "
+          "alarm, out of all healthy episodes.", "tab:inputs",
+          "lcccc@{\\hspace{1.5em}}lcccc", head, rows, size="\\small\n")
+
+
+LOOP_SYS = [("monotone", "Monotone"), ("even", "Even"), ("interaction", "Interaction"),
+            ("motor-known", "Motors known"), ("motor-learned", "Motors learned")]
+LOOP_ON, LOOP_OFF = (2000, 5000), 8000  # as in closed_loop.py
+LOOP_V = [("none", "No action"), ("closed", "Closed form or healthy model"),
+          ("refit", "Refit or healthy model"),
+          ("cairn", "All three candidates (CAIRN)"),
+          ("PIT gates", r"\quad same, alarms from the PIT only"),
+          ("forced refit", "Refit without a check"),
+          ("all mechanisms", "Refit of all mechanisms")]
+
+
+def excess(o, kind):
+    """Total excess loss of one loop run, mean over its streams."""
+    return np.mean([np.array(s["variants"][kind]["excess"]).sum() for s in o["streams"]])
+
+
+def first_events(o, kind):
+    """For every fault: its first event of the mechanism during the fault, the
+    input it blames, whether that input is in the graph, and the onset."""
+    for s in o["streams"]:
+        ev = s["variants"][kind]["events"]
+        for k, (a, b, g) in enumerate(s["targets"]):
+            hit = [e for e in ev[a] if LOOP_ON[k] <= e["alarm"] < LOOP_OFF]
+            yield (min(hit, key=lambda e: e["alarm"]) if hit else None), b, g, LOOP_ON[k]
+
+
+def loop():
+    R = {s: load(f"loop_{s}_seed2[0-9].json") for s, _ in LOOP_SYS}
+    rows = [row([lab] + [ms([excess(o, k) for o in R[s]], 1) for s, _ in LOOP_SYS])
+            for k, lab in LOOP_V]
+    write("loop.tex", "Total excess pinball loss over the true conditional "
+          "quantiles, summed over the four periods (before the first fault, with "
+          "the first fault only, with both faults, after recovery) and over the "
+          "nodes. Mean and standard deviation over ten seeds; each seed value is the "
+          "mean over three streams with two faults each. Lower is better.",
+          "tab:loop", "lccccc", "Variant & " + " & ".join(n for _, n in LOOP_SYS),
+          rows)
+
+    ALL = [o for s, _ in LOOP_SYS for o in R[s]]
+    N = sum(len(s["targets"]) for o in ALL for s in o["streams"])
+    rows = []
+    for k, lab in LOOP_V:
+        F = [f for o in ALL for f in first_events(o, k)]
+        det = [(e, b, g, on) for e, b, g, on in F if e is not None]
+        dl = [e["alarm"] - on for e, _, _, on in det]
+        E = [(e["edge"] == b, g) for e, b, g, _ in det if "edge" in e]
+        ev = [e for o in ALL for s in o["streams"] for n in s["variants"][k]["events"]
+              for e in n]
+        ch = [e["change"] for e in ev if "change" in e]
+        sec = [e["seconds"] for e in ev if "seconds" in e]
+        rep = [e for e in ev if "choice" in e]
+        streams = sum(len(o["streams"]) for o in ALL)
+        rows.append(row([lab, f"{len(det)}/{len(F)}",
+                         "--" if not dl else f"{np.median(dl):.0f}",
+                         "--" if not rep else f"{sum(e['choice'] != 'current' for e in rep) / streams:.2f}",
+                         "--" if not ch else f"{np.mean(np.array(ch) > 0):.2f}",
+                         "--" if not E else f"{sum(x for x, _ in E)}/{len(E)} "
+                         f"({sum(x for x, g in E if g)}/{sum(g for _, g in E)})",
+                         "--" if not sec else f"{np.mean(sec):.2f}"]))
+    write("loopstats.tex", f"Loop statistics pooled over the five systems and ten "
+          f"seeds ($N={N}$ faults). A fault is alarmed when its mechanism raises an "
+          "alarm between its onset and the end of the fault, with the delay in steps "
+          "from the onset. Replaced: mechanisms put in service other than the current "
+          "one, per stream. Harmful: share of measured exchanges after which the "
+          "prediction became worse. Edge named: share of alarmed faults whose first "
+          "event blames the true input; in parentheses, the faults whose target edge "
+          "is in the graph, since an edge outside it cannot be named. Seconds: mean "
+          "time per event. A dash means that no event of the variant has the "
+          "quantity.", "tab:loopstats", "lcccccc",
+          "Variant & alarmed & median delay & replaced per stream & harmful "
+          "& edge named & seconds per event", rows)
+
+
+def seed_rates(files, m, g):
+    return np.array([np.mean(np.isfinite(detect([o], m, g))) for o in files])
+
+
+def holm(p):
+    """Holm step-down adjustment of the p-values p."""
+    p = np.asarray(p, float)
+    o, adj, run = np.argsort(p), np.empty(len(p)), 0.0
+    for r, i in enumerate(o):
+        run = max(run, (len(p) - r) * p[i])
+        adj[i] = min(1.0, run)
+    return adj
+
+
+def wil(d):
+    d = np.asarray(d, float)
+    return 1.0 if np.all(d == 0) else float(wilcoxon(d).pvalue)
+
+
+def pfmt(p):
+    return "$<$0.01" if p < .01 else f"{p:.3f}"
+
+
+def family(title, rows):
+    """rows: (label, differences over seeds for each system).  Holm within the family."""
+    H = holm([wil(d) for _, D in rows for d in D]).reshape(len(rows), -1)
+    out = [rf"\multicolumn{{6}}{{l}}{{\textbf{{{title}}}}} \\"]
+    for (lab, D), hp in zip(rows, H):
+        cells = [lab]
+        for d, h in zip(D, hp):
+            c = f"{np.mean(d):.3f} ({pfmt(h)})"
+            cells.append(rf"\textbf{{{c}}}" if h < .05 else c)
+        out.append(" & ".join(cells))
+    return out
+
+
+def tests():
+    SYS = [s for s, _ in LOOP_SYS]
+    ATT = {"monotone": f"edgefault_monotone_{FRESH}",
+           "even": f"edgefault_even_{FRESH}",
+           "interaction": f"edgefault_interaction_{FRESH}",
+           "motor-known": f"motorfault_known_{FRESH}",
+           "motor-learned": f"motorfault_learned_{FRESH}"}
+    inp = {s: load(f"inputgate_{s}_seed2[0-9].json") for s in SYS}
+    att = {s: load(ATT[s]) for s in SYS}
+    fams = []
+    for m, title in (("pit", "Detection: PIT and cut bets against PIT only "
+                      "(rate of detection)"), ("cusum", "Detection: cut bets against CUSUM")):
+        fams.append(family(title, [(f"Gain ${g}$", [
+            seed_rates(inp[s], "cut", g) - seed_rates(inp[s], m, g) for s in SYS])
+            for g in (0.3, 0.6)]))
+    CMP = [("ols", "Joint linear regression"), ("poly", "Cubic polynomial of each input"),
+           ("pairs", "Quadratic and pairwise products"),
+           ("gam", "Joint additive cubic regression"), ("gain", "Gain on one input")]
+    fams.append(family("Diagnosis at $n=100$: CAIRN (three signatures) against the "
+                       "other methods", [(lab, [np.array([np.mean(
+                           [r["mix3"] - r[m] for r in o["attribution"] if r["n"] == 100])
+                           for o in att[s]]) for s in SYS]) for m, lab in CMP]))
+    try:
+        L = {s: load(f"loop_{s}_seed2[0-9].json") for s in SYS}
+        fams.append(family("Loop: CAIRN against refit, forced refit, all mechanisms, "
+                           "PIT gates (total excess loss)", [(lab, [np.array(
+                               [excess(o, "cairn") - excess(o, k) for o in L[s]])
+                               for s in SYS]) for k, lab in (
+                           ("refit", "Refit or healthy model"),
+                           ("forced refit", "Refit without a check"),
+                           ("all mechanisms", "Refit of all mechanisms"),
+                           ("PIT gates", "Same, PIT gates"))]))
+    except IndexError as e:
+        print("tests: block D skipped,", e)
+    rows = []
+    for i, f in enumerate(fams):
+        rows += [r"\midrule"] * bool(i) + f
+    write("tests.tex", "Paired comparisons over seeds. Each cell gives the mean "
+          "difference over ten seeds, with the Holm-corrected $p$ in parentheses "
+          "(two-sided Wilcoxon signed-rank test, Holm correction within each block); "
+          "bold where the corrected $p$ is below $0.05$. Differences are the first "
+          "method minus the second: cut bets minus PIT only (A), cut bets minus "
+          "CUSUM (B), CAIRN minus the other method (C, positive favours CAIRN), and "
+          "CAIRN minus the other method in total excess loss (D, negative favours "
+          "CAIRN). With ten seeds the smallest possible uncorrected $p$ is $0.002$.",
+          "tab:tests", "lccccc",
+          "Comparison & Monotone & Even & Interaction & Motors known & Motors learned",
+          rows, size="\\small\n")
+
+
 if __name__ == "__main__":
     failed = []
     for f in (tolerance, wind, lambda: wind(False), cheetah,
               lambda: cheetah(False), adaptation, attribution, chain, repair,
               motor, structure, wind_structure, discovery, wind_graph,
-              corruption, unknown):
+              corruption, unknown, misspec, blind, copies, inputs, loop, tests):
         try:
             f()
             print("ok     ", f.__name__)

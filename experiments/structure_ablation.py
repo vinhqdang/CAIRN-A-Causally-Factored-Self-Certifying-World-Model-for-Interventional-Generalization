@@ -16,6 +16,7 @@ Streams: 6 healthy, 12 faults at gain 0.3 and 12 faults at gain 0.6.
 
     OMP_NUM_THREADS=1 CAIRN_CACHE=... python experiments/structure_ablation.py --seed 1 --steps 2500
     OMP_NUM_THREADS=1 CAIRN_CACHE=... python experiments/structure_ablation.py --seed 1 --steps 2500 --extra
+    OMP_NUM_THREADS=1 CAIRN_CACHE=... python experiments/structure_ablation.py --seed 6 --steps 2500 --chain-only
 """
 
 from __future__ import annotations
@@ -191,28 +192,36 @@ def chain_record(f, w, u, P, cairn):
         rec["rows"] = [
             dict(r, **{k: r[k] and i1 == i for k, v in r.items()
                        if isinstance(v, bool) and k != "present"})
-            for r in attribute(cairn, w["x"][t1:], u[t1:, i1], i1, 2 * D + f)]
+            for r in attribute(cairn, w["x"][t1:], u[t1:, i1], i1, 2 * D + f,
+                               gradient=True)]
     return rec
 
 
-def run(seed, steps):
+def run(seed, steps, names=None):
+    """All models, or only those in ``names``.  cairn is always built first; the
+    other models are neither monitored nor scored when they are not in names."""
     data = episodes(seed)
     tr, va, ca, tw = data["tr"], data["va"], data["ca"], data["tw"]
     streams, W, tgt = data["streams"], data["W"], data["tgt"]
 
     cairn = cached(f"hc_cairn_{seed}_{steps}", lambda: build(
         True, tr, va, seed, steps))
-    models = {"cairn": cairn,
-              "lagged": cached(f"hc_lagged_{seed}_{steps}", lambda: build(
-                  False, tr, va, seed, steps)),
-              "full": cached(f"hc_full_{seed}_{steps}", lambda: full_graph(
-                  tr, seed, steps)),
-              "ordered": cached(f"hc_ordered_{seed}_{steps}", lambda: ordered(
-                  cairn, tr, seed, steps)),
-              "joint": cached(f"hc_joint_{seed}_{steps}", lambda: joint(
-                  tr, seed, steps))}
-    models["shared"] = cached(f"hc_shared_{seed}_{steps}", lambda: shared(
-        models["ordered"], tr, seed, steps))
+
+    def ordered_model():
+        return cached(f"hc_ordered_{seed}_{steps}", lambda: ordered(
+            cairn, tr, seed, steps))
+
+    builders = {"lagged": lambda: cached(f"hc_lagged_{seed}_{steps}", lambda: build(
+                    False, tr, va, seed, steps)),
+                "full": lambda: cached(f"hc_full_{seed}_{steps}", lambda: full_graph(
+                    tr, seed, steps)),
+                "ordered": ordered_model,
+                "joint": lambda: cached(f"hc_joint_{seed}_{steps}", lambda: joint(
+                    tr, seed, steps)),
+                "shared": lambda: cached(f"hc_shared_{seed}_{steps}", lambda: shared(
+                    ordered_model(), tr, seed, steps))}
+    models = {"cairn": cairn}
+    models.update({k: f() for k, f in builders.items() if names is None or k in names})
 
     det = [{} for _ in streams]
     chain = [None] * len(streams)
@@ -259,6 +268,54 @@ def extra_model(name, data, seed, steps):
             True, tr, va, seed, steps, forbid=oneway_forbid()))
     return cached(f"hc_free_{seed}_{steps}", lambda: build(
         True, tr, va, seed, steps, forbid=None))
+
+
+_MISSING = object()
+
+
+def stored_diffs(old, new, path=""):
+    """Paths at which the stored JSON value ``old`` is not reproduced by ``new``.
+    Every key and list entry of ``old`` must be present in ``new`` with the same
+    type and value (NaN matches NaN); extra entries of ``new`` are allowed."""
+    if isinstance(old, dict):
+        if not isinstance(new, dict):
+            return [path or "/"]
+        return [d for k, v in old.items()
+                for d in stored_diffs(v, new.get(k, _MISSING), f"{path}/{k}")]
+    if isinstance(old, list):
+        if not isinstance(new, list) or len(new) != len(old):
+            return [path or "/"]
+        return [d for i, (v, w) in enumerate(zip(old, new))
+                for d in stored_diffs(v, w, f"{path}/{i}")]
+    same = type(old) is type(new) and (old == new or (old != old and new != new))
+    return [] if same else [path or "/"]
+
+
+def merge_chain(path, res):
+    """Replaces the "chain" entry of every stored stream by the one in ``res``,
+    after checking that the streams agree on fault, gain and tgt and that every
+    stored value of "chain" is reproduced exactly.  Any difference exits with
+    status 1 without writing."""
+    with open(path) as fh:
+        old = json.load(fh)
+    S, T = old["streams"], json.loads(json.dumps(res["streams"]))
+    if len(S) != len(T):
+        sys.exit(f"{path}: {len(S)} stored streams, {len(T)} recomputed; not written")
+    for j, (s, t) in enumerate(zip(S, T)):
+        if (s["fault"], s["gain"], s["tgt"]) != (t["fault"], t["gain"], t["tgt"]):
+            sys.exit(f"{path}: stream {j} differs in fault, gain or tgt; not written")
+    bad = [d for j, (s, t) in enumerate(zip(S, T))
+           for d in stored_diffs(s["chain"], t["chain"], f"stream {j}/chain")]
+    if bad:
+        sys.exit(f"{path}: {len(bad)} stored chain values differ, e.g. {bad[:10]}; "
+                 f"not written")
+    for s, t in zip(S, T):
+        s["chain"] = t["chain"]
+    with open(path, "w") as fh:
+        json.dump(old, fh)
+    print(f"checked the chain of {len(S)} streams, all stored values identical; "
+          f"replaced chain in {path}")
+    return old
 
 
 def within_edges(model):
@@ -338,11 +395,17 @@ if __name__ == "__main__":
     ap.add_argument("--extra", action="store_true",
                     help="train and score only the within-step ablations and "
                          "merge them into the stored results of this seed")
+    ap.add_argument("--chain-only", action="store_true",
+                    help="recompute only the cairn chain (with the gradient shape) "
+                         "and replace the stored chain entries if the stored values "
+                         "agree")
     a = ap.parse_args()
     torch.set_num_threads(1)
     p = os.path.join(os.path.dirname(__file__), "..", "results",
                      f"hcstruct_seed{a.seed}.json")
-    if a.extra:
+    if a.chain_only:
+        merge_chain(p, run(a.seed, a.steps, names=("cairn",)))
+    elif a.extra:
         summary(merge_extra(p, run_extra(a.seed, a.steps)))
     else:
         res = run(a.seed, a.steps)
