@@ -54,15 +54,14 @@
 \fi
 
 \begin{abstract}
-When one mechanism of an environment changes, such as a worn actuator, a
-learned world model cannot say where. We present CAIRN, a
-world model whose variables have neural mechanisms over a
+When one mechanism of an environment changes, a
+learned world model cannot say where. We present CAIRN, whose variables have neural mechanisms over a
 learned causal graph that test their own predictions with bets. An alarm names
 the changed mechanism. Each of its learned edges
-then becomes a fault hypothesis whose shape is the effect of cutting that edge. The evidence has a closed form and yields a confidence set and a gradient-free repair,
+becomes a fault hypothesis, shaped by the effect of cutting that edge. The evidence has a closed form and yields a confidence set and a gradient-free repair,
 without a library of faults. Given the faulty mechanism and influences without a linear trace, it ranks the faulty edge first in $87\%$ of simulated faults after $50$ samples, against $56\%$ for linear effects.
-Polynomial regressions match it from $100$ samples. On a simulated robot and wind-tunnel
-responses simpler regressions do as well or better, and an edge missing from the graph cannot be named.
+A costlier search over gains on the network's inputs matches it, and so do polynomial regressions from $100$ samples. On a simulated robot and wind-tunnel
+responses other methods do as well or better, and edges missing from the graph cannot be named.
 Nominal bands give every mechanism its own null, calibrated on healthy episodes. They bound the
 probability of any alarm in a further exchangeable episode even if the mechanisms are wrong. On the robot a recent conformal test with one threshold has a similar $F_1$ ($0.90$ against $0.93$) but needs over three times as many steps.
 Thresholds per mechanism are as fast but less accurate on average, and the conformal test gains as much from bands. Models without causal order within a time step reach $0.64$.
@@ -188,7 +187,8 @@ steps. The set is valid at every sample size under two assumptions: the change h
 one edge, and the normal scores of the residuals are Gaussian. Our pipeline meets both only approximately. We
 characterize which edges can be told apart, and show that effects without a linear
 trace are visible to it and invisible to methods that re-estimate linear
-effects. Against polynomial regressions the gain is one of sample size: no basis has to be chosen, and $50$ samples often suffice
+effects. Against polynomial regressions the gain is one of sample size in the simulated systems: no basis has to be chosen, and $50$ samples often suffice.
+A direct search over gains on the inputs of the same network ranks edges as well; the closed form needs one evaluation per edge and also gives the set and the repair
 (Sections~\ref{sec:edge} and~\ref{sec:edgeexp}).
 \item \emph{Nominal bands.} Every mechanism and payoff receives its own
 approximate null, and one width is calibrated on whole nominal episodes. The
@@ -1668,6 +1668,11 @@ Three more regressions can express nonlinear changes but do not use the learned 
 first two together with its products with the other candidates. The last is a joint additive regression on the three polynomials of all candidates, with
 a partial $F$-test for each input.
 
+The last alternative does use the learned mechanism, and asks what cutting an edge adds to the most direct use of it. It multiplies one input of the
+network by a gain, evaluates the network again, and scores the shifted prediction. We take $14$ gains between $0$ and $3$, each about zero and about the training mean, and
+average the evidence over these $28$ hypotheses for each edge, with a free shift and spread as in \eqref{eq:edgealt}. This matches how most of the faults are made, namely by multiplying
+one input. It costs $28$ evaluations of the network for each edge and sample, where the cut costs one, and has neither a fitted strength nor a repair in closed form.
+
 \input{tables/attribution}
 
 \paragraph{Results}
@@ -1682,7 +1687,11 @@ The nonlinear regressions are stronger competitors. From $100$ samples on, the c
 the interaction. Knowing the shape from the model saves samples. With $50$ samples CAIRN has the highest mean in all three families and on the two motors with known parents
 ($0.96$, $0.87$, $0.63$, and $0.91$), and the best of the three regressions in each case has $0.93$, $0.81$, $0.49$, and $0.85$. It also saves the choice of a basis, since each of
 the three falls behind on at least one system: the polynomial and the additive regression on the interaction, the products on the motors. We see this as the
-practical gain, and it is modest once $100$ samples are at hand. Averaging over the two shapes costs little against the learned effect alone, and
+practical gain, and it is modest once $100$ samples are at hand.
+
+The search over gains, which knows the learned shape as well, is as good as CAIRN in all three families at every sample size (differences of at most $0.03$, $p\ge0.26$). On the two motors with
+known parents it reaches $0.90$ with $50$ samples and $0.88$ with $100$, against $0.91$ and $0.96$ ($p=0.057$ at $100$). What saves samples is thus the learned mechanism as a source of hypotheses, and cutting an edge is the cheap way
+to use it: one linear coefficient replaces the search, and it also gives the repair. Averaging over the two shapes costs little against the learned effect alone, and
 nothing is gained by it in the simulated families.
 
 \input{tables/chain}
@@ -1694,7 +1703,8 @@ methods stay below $55\%$.
 
 On the measured responses of the wind tunnel an alarm is raised in $40$ of $60$ and in $58$ of $72$ streams, never before the fault, and always by a sensor that the actuator does affect. The
 missed cases belong to two potentiometers. None of the unchanged versions of these streams raises an alarm. A random choice after the same alarms would be right in $29\%$ and $42\%$ of all streams. The diagnosis is better than that, but CAIRN is not the best method here: after $400$ samples it names the actuator in $47\%$ and $69\%$ of all
-streams, the additive regression in $58\%$ and $78\%$, and the joint linear regression in $58\%$ and $75\%$. We have not isolated the reason. The second shape matters here. With the learned effect alone the figures are $25\%$ and $51\%$.
+streams, the additive regression in $58\%$ and $78\%$, and the joint linear regression in $58\%$ and $75\%$. The search over gains is the best method here with few samples: with $50$ it is right in $60\%$ and $57\%$, CAIRN in $37\%$ and $49\%$. The fault in this system is a strong gain on one input,
+which the search contains almost exactly and a rescaled effect describes only roughly. On the robot, where the influence is nearly linear, the search is not better than CAIRN ($62\%$ against $73\%$ with $100$ samples and torque $0.3$). The second shape matters here. With the learned effect alone the figures are $25\%$ and $51\%$.
 
 What the regressions do not provide is a statement of how sure the answer is. The confidence set contains the true edge in at least $98\%$ of
 the cases in which the learned graph contains it, in every system and at every sample size, including the measured responses. This is more than the nominal $95\%$. Over all faults it contains the true edge in $88\%$ of the cases for even effects and
@@ -1707,8 +1717,9 @@ candidates, which says correctly that the data do not decide.
 \paragraph{Two motors}
 Table~\ref{tab:motor} separates the diagnosis from the graph. With the parents known, all methods find
 the four linear faults almost always. The resistance and the fan leave little linear trace. CAIRN
-ranks them first in $95\%$ and $80\%$ of the runs, the linear methods in at most $20\%$, and the nonlinear regressions in $65\%$ to $90\%$ and $60\%$ to $75\%$. Over all faults the accuracy is
-$0.96$, against $0.71$ and $0.69$ for the linear methods ($p=0.002$) and $0.87$ to $0.92$ for the nonlinear ones ($p$ between $0.008$ and $0.062$). With a learned graph this advantage is gone:
+ranks them first in $95\%$ and $80\%$ of the runs, the linear methods in at most $20\%$, and the nonlinear regressions in $65\%$ to $90\%$ and $60\%$ to $75\%$. The search over gains finds the fan in $85\%$ but the resistance in only $40\%$. This fault equals a gain of $\sqrt3$ on the current, which lies
+between two values of the grid, and scaling the current up may leave the range on which the network was trained. We have not isolated the reason. Over all faults the accuracy is
+$0.96$, against $0.71$ and $0.69$ for the linear methods ($p=0.002$), $0.87$ to $0.92$ for the nonlinear regressions ($p$ between $0.008$ and $0.062$), and $0.88$ for the search. With a learned graph this advantage is gone:
 all methods lie between $0.61$ and $0.68$. The two thermal edges
 are weak in healthy operation, and structure learning misses the heating edge in every run and the
 cooling edge in $14$ of $20$ cases (two motors in ten runs). An edge that is not in the graph cannot be blamed. Where equations or a wiring plan supply the parents, they
@@ -1806,7 +1817,8 @@ give a confidence set, and a repair from a few dozen samples when the change is 
 The comparisons also narrow the claim. The gain in speed comes from calibrating each mechanism separately and not from our
 betting scheme: thresholds per mechanism are as fast, though less accurate on average, and a recent conformal test profits from the bands at least as much. We therefore see the bands as a layer for sequential tests
 in general, and the causal model as what makes them local. Within the model, the order of effects in a time step decides whether the right variable is named, and neither sparsity nor separate networks add anything measurable on the robot.
-For diagnosis, polynomial regressions catch up with the learned shapes from about $100$ samples on in the simulated networks but not on the two motors with known parents, and on the robot and the wind-tunnel responses simpler regressions do better. The learned
+For diagnosis, polynomial regressions catch up with the learned shapes from about $100$ samples on in the simulated networks but not on the two motors with known parents, and on the robot and the wind-tunnel responses simpler regressions do better. A search over gains on the inputs of the learned network ranks edges as well in the simulated networks and better on the wind-tunnel responses with few samples. The idea that carries the diagnosis is therefore
+that the learned mechanism supplies the hypotheses, and the effect of the cut is one economical way to do so. The learned
 graphs are as good as those of the best recent discovery method we tested, but
 not better, and a graph from that method can be used in their place. Bands
 need several healthy episodes. With a single recording, as in the wind tunnel,

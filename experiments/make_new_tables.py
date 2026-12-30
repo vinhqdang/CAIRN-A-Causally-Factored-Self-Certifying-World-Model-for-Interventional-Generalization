@@ -304,7 +304,8 @@ ATTR = [("mix", "CAIRN, both shapes"),
         ("ols", r"Joint linear regression \citep{niggemann2026laplacediag}"),
         ("poly", "Cubic polynomial of each input"),
         ("pairs", "Quadratic and pairwise products"),
-        ("gam", "Joint additive cubic regression")]
+        ("gam", "Joint additive cubic regression"),
+        ("gain", "Gain on one input of the learned network")]
 
 SET = [("mix_covered", "\\quad true edge in the 95\\% set"),
        ("mix_size", "\\quad edges in the set")]

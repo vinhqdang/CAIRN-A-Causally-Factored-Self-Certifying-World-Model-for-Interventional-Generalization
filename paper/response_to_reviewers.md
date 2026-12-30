@@ -155,7 +155,9 @@ new. The new parts concern what a learned causal model makes possible.
    where their basis fits, and stay behind where it does not. With a learned graph the advantage
    on the motors disappears, because the graph misses the weak nonlinear edges. On the robot and
    on actuator faults with measured wind-tunnel responses, simpler regressions rank better than
-   CAIRN. The confidence set, which the regressions do not provide, contained the true edge in at
+   CAIRN. A direct search over gains on the inputs of the learned network ranks edges as well as CAIRN in
+   the simulated networks and better on the wind-tunnel responses with few samples, at 28 network
+   evaluations per edge instead of one and without a closed-form repair. The confidence set, which the regressions do not provide, contained the true edge in at
    least 98% of the cases in which the learned graph contains that edge. Over all faults this is 88%
    for even influences and 72% for the motors with a learned graph, because an edge outside the
    graph cannot enter the set. The paper reports all of this.
