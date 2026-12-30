@@ -1,18 +1,22 @@
 \begin{table}[tbp]
 \centering
-\caption{Loop statistics pooled over the five systems and ten seeds ($N=300$ faults). A fault is alarmed when its mechanism raises an alarm between its onset and the end of the fault, with the delay in steps from the onset. Replaced: mechanisms put in service other than the current one, per stream. Harmful: share of measured exchanges after which the prediction became worse. Edge named: share of alarmed faults whose first event blames the true input; in parentheses, the faults whose target edge is in the graph, since an edge outside it cannot be named. Seconds: mean time per event. A dash means that no event of the variant has the quantity.}\label{tab:loopstats}
+\caption{Loop statistics pooled over the five settings and ten seeds ($N=300$ faults). A fault is alarmed when its mechanism raises an alarm between its onset and the end of the fault, with the delay in steps from the onset. Replaced: mechanisms put in service other than the current one, per stream. Harmful: among the exchanges (events with a measured change whose choice is not the current mechanism), the share after which the prediction became worse. Edge named: share of alarmed faults whose first event blames the true input; in parentheses, the faults whose target edge is in the graph, since an edge outside it cannot be named. Seconds: mean time per event. Variants without alarms show dashes in the alarm columns. A dash also means that no event of the variant has the quantity.}\label{tab:loopstats}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccccc}
 \toprule
 Variant & alarmed & median delay & replaced per stream & harmful & edge named & seconds per event \\
 \midrule
-No action & 281/300 & 151 & -- & -- & -- & -- \\
-Closed form or healthy model & 292/300 & 154 & 5.64 & 0.05 & 242/292 (242/266) & 0.01 \\
-Refit or healthy model & 293/300 & 154 & 4.31 & 0.04 & 243/293 (243/267) & 2.53 \\
-All three candidates (CAIRN) & 292/300 & 154 & 4.67 & 0.03 & 242/292 (242/266) & 2.18 \\
-\quad same, alarms from the PIT only & 235/300 & 96 & 3.68 & 0.03 & 201/235 (201/210) & 2.27 \\
-Refit without a check & 294/300 & 154 & 4.85 & 0.09 & 243/294 (243/268) & 3.35 \\
-Refit of all mechanisms & 286/300 & 149 & 6.79 & 0.08 & 237/286 (237/260) & 2.09 \\
+No action & 285/300 & 150 & -- & -- & -- & -- \\
+Closed form or healthy model & 296/300 & 150 & 5.63 & 0.06 & 247/296 (247/269) & 0.00 \\
+Refit or healthy model & 296/300 & 150 & 4.36 & 0.04 & 247/296 (247/269) & 3.17 \\
+All three candidates (CAIRN) & 296/300 & 150 & 4.71 & 0.02 & 247/296 (247/269) & 2.71 \\
+\quad same, alarms from the PIT only & 233/300 & 92 & 3.60 & 0.01 & 203/233 (203/207) & 2.80 \\
+\quad same, alarms from CUSUM & 263/300 & 40 & 5.49 & 0.10 & 223/263 (223/236) & 2.55 \\
+Quadratic bets, linear repair, refit & 294/300 & 164 & 4.63 & 0.03 & 209/294 (209/267) & 2.78 \\
+Refit without a check & 296/300 & 150 & 4.91 & 0.07 & 247/296 (247/269) & 4.14 \\
+Refit of all mechanisms & 285/300 & 148 & 6.81 & 0.22 & 239/285 (239/259) & 0.68 \\
+Refit of all every 1{,}000 steps & -- & -- & 16.06 & 0.38 & -- & 0.58 \\
+Recursive least squares & -- & -- & -- & -- & -- & -- \\
 \bottomrule
 \end{tabular}}
 \end{table}

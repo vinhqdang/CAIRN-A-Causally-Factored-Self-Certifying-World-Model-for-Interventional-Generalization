@@ -893,7 +893,7 @@ def loop():
                          "--" if not alarm or not E else f"{sum(x for x, _ in E)}/{len(E)} "
                          f"({sum(x for x, g in E if g)}/{sum(g for _, g in E)})",
                          "--" if not sec else f"{np.mean(sec):.2f}"]))
-    write("loopstats.tex", f"Loop statistics pooled over the five systems and ten "
+    write("loopstats.tex", f"Loop statistics pooled over the five settings and ten "
           f"seeds ($N={N}$ faults). A fault is alarmed when its mechanism raises an "
           "alarm between its onset and the end of the fault, with the delay in steps "
           "from the onset. Replaced: mechanisms put in service other than the current "
@@ -944,6 +944,10 @@ def family(title, rows):
     return out
 
 
+# Loop variants added after the ablations had been run and tested as one family.
+ADDED = ("CUSUM alarms", "no signatures", "periodic refit", "recursive")
+
+
 def tests():
     SYS = [s for s, _ in LOOP_SYS]
     ATT = {"monotone": f"edgefault_monotone_{FRESH}",
@@ -977,10 +981,12 @@ def tests():
             ("no signatures", "Quadratic bets, linear repair, refit"),
             ("periodic refit", "Refit of all every 1,000 steps"),
             ("recursive", "Recursive least squares")) if present(ALL, k)]
-        fams.append(family("E. Loop: CAIRN against the other variants (total excess loss)",
-                           [(lab, [np.array([excess(o, "cairn") - excess(o, k)
-                                             for o in L[s]]) for s in SYS])
-                            for k, lab in comps]))
+        for new, title in ((False, "E. Loop: CAIRN against its ablations (total excess loss)"),
+                           (True, "F. Loop: CAIRN against the comparators added last "
+                                  "(total excess loss)")):
+            fams.append(family(title, [
+                (lab, [np.array([excess(o, "cairn") - excess(o, k) for o in L[s]])
+                       for s in SYS]) for k, lab in comps if (k in ADDED) == new]))
     except IndexError as e:
         print("tests: block E skipped,", e)
     rows = []
@@ -993,9 +999,11 @@ def tests():
           "PIT only, at gains $0.3$ and $0.6$. B: rate of detection, cut bets minus "
           "CUSUM. C and D: accuracy of the top edge at $n=50$ and $n=100$, CAIRN "
           "(three signatures) minus the other method, so positive favours CAIRN. The "
-          "diagnosis runs use seeds 30 to 39. E: total excess loss, CAIRN minus the "
-          "other variant, so negative favours CAIRN. With ten seeds the smallest "
-          "possible uncorrected $p$ is $0.002$.",
+          "diagnosis runs use seeds 30 to 39. E and F: total excess loss, CAIRN "
+          "minus the other variant, so negative favours CAIRN. The variants in F were "
+          "added after those in E had been tested. With ten seeds the smallest "
+          "possible uncorrected $p$ is $0.002$, so in one family of the $40$ loop comparisons "
+          "no corrected $p$ could fall below $0.078$.",
           "tab:tests", "lccccc",
           "Comparison & Monotone & Even & Interaction & Motors known & Motors learned",
           rows, size="\\small\n")

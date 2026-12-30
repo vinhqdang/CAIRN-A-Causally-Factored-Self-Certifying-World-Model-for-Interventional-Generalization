@@ -1,32 +1,45 @@
 \begin{table}[tbp]
 \centering
 \small
-\caption{Paired comparisons over seeds. Each cell gives the mean difference over ten seeds, with the Holm-corrected $p$ in parentheses (two-sided Wilcoxon signed-rank test, Holm correction within each block); bold where the corrected $p$ is below $0.05$. Differences are the first method minus the second: cut bets minus PIT only (A), cut bets minus CUSUM (B), CAIRN minus the other method (C, positive favours CAIRN), and CAIRN minus the other method in total excess loss (D, negative favours CAIRN). With ten seeds the smallest possible uncorrected $p$ is $0.002$.}\label{tab:tests}
+\caption{Paired comparisons over seeds, one Holm family per block. Each cell gives the mean difference over ten seeds, with the Holm-corrected $p$ in parentheses (two-sided Wilcoxon signed-rank test); bold where the corrected $p$ is below $0.05$. A: rate of detection, PIT and cut bets minus PIT only, at gains $0.3$ and $0.6$. B: rate of detection, cut bets minus CUSUM. C and D: accuracy of the top edge at $n=50$ and $n=100$, CAIRN (three signatures) minus the other method, so positive favours CAIRN. The diagnosis runs use seeds 30 to 39. E and F: total excess loss, CAIRN minus the other variant, so negative favours CAIRN. The variants in F were added after those in E had been tested. With ten seeds the smallest possible uncorrected $p$ is $0.002$, so in one family of the $40$ loop comparisons no corrected $p$ could fall below $0.078$.}\label{tab:tests}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccc}
 \toprule
 Comparison & Monotone & Even & Interaction & Motors known & Motors learned \\
 \midrule
-\multicolumn{6}{l}{\textbf{Detection: PIT and cut bets against PIT only (rate of detection)}} \\
+\multicolumn{6}{l}{\textbf{A. Detection: PIT and cut bets against PIT only (rate of detection)}} \\
 Gain $0.3$ & \textbf{0.344 (0.020)} & 0.033 (1.000) & \textbf{0.728 (0.020)} & 0.000 (1.000) & 0.025 (1.000) \\
 Gain $0.6$ & \textbf{0.906 (0.020)} & 0.056 (1.000) & \textbf{0.489 (0.020)} & 0.000 (1.000) & 0.042 (0.750) \\
 \midrule
-\multicolumn{6}{l}{\textbf{Detection: cut bets against CUSUM}} \\
+\multicolumn{6}{l}{\textbf{B. Detection: cut bets against CUSUM}} \\
 Gain $0.3$ & \textbf{0.211 (0.023)} & -0.017 (1.000) & \textbf{0.628 (0.020)} & 0.000 (1.000) & \textbf{0.183 (0.020)} \\
 Gain $0.6$ & \textbf{0.817 (0.020)} & -0.022 (1.000) & \textbf{0.478 (0.020)} & 0.000 (1.000) & \textbf{0.150 (0.039)} \\
 \midrule
-\multicolumn{6}{l}{\textbf{Diagnosis at $n=100$: CAIRN (three signatures) against the other methods}} \\
-Joint linear regression & 0.000 (1.000) & \textbf{0.272 (0.049)} & 0.133 (0.129) & \textbf{0.275 (0.049)} & 0.008 (1.000) \\
-Cubic polynomial of each input & -0.006 (1.000) & 0.000 (1.000) & 0.094 (0.297) & 0.050 (1.000) & -0.025 (1.000) \\
-Quadratic and pairwise products & 0.006 (1.000) & 0.033 (1.000) & 0.022 (1.000) & 0.100 (0.164) & -0.008 (1.000) \\
-Joint additive cubic regression & 0.022 (1.000) & -0.006 (1.000) & 0.122 (0.090) & 0.075 (0.164) & -0.033 (1.000) \\
-Gain on one input & 0.000 (1.000) & -0.006 (1.000) & -0.006 (1.000) & 0.092 (0.492) & -0.033 (1.000) \\
+\multicolumn{6}{l}{\textbf{C. Diagnosis at $n=50$: CAIRN (three signatures) against the other methods}} \\
+Joint linear regression & 0.044 (0.531) & \textbf{0.311 (0.049)} & 0.072 (1.000) & \textbf{0.225 (0.049)} & 0.033 (1.000) \\
+Cubic polynomial of each input & 0.017 (1.000) & 0.078 (0.938) & 0.183 (0.090) & 0.050 (1.000) & 0.025 (1.000) \\
+Quadratic and pairwise products & 0.050 (1.000) & 0.117 (0.156) & 0.089 (0.875) & 0.092 (0.281) & 0.025 (1.000) \\
+Joint additive cubic regression & 0.083 (0.090) & 0.111 (0.156) & 0.167 (0.090) & 0.058 (1.000) & 0.000 (1.000) \\
+Gain on one input & -0.006 (1.000) & -0.011 (1.000) & -0.033 (1.000) & 0.033 (1.000) & 0.000 (1.000) \\
 \midrule
-\multicolumn{6}{l}{\textbf{Loop: CAIRN against refit, forced refit, all mechanisms, PIT gates (total excess loss)}} \\
-Refit or healthy model & \textbf{-39.456 (0.039)} & \textbf{-21.980 (0.039)} & \textbf{-34.319 (0.039)} & -1.094 (1.000) & -34.304 (0.088) \\
-Refit without a check & \textbf{-67.174 (0.039)} & \textbf{-103.049 (0.039)} & \textbf{-73.486 (0.039)} & \textbf{-10.027 (0.039)} & \textbf{-53.009 (0.039)} \\
-Refit of all mechanisms & \textbf{-53.926 (0.039)} & -26.274 (0.588) & \textbf{-45.737 (0.039)} & 2.313 (1.000) & 5.055 (1.000) \\
-Same, PIT gates & \textbf{-92.750 (0.039)} & -3.463 (1.000) & -29.672 (0.156) & -2.258 (1.000) & -2.613 (1.000) \\
+\multicolumn{6}{l}{\textbf{D. Diagnosis at $n=100$: CAIRN (three signatures) against the other methods}} \\
+Joint linear regression & 0.011 (1.000) & \textbf{0.322 (0.049)} & 0.122 (0.156) & \textbf{0.292 (0.049)} & 0.033 (1.000) \\
+Cubic polynomial of each input & 0.006 (1.000) & 0.033 (1.000) & 0.156 (0.082) & \textbf{0.092 (0.049)} & 0.017 (1.000) \\
+Quadratic and pairwise products & 0.017 (1.000) & 0.044 (1.000) & 0.050 (1.000) & 0.108 (0.156) & 0.008 (1.000) \\
+Joint additive cubic regression & 0.017 (1.000) & 0.028 (1.000) & \textbf{0.139 (0.049)} & 0.083 (0.156) & 0.025 (1.000) \\
+Gain on one input & -0.006 (1.000) & -0.011 (1.000) & 0.022 (1.000) & 0.067 (0.266) & -0.017 (1.000) \\
+\midrule
+\multicolumn{6}{l}{\textbf{E. Loop: CAIRN against its ablations (total excess loss)}} \\
+Refit or healthy model & \textbf{-37.081 (0.039)} & \textbf{-24.597 (0.039)} & \textbf{-40.459 (0.039)} & -0.377 (1.000) & -31.570 (0.156) \\
+Refit without a check & \textbf{-64.889 (0.039)} & \textbf{-100.988 (0.039)} & \textbf{-79.998 (0.039)} & \textbf{-10.322 (0.039)} & \textbf{-58.205 (0.039)} \\
+Refit of all mechanisms & \textbf{-52.584 (0.039)} & -36.716 (0.088) & \textbf{-46.605 (0.039)} & 0.298 (1.000) & 1.957 (1.000) \\
+Same, PIT gates & \textbf{-91.499 (0.039)} & -4.070 (1.000) & -35.271 (0.156) & -13.701 (1.000) & -6.813 (1.000) \\
+\midrule
+\multicolumn{6}{l}{\textbf{F. Loop: CAIRN against the comparators added last (total excess loss)}} \\
+Same, alarms from CUSUM & -7.803 (0.844) & 9.371 (1.000) & -4.818 (1.000) & \textbf{38.259 (0.039)} & 12.444 (1.000) \\
+Quadratic bets, linear repair, refit & -7.156 (0.215) & -15.590 (0.215) & -15.437 (0.164) & -0.449 (1.000) & -18.222 (1.000) \\
+Refit of all every 1,000 steps & \textbf{-101.190 (0.039)} & \textbf{-252.586 (0.039)} & \textbf{-45.148 (0.039)} & \textbf{-332.392 (0.039)} & \textbf{-195.807 (0.039)} \\
+Recursive least squares & -2.911 (1.000) & -2.663 (1.000) & \textbf{-40.409 (0.039)} & -360.128 (0.580) & -79.688 (0.127) \\
 \bottomrule
 \end{tabular}}
 \end{table}
