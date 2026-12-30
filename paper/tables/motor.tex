@@ -8,10 +8,11 @@ Method & Weak driver & Back-EMF & Torque constant & Mutual heating & Winding res
  & $V\to i$ & $\omega\to i$ & $i\to\omega$ & $T'\to T$ & $i\to T$ & $\omega\to T$ &  \\
 \midrule
 \multicolumn{8}{l}{\textbf{Parents from the motor equations} (chance 0.29)} \\
-CAIRN, both shapes & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.95\pm0.16$ & $0.80\pm0.35$ & $0.96\pm0.08$ \\
-\quad learned effect only & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.95\pm0.16$ & $0.80\pm0.35$ & $0.96\pm0.08$ \\
-\quad linear shape only & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.05\pm0.16$ & $0.20\pm0.26$ & $0.71\pm0.04$ \\
-Joint linear regression \citep{niggemann2026laplacediag} & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.95\pm0.16$ & $0.05\pm0.16$ & $0.15\pm0.24$ & $0.69\pm0.06$ \\
+CAIRN, three signatures & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.95\pm0.16$ & $0.85\pm0.34$ & $0.97\pm0.08$ \\
+\quad cut effect only & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.95\pm0.16$ & $0.80\pm0.35$ & $0.96\pm0.08$ \\
+\quad gradient effect only & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.95\pm0.16$ & $0.85\pm0.34$ & $0.97\pm0.08$ \\
+\quad input only & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.05\pm0.16$ & $0.20\pm0.26$ & $0.71\pm0.04$ \\
+LaplaceDiag-inspired joint linear regression \citep{niggemann2026laplacediag} & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.95\pm0.16$ & $0.05\pm0.16$ & $0.15\pm0.24$ & $0.69\pm0.06$ \\
 Cubic polynomial of each input & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.95\pm0.16$ & $0.90\pm0.21$ & $0.65\pm0.41$ & $0.92\pm0.09$ \\
 Quadratic and pairwise products & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.95\pm0.16$ & $0.65\pm0.24$ & $0.60\pm0.39$ & $0.87\pm0.08$ \\
 Joint additive cubic regression & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.90\pm0.21$ & $0.70\pm0.26$ & $0.75\pm0.35$ & $0.89\pm0.07$ \\
@@ -19,10 +20,11 @@ Gain on one input of the learned network & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00
 Faulty edge in the graph & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ \\
 \midrule
 \multicolumn{8}{l}{\textbf{Learned graph} (chance 0.29)} \\
-CAIRN, both shapes & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.55\pm0.16$ & $0.00\pm0.00$ & $0.30\pm0.35$ & $0.64\pm0.07$ \\
-\quad learned effect only & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.55\pm0.16$ & $0.00\pm0.00$ & $0.30\pm0.35$ & $0.64\pm0.07$ \\
-\quad linear shape only & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.55\pm0.28$ & $0.00\pm0.00$ & $0.10\pm0.32$ & $0.61\pm0.07$ \\
-Joint linear regression \citep{niggemann2026laplacediag} & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.65\pm0.34$ & $0.00\pm0.00$ & $0.15\pm0.34$ & $0.63\pm0.07$ \\
+CAIRN, three signatures & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.55\pm0.16$ & $0.00\pm0.00$ & $0.30\pm0.35$ & $0.64\pm0.07$ \\
+\quad cut effect only & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.55\pm0.16$ & $0.00\pm0.00$ & $0.30\pm0.35$ & $0.64\pm0.07$ \\
+\quad gradient effect only & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.55\pm0.16$ & $0.00\pm0.00$ & $0.30\pm0.35$ & $0.64\pm0.06$ \\
+\quad input only & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.55\pm0.28$ & $0.00\pm0.00$ & $0.10\pm0.32$ & $0.61\pm0.07$ \\
+LaplaceDiag-inspired joint linear regression \citep{niggemann2026laplacediag} & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.65\pm0.34$ & $0.00\pm0.00$ & $0.15\pm0.34$ & $0.63\pm0.07$ \\
 Cubic polynomial of each input & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.70\pm0.35$ & $0.00\pm0.00$ & $0.30\pm0.35$ & $0.67\pm0.09$ \\
 Quadratic and pairwise products & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.65\pm0.34$ & $0.00\pm0.00$ & $0.25\pm0.35$ & $0.65\pm0.07$ \\
 Joint additive cubic regression & $1.00\pm0.00$ & $1.00\pm0.00$ & $1.00\pm0.00$ & $0.80\pm0.26$ & $0.00\pm0.00$ & $0.25\pm0.35$ & $0.68\pm0.06$ \\

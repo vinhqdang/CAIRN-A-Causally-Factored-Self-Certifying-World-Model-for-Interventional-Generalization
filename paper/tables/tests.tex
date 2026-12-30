@@ -1,0 +1,26 @@
+\begin{table}[tbp]
+\centering
+\small
+\caption{Paired comparisons over seeds. Each cell gives the mean difference over ten seeds, with the Holm-corrected $p$ in parentheses (two-sided Wilcoxon signed-rank test, Holm correction within each block); bold where the corrected $p$ is below $0.05$. Differences are the first method minus the second: cut bets minus PIT only (A), cut bets minus CUSUM (B), CAIRN minus the other method (C, positive favours CAIRN), and CAIRN minus the other method in total excess loss (D, negative favours CAIRN). With ten seeds the smallest possible uncorrected $p$ is $0.002$.}\label{tab:tests}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Comparison & Monotone & Even & Interaction & Motors known & Motors learned \\
+\midrule
+\multicolumn{6}{l}{\textbf{Detection: PIT and cut bets against PIT only (rate of detection)}} \\
+Gain $0.3$ & \textbf{0.344 (0.020)} & 0.033 (1.000) & \textbf{0.728 (0.020)} & 0.000 (1.000) & 0.025 (1.000) \\
+Gain $0.6$ & \textbf{0.906 (0.020)} & 0.056 (1.000) & \textbf{0.489 (0.020)} & 0.000 (1.000) & 0.042 (0.750) \\
+\midrule
+\multicolumn{6}{l}{\textbf{Detection: cut bets against CUSUM}} \\
+Gain $0.3$ & \textbf{0.211 (0.023)} & -0.017 (1.000) & \textbf{0.628 (0.020)} & 0.000 (1.000) & \textbf{0.183 (0.020)} \\
+Gain $0.6$ & \textbf{0.817 (0.020)} & -0.022 (1.000) & \textbf{0.478 (0.020)} & 0.000 (1.000) & \textbf{0.150 (0.039)} \\
+\midrule
+\multicolumn{6}{l}{\textbf{Diagnosis at $n=100$: CAIRN (three signatures) against the other methods}} \\
+Joint linear regression & 0.000 (1.000) & \textbf{0.272 (0.049)} & 0.133 (0.129) & \textbf{0.275 (0.049)} & 0.008 (1.000) \\
+Cubic polynomial of each input & -0.006 (1.000) & 0.000 (1.000) & 0.094 (0.297) & 0.050 (1.000) & -0.025 (1.000) \\
+Quadratic and pairwise products & 0.006 (1.000) & 0.033 (1.000) & 0.022 (1.000) & 0.100 (0.164) & -0.008 (1.000) \\
+Joint additive cubic regression & 0.022 (1.000) & -0.006 (1.000) & 0.122 (0.090) & 0.075 (0.164) & -0.033 (1.000) \\
+Gain on one input & 0.000 (1.000) & -0.006 (1.000) & -0.006 (1.000) & 0.092 (0.492) & -0.033 (1.000) \\
+\bottomrule
+\end{tabular}}
+\end{table}

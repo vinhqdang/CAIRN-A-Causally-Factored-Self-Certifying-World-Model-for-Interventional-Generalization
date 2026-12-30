@@ -1,0 +1,24 @@
+\begin{table}[tbp]
+\centering
+\caption{Blind spot of the PIT gate. Each row has $100$ episodes with a change at the start; a gate alarms when its evidence reaches $20$. Detected: fraction of episodes with an alarm after the change. Delays are medians in steps, and $--$ where fewer than half of the episodes are detected. The edge gate adds one bet on the score to the PIT bets. The bound is $\log 20$ divided by the Kullback--Leibler divergence per step between the shifted and the nominal normal scores, a Wald-type lower bound on the expected delay of the PIT gate. Stream length $T$: $5{,}000$ steps in the uniform mode and $\min(20000, 400/\kappa^3)$ in the shift mode.}\label{tab:blind}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrr}
+\toprule
+$\kappa$ & $T$ & PIT detected & PIT delay & edge detected & edge delay & bound \\
+\midrule
+\multicolumn{7}{l}{\textbf{PITs stay uniform}} \\
+$0.8$ & $5{,}000$ & 0.04 & -- & 1.00 & $34$ & -- \\
+$0.6$ & $5{,}000$ & 0.04 & -- & 1.00 & $52$ & -- \\
+$0.4$ & $5{,}000$ & 0.07 & -- & 1.00 & $97$ & -- \\
+$0.3$ & $5{,}000$ & 0.05 & -- & 1.00 & $164$ & -- \\
+$0.2$ & $5{,}000$ & 0.03 & -- & 1.00 & $318$ & -- \\
+\midrule
+\multicolumn{7}{l}{\textbf{Unit spread, $b=0$}} \\
+$0.8$ & $781$ & 1.00 & $127$ & 1.00 & $43$ & $41$ \\
+$0.6$ & $1{,}851$ & 1.00 & $323$ & 1.00 & $60$ & $114$ \\
+$0.4$ & $6{,}249$ & 1.00 & $1246$ & 1.00 & $100$ & $517$ \\
+$0.3$ & $14{,}814$ & 0.99 & $4604$ & 1.00 & $148$ & $1568$ \\
+$0.2$ & $20{,}000$ & 0.39 & -- & 1.00 & $273$ & $7688$ \\
+\bottomrule
+\end{tabular}}
+\end{table}

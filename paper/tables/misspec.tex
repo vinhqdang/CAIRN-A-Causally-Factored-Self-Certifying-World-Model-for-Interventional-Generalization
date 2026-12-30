@@ -1,0 +1,24 @@
+\begin{table}[tbp]
+\centering
+\caption{A gain inside a known function. The input $x$ of $f$ is multiplied by the gain $a$; $100$ samples, four correlated candidate inputs, $300$ simulations per row, scores clipped at $\pm3.7$. Fraction of simulations in which the right input ranks first, for one signature (cut, gradient, input) and for the average over the three (all), and the $95\%$ set of the latter (mean size and coverage).}\label{tab:misspec}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{4}{c}{accuracy} & \multicolumn{2}{c}{$95\%$ set} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-7}
+Function and gain & cut & grad & linear & average & size & coverage \\
+\midrule
+$x+x^2$, $a=0.3$ & 1.00 & 1.00 & 0.86 & 1.00 & 1.00 & 1.00 \\
+$x+x^2$, $a=0.6$ & 1.00 & 1.00 & 0.75 & 1.00 & 1.07 & 1.00 \\
+$x+x^2$, $a=0.9$ & 0.84 & 0.80 & 0.37 & 0.82 & 4.00 & 1.00 \\
+\midrule
+$\sin 2x$, $a=0.3$ & 0.98 & 0.84 & 0.56 & 0.99 & 3.63 & 1.00 \\
+$\sin 2x$, $a=0.6$ & 0.58 & 0.96 & 0.83 & 0.96 & 3.82 & 1.00 \\
+$\sin 2x$, $a=0.9$ & 0.24 & 0.48 & 0.31 & 0.42 & 3.99 & 1.00 \\
+\midrule
+$\tanh 2x$, $a=0.3$ & 0.92 & 0.90 & 0.72 & 0.91 & 3.90 & 1.00 \\
+$\tanh 2x$, $a=0.6$ & 0.47 & 0.60 & 0.38 & 0.56 & 4.00 & 1.00 \\
+$\tanh 2x$, $a=0.9$ & 0.23 & 0.25 & 0.26 & 0.23 & 4.00 & 1.00 \\
+\bottomrule
+\end{tabular}}
+\end{table}
