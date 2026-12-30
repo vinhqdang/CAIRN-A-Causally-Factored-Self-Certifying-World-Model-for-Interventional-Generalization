@@ -147,9 +147,9 @@ def run(seed, steps, graph, attribution_only=False):
                                        "motor": f["motor"], "node": i,
                                        "edge": j, **r})
         ev = ep(2000, f)  # drawn in both modes, keeps the stream
-        if not attribution_only:
-            out["repair"].append({"fault": f["name"], "motor": f["motor"],
-                                  **repair_curve(m, w, ev, u, i, seed)})
+        out["repair"].append({"fault": f["name"], "motor": f["motor"],
+                              **repair_curve(m, w, ev, u, i, seed,
+                                             refit=not attribution_only)})
     return out
 
 
@@ -178,9 +178,10 @@ if __name__ == "__main__":
         R = [r for r in res["attribution"] if r["n"] == n]
         print(n, {k: round(float(np.mean([r[k] for r in R])), 2) for k in
                   ("cut", "linear", "ols", *ADDED, "cut_covered", "cut_size")})
-    if not a.attribution_only:
-        for k in ("cut", "linear", "noedge", "refit", "select"):
-            print(k, np.mean([r[k] for r in res["repair"]], 0).round(4))
+    if res["repair"]:
+        for k in ("cut", "linear", "noedge", "refit", "select", "gain"):
+            if k in res["repair"][0]:
+                print(k, np.mean([r[k] for r in res["repair"]], 0).round(4))
         print("stale", round(np.mean([r["stale"] for r in res["repair"]]), 4))
     names = [f["name"] for f in fault_list()[:len(FAULT_SPECS)]]
     for n in (100, 400):

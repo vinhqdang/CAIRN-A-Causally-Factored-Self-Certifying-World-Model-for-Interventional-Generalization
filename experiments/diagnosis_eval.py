@@ -39,7 +39,9 @@ from cairn.diagnosis import (EdgeDiagnosis, average_shapes, edge_effects, repair
 from cairn.nominal_band import _WIDTHS, _monotone_losses, crc_select
 
 BUFFERS = (50, 100, 200, 400)
-ADDED = ("mix", "mix_covered", "mix_size", "quad", "poly", "pairs", "gam", "gain")
+ADDED = ("mix", "mix_covered", "mix_size", "quad", "poly", "pairs", "gam", "gain",
+         "gain_covered", "gain_size")
+REPAIR_ADDED = ("gain",)
 METHODS = ("mix", "cut", "linear", "ols", "quad", "poly", "pairs", "gam", "gain")
 GAINS = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.25, 1.5, 2.0, 3.0)
 _Z90 = float(norm.ppf(0.9))
@@ -109,20 +111,18 @@ def partial_f(y, groups):
 
 
 @torch.no_grad()
-def gain_shifts(model, x, node, idx, gains=GAINS):
-    """(N, J, H) predicted shifts of the normal score of ``node`` if input
-    idx[j] is replaced by c + g (x - c), for every gain g and both references
-    c (H = 2 len(gains): the training mean, then raw zero).  The shift is
-    z90 (m_new - m) / sd clipped to the range of the normal scores, as in
-    ``edge_effects``; only the node's own network is evaluated."""
+def gain_medians(model, x, node, idx, gains=GAINS):
+    """(q, m_new): q (N, 7) the standardised quantiles of ``node`` at x, and
+    m_new (N, J, H) the medians of the same network when input idx[j] is
+    replaced by c + g (x - c), for every gain g and both references c (H = 2
+    len(gains): the training mean, then raw zero).  The medians are not
+    clipped; only the node's own network is evaluated."""
     x = torch.as_tensor(x, dtype=torch.float32)
     xs = model._std_x(x)
     A, M = model._eval_masks()
     mask_in = model._mask_in(A, M)
     q = model._mlp(xs, mask_in)[:, node]
-    m0 = q[:, 3]
-    sd = (q[:, 5] - q[:, 1]).abs() / 2.0 + 1e-3
-    out = np.zeros((x.shape[0], len(idx), 2 * len(gains)))
+    m_new = torch.zeros(x.shape[0], len(idx), 2 * len(gains))
     for col, j in enumerate(idx):
         mu, s = float(model.mu_x[j]), float(model.sd_x[j])
         h = 0
@@ -131,20 +131,37 @@ def gain_shifts(model, x, node, idx, gains=GAINS):
             for xn in (g * xs[:, j], g * xs[:, j] + (g - 1.0) * mu / s):
                 xm = xs.clone()
                 xm[:, j] = xn
-                m_new = model._mlp(xm, mask_in)[:, node, 3]
-                shift = _Z90 * (m_new - m0) / sd
-                out[:, col, h] = shift.clamp(-_SCORE_CLIP, _SCORE_CLIP).numpy()
+                m_new[:, col, h] = model._mlp(xm, mask_in)[:, node, 3]
                 h += 1
-    return out
+    return q, m_new
 
 
-def gain_log_evidence(y, D, a0=2.0, b0=2.0):
-    """(J,) log evidence relative to N(0, 1) of the normal scores y under the
-    gain hypotheses D (N, J, H), averaged over H.  For each hypothesis the
-    model is y - D = b + s e with s^2 ~ InvGamma(a0, b0) and b | s^2 ~
-    N(0, s^2); the closed form uses only sum(y - D) and sum((y - D)^2).  The
-    constant 0.5 sum(y^2) uses the original y, so the values are comparable
-    with the other evidences."""
+def _spread(q):
+    """Standardised scale of the quantiles q (N, 7), as in ``edge_effects``."""
+    return (q[:, 5] - q[:, 1]).abs() / 2.0 + 1e-3
+
+
+@torch.no_grad()
+def gain_shifts(model, x, node, idx, gains=GAINS):
+    """(N, J, H) predicted shifts of the normal score of ``node`` if input
+    idx[j] is replaced by c + g (x - c), for every gain g and both references
+    c (H = 2 len(gains): the training mean, then raw zero).  The shift is
+    z90 (m_new - m) / sd clipped to the range of the normal scores, as in
+    ``edge_effects``; only the node's own network is evaluated."""
+    q, m_new = gain_medians(model, x, node, idx, gains)
+    m0, sd = q[:, 3], _spread(q)
+    shift = _Z90 * (m_new - m0[:, None, None]) / sd[:, None, None]
+    return shift.clamp(-_SCORE_CLIP, _SCORE_CLIP).numpy().astype(float)
+
+
+def gain_closed(y, D, a0=2.0, b0=2.0):
+    """Per gain hypothesis (J, H), for the normal scores y and the shifts D
+    (N, J, H): log evidence le, log maximised likelihood lm, posterior mean b
+    and posterior scale s of the model y - D = b + s e, with s^2 ~ InvGamma(a0,
+    b0) and b | s^2 ~ N(0, s^2).  The closed forms use only sum(y - D) and
+    sum((y - D)^2); the constant 0.5 sum(y^2) uses the original y, so the
+    evidences are comparable with the other ones.  lm is the likelihood
+    maximised over b and s^2 >= 1e-4, as in ``EdgeDiagnosis._closed``."""
     y = np.asarray(y, dtype=float).reshape(-1)
     D = np.asarray(D, dtype=float)
     if D.ndim != 3 or D.shape[0] != y.size:
@@ -156,7 +173,49 @@ def gain_log_evidence(y, D, a0=2.0, b0=2.0):
     an = a0 + n / 2.0
     le = (-0.5 * np.log(n + 1.0) + a0 * np.log(b0) - an * np.log(bn)
           + gammaln(an) - gammaln(a0) + 0.5 * float(y @ y))
-    return logsumexp(le, axis=1) - np.log(D.shape[2])
+    rss = np.maximum(S2 - S1 ** 2 / n, 0.0)
+    s2 = np.maximum(rss / n, 1e-4)
+    lm = -0.5 * n * np.log(s2) - rss / (2.0 * s2) + 0.5 * float(y @ y)
+    return le, lm, S1 / (n + 1.0), np.sqrt(bn / (an - 1.0))
+
+
+def gain_log_evidence(y, D, a0=2.0, b0=2.0):
+    """(J,) log evidence relative to N(0, 1) of the normal scores y under the
+    gain hypotheses D (N, J, H), averaged over H.  See ``gain_closed``."""
+    le = gain_closed(y, D, a0, b0)[0]
+    return logsumexp(le, axis=1) - np.log(np.asarray(D).shape[2])
+
+
+def _gain_ev(model, x_ev, node, idx):
+    """Quantiles, gain medians and scale on the evaluation inputs, as numpy."""
+    q, m_new = gain_medians(model, x_ev, node, idx)
+    return (q.numpy().astype(float), m_new.numpy().astype(float),
+            _spread(q).numpy().astype(float))
+
+
+def _gain_from_fit(y, D, ev):
+    """Repaired standardised quantiles (N, 7) of the evaluation inputs:
+
+        sum_{j,h} w[j,h] ( m_new[j,h] + sd / z90 * b[j,h] + s[j,h] (q - med) ),
+
+    with the weights w[j, h] the softmax of the log evidence over all (j, h),
+    computed from the fit normal scores y and shifts D; ``ev`` comes from
+    ``_gain_ev`` (q, m_new, sd of the unmodified network)."""
+    le, _, b, s = gain_closed(y, D)
+    w = np.exp(le - logsumexp(le))
+    q, m_new, sd = ev
+    med = q[:, 3:4]
+    return ((w * m_new).sum(axis=(1, 2))[:, None]
+            + (sd / _Z90)[:, None] * float((w * b).sum())
+            + float((w * s).sum()) * (q - med))
+
+
+def gain_repair_quantiles(model, x_fit, u_fit, x_ev, node, idx):
+    """Repaired standardised quantiles (N_ev, 7) of ``node`` on x_ev, from the
+    fit samples x_fit with recalibrated PITs u_fit (see ``_gain_from_fit``)."""
+    y = norm.ppf(np.clip(np.asarray(u_fit, dtype=float).reshape(-1), 1e-4, 1 - 1e-4))
+    return _gain_from_fit(y, gain_shifts(model, x_fit, node, idx),
+                          _gain_ev(model, x_ev, node, idx))
 
 
 def attribute(model, x, u, node, true_input, buffers=BUFFERS):
@@ -206,15 +265,22 @@ def attribute(model, x, u, node, true_input, buffers=BUFFERS):
         lp = partial_f(y[:n], H)
         r["gam"] = bool(idx[int(np.argmin(lp))] == true_input)
         r["gain"] = bool(idx[int(np.argmax(gain_log_evidence(y[:n], G[:n])))] == true_input)
+        le, lm = gain_closed(y[:n], G[:n])[:2]
+        thr = logsumexp(le) - np.log(le.size) + np.log(0.05)
+        cs = [j for j in range(len(idx)) if lm[j].max() >= thr]
+        r["gain_covered"] = bool(true_input in [idx[j] for j in cs])
+        r["gain_size"] = len(cs)
         rows.append(r)
     return rows
 
 
-def merge_attribution(path, res, new_keys=ADDED):
+def merge_attribution(path, res, new_keys=ADDED, repair_keys=REPAIR_ADDED):
     """Attribution-only rerun: the stored file must agree with ``res`` on
-    every key it holds (rows, and top-level precision and recall).  If so the
-    ``new_keys`` of each row are written into the stored rows; otherwise the
-    differences are printed and the process exits with status 1."""
+    every key it holds (attribution rows, repair rows for the keys recomputed
+    in ``res``, and top-level precision and recall).  If so the ``new_keys``
+    of each attribution row and the ``repair_keys`` of each repair row are
+    written into the stored file; otherwise the differences are printed and
+    the process exits with status 1 without writing anything."""
     with open(path) as fh:
         old = json.load(fh)
     A, B = old["attribution"], res["attribution"]
@@ -226,14 +292,26 @@ def merge_attribution(path, res, new_keys=ADDED):
         d = [k for k in a if a[k] != b.get(k, object())]
         bad += bool(d)
         keys.update(d)
-    if bad or top:
+    RA, RB = old.get("repair", []), res.get("repair", [])
+    if len(RA) != len(RB):
+        sys.exit(f"{path}: {len(RA)} stored repair rows, {len(RB)} recomputed; not written")
+    rkeys, rbad = Counter(), 0
+    for a, b in zip(RA, RB):
+        d = [k for k in b if k not in repair_keys and (k not in a or a[k] != b[k])]
+        rbad += bool(d)
+        rkeys.update(d)
+    if bad or top or rbad:
         sys.exit(f"{bad} of {len(A)} attribution rows differ, keys {dict(keys)}; "
+                 f"{rbad} of {len(RA)} repair rows differ, keys {dict(rkeys)}; "
                  f"top level differs: {top}; not written")
     for a, b in zip(A, B):
         a.update({k: b[k] for k in new_keys})
+    for a, b in zip(RA, RB):
+        a.update({k: b[k] for k in repair_keys})
     with open(path, "w") as fh:
         json.dump(old, fh)
-    print(f"checked {len(A)} rows, all stored keys identical; wrote {list(new_keys)} to {path}")
+    print(f"checked {len(A)} rows and {len(RA)} repair rows, all stored keys identical; "
+          f"wrote {list(new_keys)} and {list(repair_keys)} to {path}")
 
 
 def pinball(q, y):
@@ -243,9 +321,12 @@ def pinball(q, y):
 
 
 def repair_curve(model, fit, ev, u, node, seed=0,
-                 buffers=(50, 100, 200, 400, 1000)):
+                 buffers=(50, 100, 200, 400, 1000), refit=True):
     """Held-out pinball loss of the node after repair on the first n samples
-    of ``fit``; u: recalibrated PITs of the node on ``fit``."""
+    of ``fit``; u: recalibrated PITs of the node on ``fit``.  Keys: stale, n,
+    cut, linear, noedge and gain (the gain-search repair, which draws no random
+    numbers).  With ``refit`` also refit, select and chose_refit, which train
+    the node's mechanism and restore it afterwards."""
     idx, C, X, _, _ = regressors(model, fit["x"], node)
     _, Ce, qe, se = edge_effects(model, ev["x"], node)
     # The kept edges are decided on the buffer, never on the test episodes.
@@ -257,8 +338,16 @@ def repair_curve(model, fit, ev, u, node, seed=0,
     out = {"stale": pinball(qe, ye), "n": []}
     forms = {"cut": (C, Ce), "linear": (X, Xe),
              "noedge": (np.zeros((len(C), 1)), np.zeros((len(Ce), 1)))}
-    for k in (*forms, "refit", "select", "chose_refit"):
+    for k in forms:
         out[k] = []
+    # Evaluated once, before any refit: the gain repair is not affected by it.
+    yu = norm.ppf(np.clip(np.asarray(u, dtype=float), 1e-4, 1 - 1e-4))
+    Dfit = gain_shifts(model, fit["x"][:min(max(buffers), len(u))], node, idx)
+    ev_gain = _gain_ev(model, ev["x"], node, idx)
+    out["gain"] = []
+    if refit:
+        for k in ("refit", "select", "chose_refit"):
+            out[k] = []
     for n in buffers:
         n = min(n, len(u))
         out["n"].append(n)
@@ -266,6 +355,9 @@ def repair_curve(model, fit, ev, u, node, seed=0,
             dg = EdgeDiagnosis(F.shape[1])
             dg.update(u[:n], F[:n])
             out[k].append(pinball(repair_quantiles(dg, qe, se, Fe), ye))
+        out["gain"].append(pinball(_gain_from_fit(yu[:n], Dfit[:n], ev_gain), ye))
+        if not refit:
+            continue
         sub = {k: v[:n] if hasattr(v, "__len__") and len(v) == len(u) else v
                for k, v in fit.items()}
         old = [p.detach().clone() for p in model._mech_params()]

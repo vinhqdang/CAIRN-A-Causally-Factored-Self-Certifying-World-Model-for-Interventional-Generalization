@@ -7,9 +7,15 @@ edges allowed by physical_order() that agree with the topological order of
 the learned within-step graph), "joint" (one shared network, JointModel), and
 "shared" (one shared network conditioned on the node and on its masks,
 SharedModel, with the structure of "ordered").
+
+Within-step ablations, run with --extra and merged into the same results
+file: "own" (all lagged and action edges, within-step edges only from velocity
+i + 9 to position i), "oneway" (learned, position -> velocity forbidden within
+a step) and "free" (learned, nothing forbidden within a step).
 Streams: 6 healthy, 12 faults at gain 0.3 and 12 faults at gain 0.6.
 
     OMP_NUM_THREADS=1 CAIRN_CACHE=... python experiments/structure_ablation.py --seed 1 --steps 2500
+    OMP_NUM_THREADS=1 CAIRN_CACHE=... python experiments/structure_ablation.py --seed 1 --steps 2500 --extra
 """
 
 from __future__ import annotations
@@ -39,6 +45,8 @@ from experiments.scoring import aggregate, score
 
 EPS = 0.2
 GAINS = (0.3, 0.6)
+EXTRA = ("own", "oneway", "free")
+LEARNED_EXTRA = ("oneway", "free")
 
 
 def full_graph(tr, seed, steps):
@@ -69,6 +77,35 @@ def ordered(cairn, tr, seed, steps):
     return m
 
 
+def own_within():
+    """Within-step edges of "own": velocity i + 9 drives position i, 0 <= i < 8."""
+    A0 = np.zeros((D, D), bool)
+    for i in range(8):
+        A0[i + 9, i] = True
+    return A0
+
+
+def oneway_forbid():
+    """Forbidden edges of "oneway": within a step no position (0..7) drives a
+    velocity (8..16).  Every other within-step edge is allowed."""
+    fA = np.zeros((2, D, D), bool)
+    fA[0][:8, 8:] = True
+    return fA, np.zeros((1, M, D), bool)
+
+
+def own(tr, seed, steps):
+    """All lagged and action edges, within-step edges as own_within(); no
+    structure is learned."""
+    torch.manual_seed(seed)
+    m = TemporalCairn(D, M, L=1, contemporaneous=True, diff_vars=DIFF, hidden=64,
+                      forbid=physical_order())
+    A = np.ones((2, D, D), int)
+    A[0] = own_within()
+    m.set_structure(A, np.ones((1, M, D), int))
+    m.fit_mechanisms(tr, steps=2 * steps, seed=seed)
+    return m
+
+
 def joint(tr, seed, steps):
     torch.manual_seed(seed)
     m = JointModel(D, M, L=1, diff_vars=DIFF)
@@ -87,13 +124,81 @@ def shared(ord_model, tr, seed, steps):
     return m
 
 
-def run(seed, steps):
+def episodes(seed):
+    """Episodes of one seed, the same for every model: training, validation,
+    calibration, nominal test episodes and the fault streams."""
     ep = lambda k, **kw: H.rollout(1000, seed=100_000 * (seed + 1) + k, **kw)
     train = [ep(k) for k in range(60)]
     va = make_windows([ep(100 + k) for k in range(5)], 1)
     ca = make_windows([ep(200 + k) for k in range(5)], 1)
     tw = [make_windows([ep(300 + k)], 1) for k in range(40)]
     tr = make_windows(train, 1)
+    streams = [(None, None, ep(400 + k)) for k in range(6)]
+    streams += [(f, 0.3, ep(500 + 10 * f + r, fault=f, gain=0.3, start=PRE))
+                for f in range(6) for r in range(2)]
+    streams += [(f, 0.6, ep(900 + 10 * f + r, fault=f, gain=0.6, start=PRE))
+                for f in range(6) for r in range(2)]
+    W = [make_windows([e], 1) for _, _, e in streams]
+    tgt = [[] if f is None else [H.VEL[f]] for f, _, _ in streams]
+    return {"tr": tr, "va": va, "ca": ca, "tw": tw, "streams": streams,
+            "W": W, "tgt": tgt}
+
+
+def fit_model_band(mon, tw):
+    """Band of one model: centre and spread from 20 of the episodes ``tw``,
+    width from the rest.  Returns (band, its stored form)."""
+    ut = [mon.pits(w) for w in tw]
+    band = fit_band(ut[:20], ut[20:], FLOOR, DELTA)
+    return band, {"width": band.width, "certified": band.certified,
+                  "alarm_fraction": band.alarm_fraction,
+                  "centre": band.centre.tolist(), "halfwidth": band.halfwidth().tolist()}
+
+
+def gate_paths(name, mon, band, w):
+    """PITs of one stream and the band and e-gate log wealth of one model,
+    each scaled by log(1 / DELTA)."""
+    u = mon.pits(w)
+    P = {f"{name}_band": run_gate(u, "mixture", delta=DELTA,
+                                  **band.gate_kwargs())["log_wealth"] / np.log(1 / DELTA),
+         f"{name}_eps{EPS}": run_gate(u, "mixture", delta=DELTA,
+                                      eps=EPS)["log_wealth"] / np.log(1 / DELTA)}
+    return u, P
+
+
+def score_model(name, mon, band, W, tgt, det, extra=None, hook=None):
+    """Scores one model on every stream into ``det`` (one dict per stream).
+    extra(j, w) gives further paths, computed before the gates; hook(j, u, P)
+    runs after the scores of stream j."""
+    for j, w in enumerate(W):
+        P = extra(j, w) if extra is not None else {}
+        u, Pm = gate_paths(name, mon, band, w)
+        P.update(Pm)
+        for k, p in P.items():
+            det[j][k] = score(p, 1.0, PRE, tgt[j])
+        if hook is not None:
+            hook(j, u, P)
+
+
+def chain_record(f, w, u, P, cairn):
+    """The whole chain: the first gate that alarms is diagnosed.  A false or
+    missing alarm counts as a failure."""
+    Pb = P["cairn_band"] >= 1
+    al = np.where(Pb.any(0), Pb.argmax(0), 10 ** 9)
+    i1, t1 = int(al.argmin()), int(al.min()) + 1
+    rec = {"gate": i1, "alarm": t1 if t1 <= len(u) else None, "rows": []}
+    i = H.VEL[f]
+    if PRE < t1 < len(u) - 10:
+        rec["rows"] = [
+            dict(r, **{k: r[k] and i1 == i for k, v in r.items()
+                       if isinstance(v, bool) and k != "present"})
+            for r in attribute(cairn, w["x"][t1:], u[t1:, i1], i1, 2 * D + f)]
+    return rec
+
+
+def run(seed, steps):
+    data = episodes(seed)
+    tr, va, ca, tw = data["tr"], data["va"], data["ca"], data["tw"]
+    streams, W, tgt = data["streams"], data["W"], data["tgt"]
 
     cairn = cached(f"hc_cairn_{seed}_{steps}", lambda: build(
         True, tr, va, seed, steps))
@@ -109,13 +214,6 @@ def run(seed, steps):
     models["shared"] = cached(f"hc_shared_{seed}_{steps}", lambda: shared(
         models["ordered"], tr, seed, steps))
 
-    streams = [(None, None, ep(400 + k)) for k in range(6)]
-    streams += [(f, 0.3, ep(500 + 10 * f + r, fault=f, gain=0.3, start=PRE))
-                for f in range(6) for r in range(2)]
-    streams += [(f, 0.6, ep(900 + 10 * f + r, fault=f, gain=0.6, start=PRE))
-                for f in range(6) for r in range(2)]
-    W = [make_windows([e], 1) for _, _, e in streams]
-    tgt = [[] if f is None else [H.VEL[f]] for f, _, _ in streams]
     det = [{} for _ in streams]
     chain = [None] * len(streams)
     out = {"seed": seed, "steps": steps, "models": {}}
@@ -123,6 +221,7 @@ def run(seed, steps):
     for name, model in models.items():
         out["models"][name] = {"val": node_loss(model, va).tolist()}
         mon = Monitor(model, ca, seed)
+        extra = hook = None
         if name == "cairn":
             ref_u = mon._raw(ca)
             rt = [mon._raw(w) for w in tw]
@@ -134,47 +233,81 @@ def run(seed, steps):
             out["cctm"] = {"margin": margin.tolist(), "width": z,
                            "certified": ok, "episode": thr,
                            "episode_certified": thr_ok}
-        ut = [mon.pits(w) for w in tw]
-        band = fit_band(ut[:20], ut[20:], FLOOR, DELTA)
-        out["models"][name]["band"] = {
-            "width": band.width, "certified": band.certified,
-            "alarm_fraction": band.alarm_fraction,
-            "centre": band.centre.tolist(), "halfwidth": band.halfwidth().tolist()}
-        for j, ((f, _, e), w) in enumerate(zip(streams, W)):
-            P = {}
-            if name == "cairn":
+
+            def extra(j, w):
                 raw = mon._raw(w)
-                P["cctm_margin"] = ctm(raw, margin)
-                P["cctm_episode"] = ctm_margin_path(ref_u, raw, None, DELTA) / thr
-            u = mon.pits(w)
-            P[f"{name}_band"] = run_gate(u, "mixture", delta=DELTA,
-                                         **band.gate_kwargs())["log_wealth"] \
-                / np.log(1 / DELTA)
-            P[f"{name}_eps{EPS}"] = run_gate(u, "mixture", delta=DELTA,
-                                             eps=EPS)["log_wealth"] \
-                / np.log(1 / DELTA)
-            for k, p in P.items():
-                det[j][k] = score(p, 1.0, PRE, tgt[j])
-            if name == "cairn" and f is not None:
-                # The whole chain: the first gate that alarms is diagnosed.  A
-                # false or missing alarm counts as a failure.
-                Pb = P[f"{name}_band"] >= 1
-                al = np.where(Pb.any(0), Pb.argmax(0), 10 ** 9)
-                i1, t1 = int(al.argmin()), int(al.min()) + 1
-                rec = {"gate": i1, "alarm": t1 if t1 <= len(u) else None,
-                       "rows": []}
-                i = H.VEL[f]
-                if PRE < t1 < len(u) - 10:
-                    rec["rows"] = [
-                        dict(r, **{k: r[k] and i1 == i for k, v in r.items()
-                                   if isinstance(v, bool) and k != "present"})
-                        for r in attribute(cairn, w["x"][t1:], u[t1:, i1], i1,
-                                           2 * D + f)]
-                chain[j] = rec
+                return {"cctm_margin": ctm(raw, margin),
+                        "cctm_episode": ctm_margin_path(ref_u, raw, None, DELTA) / thr}
+
+            def hook(j, u, P):
+                if streams[j][0] is not None:
+                    chain[j] = chain_record(streams[j][0], W[j], u, P, cairn)
+        band, out["models"][name]["band"] = fit_model_band(mon, tw)
+        score_model(name, mon, band, W, tgt, det, extra, hook)
     out["streams"] = [{"fault": f, "gain": g, "tgt": tgt[j], "det": det[j],
                        "chain": chain[j]}
                       for j, (f, g, _) in enumerate(streams)]
     return out
+
+
+def extra_model(name, data, seed, steps):
+    tr, va = data["tr"], data["va"]
+    if name == "own":
+        return cached(f"hc_own_{seed}_{steps}", lambda: own(tr, seed, steps))
+    if name == "oneway":
+        return cached(f"hc_oneway_{seed}_{steps}", lambda: build(
+            True, tr, va, seed, steps, forbid=oneway_forbid()))
+    return cached(f"hc_free_{seed}_{steps}", lambda: build(
+        True, tr, va, seed, steps, forbid=None))
+
+
+def within_edges(model):
+    """Within-step edges [source, target] of a model after pruning."""
+    A0 = model.structure()[0][0]
+    return [[int(s), int(t)] for s, t in np.argwhere(A0 > 0)]
+
+
+def run_extra(seed, steps, names=EXTRA):
+    """The within-step ablations on the streams of ``run``; only the band and
+    e-gate scores and the model entries are computed."""
+    data = episodes(seed)
+    det = [{} for _ in data["streams"]]
+    out = {"seed": seed, "steps": steps, "models": {}}
+    for name in names:
+        model = extra_model(name, data, seed, steps)
+        out["models"][name] = {"val": node_loss(model, data["va"]).tolist()}
+        mon = Monitor(model, data["ca"], seed)
+        band, out["models"][name]["band"] = fit_model_band(mon, data["tw"])
+        if name in LEARNED_EXTRA:
+            out["models"][name]["within"] = within_edges(model)
+        score_model(name, mon, band, data["W"], data["tgt"], det)
+    out["streams"] = [{"fault": f, "gain": g, "tgt": data["tgt"][j], "det": det[j]}
+                      for j, (f, g, _) in enumerate(data["streams"])]
+    return out
+
+
+def merge_extra(path, res):
+    """The stored streams must have the same seed, steps, faults, gains and
+    targets in the same order; then the det entries of ``res`` are written into
+    them and its model entries into "models".  Nothing else is changed.  Any
+    difference exits with status 1 without writing."""
+    with open(path) as fh:
+        old = json.load(fh)
+    if old.get("seed") != res["seed"] or old.get("steps") != res["steps"]:
+        sys.exit(f"{path}: seed and steps differ; not written")
+    S, T = old["streams"], res["streams"]
+    if len(S) != len(T):
+        sys.exit(f"{path}: {len(S)} stored streams, {len(T)} recomputed; not written")
+    for j, (s, t) in enumerate(zip(S, T)):
+        if (s["fault"], s["gain"], s["tgt"]) != (t["fault"], t["gain"], t["tgt"]):
+            sys.exit(f"{path}: stream {j} differs in fault, gain or tgt; not written")
+    for s, t in zip(S, T):
+        s["det"].update(t["det"])
+    old["models"].update(res["models"])
+    with open(path, "w") as fh:
+        json.dump(old, fh)
+    print(f"merged {list(res['models'])} into {path}")
+    return old
 
 
 def summary(out):
@@ -202,11 +335,17 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--steps", type=int, default=2500)
+    ap.add_argument("--extra", action="store_true",
+                    help="train and score only the within-step ablations and "
+                         "merge them into the stored results of this seed")
     a = ap.parse_args()
     torch.set_num_threads(1)
-    res = run(a.seed, a.steps)
     p = os.path.join(os.path.dirname(__file__), "..", "results",
                      f"hcstruct_seed{a.seed}.json")
-    with open(p, "w") as f_:
-        json.dump(res, f_)
-    summary(res)
+    if a.extra:
+        summary(merge_extra(p, run_extra(a.seed, a.steps)))
+    else:
+        res = run(a.seed, a.steps)
+        with open(p, "w") as f_:
+            json.dump(res, f_)
+        summary(res)

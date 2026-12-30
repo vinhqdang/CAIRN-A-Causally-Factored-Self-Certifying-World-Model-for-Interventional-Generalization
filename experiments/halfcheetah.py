@@ -62,10 +62,17 @@ def cached(name, make):
     return torch.load(f, weights_only=False)
 
 
-def build(contemp, tr, va, seed, steps):
+_PHYSICAL = object()
+
+
+def build(contemp, tr, va, seed, steps, forbid=_PHYSICAL):
+    """Learned structure and mechanisms.  ``forbid`` is a (fA, fM) mask of
+    forbidden edges; by default physical_order() when contemp, else none."""
+    if forbid is _PHYSICAL:
+        forbid = physical_order() if contemp else None
     torch.manual_seed(seed)
     m = TemporalCairn(D, M, L=1, contemporaneous=contemp, diff_vars=DIFF,
-                      hidden=64, forbid=physical_order() if contemp else None)
+                      hidden=64, forbid=forbid)
     m.fit_structure(tr, steps=steps, gamma=2e-4, lr_struct=3e-2, seed=seed)
     m.set_structure(*m.hard_structure())
     m.prune(va, seed=seed)
@@ -250,6 +257,37 @@ def run(seed, steps):
     return out
 
 
+def add_gain_repair(path, seed, steps):
+    """Closed-form repairs only: recompute them for the stored rows, check that
+    every key already stored agrees, and add the repair by the gain search."""
+    with open(path) as fh:
+        old = json.load(fh)
+    if old["seed"] != seed or len(old["adapt"]) != 6:
+        sys.exit(f"{path}: unexpected contents; not written")
+    ep = lambda k, **kw: H.rollout(1000, seed=100_000 * (seed + 1) + k, **kw)
+    tr = make_windows([ep(k) for k in range(60)], 1)
+    va = make_windows([ep(100 + k) for k in range(5)], 1)
+    ca = make_windows([ep(200 + k) for k in range(5)], 1)
+    m0 = cached(f"hc_cairn_{seed}_{steps}",
+                lambda: build(True, tr, va, seed, steps))
+    mon = Monitor(m0, ca, seed)
+    for row in old["adapt"]:
+        f = row["fault"]
+        fit = make_windows([ep(700 + f, fault=f, gain=0.3)], 1)
+        ev = make_windows([ep(800 + 10 * f + r, fault=f, gain=0.3)
+                           for r in range(3)], 1)
+        new = repair_curve(m0, fit, ev, mon.pits(fit)[:, H.VEL[f]], H.VEL[f],
+                           seed, refit=False)
+        bad = [k for k, v in new.items()
+               if k != "gain" and row["repair"][k] != v]
+        if bad:
+            sys.exit(f"{path}: fault {f} differs in {bad}; not written")
+        row["repair"]["gain"] = new["gain"]
+    with open(path, "w") as fh:
+        json.dump(old, fh)
+    print(f"{path}: all stored closed-form repairs agree; wrote gain")
+
+
 def summary(o):
     for k in o["streams"][0]["det"]:
         a = aggregate([s["det"][k] for s in o["streams"]], D)
@@ -271,7 +309,7 @@ def summary(o):
             print(n, len(R), {k: round(float(np.mean([r[k] for r in R])), 2)
                               for k in ("cut", "linear", "ols", "cut_covered",
                                         "cut_size", "J")})
-    for k in ("cut", "linear", "noedge", "refit", "select"):
+    for k in ("cut", "linear", "noedge", "refit", "select", "gain"):
         print("repair", k, np.mean([a["repair"][k] for a in o["adapt"]],
                                    0).round(4))
     for k in ("stale", "local", "full", "dense_stale", "dense_full"):
@@ -287,11 +325,17 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--steps", type=int, default=4000)
+    ap.add_argument("--gain-repair", action="store_true",
+                    help="only add the repair by the gain search to the "
+                         "stored results of this seed")
     a = ap.parse_args()
     torch.set_num_threads(1)
-    res_ = run(a.seed, a.steps)
     p = os.path.join(os.path.dirname(__file__), "..", "results",
                      f"halfcheetah_seed{a.seed}.json")
+    if a.gain_repair:
+        add_gain_repair(p, a.seed, a.steps)
+        sys.exit()
+    res_ = run(a.seed, a.steps)
     with open(p, "w") as f_:
         json.dump(res_, f_)
     summary(res_)

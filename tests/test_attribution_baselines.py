@@ -3,11 +3,16 @@ import torch
 from scipy import stats
 from scipy.stats import norm
 
-from cairn.diagnosis import EdgeDiagnosis
+import json
+
+import pytest
+
+from cairn.diagnosis import EdgeDiagnosis, edge_effects
 from cairn.temporal import TemporalCairn, make_windows
-from experiments.diagnosis_eval import (attribute, gain_log_evidence, gain_shifts,
-                                        group_log_evidence, hermite, partial_f,
-                                        regressors)
+from experiments.diagnosis_eval import (attribute, gain_closed, gain_log_evidence,
+                                        gain_repair_quantiles, gain_shifts,
+                                        group_log_evidence, hermite, merge_attribution,
+                                        partial_f, pinball, regressors, repair_curve)
 
 torch.set_num_threads(1)
 
@@ -110,7 +115,7 @@ def test_attribute_keeps_old_keys_and_values():
     rows = attribute(model, w["x"], u, 1, true_input=3)
     assert rows, "node 1 has an edge, so rows are expected"
     old = {"n", "J", "present", "cut", "cut_covered", "cut_size",
-           "linear", "linear_covered", "linear_size", "ols"}
+           "linear", "linear_covered", "linear_size", "ols", "gain_covered", "gain_size"}
     new = {"quad", "poly", "pairs", "gam", "gain"}
     for r in rows:
         assert set(r) == old | new | {"mix", "mix_covered", "mix_size"}
@@ -204,3 +209,140 @@ def test_gain_identifies_the_weakened_parent():
             assert isinstance(r["gain"], bool)
         assert all(r["gain"] for r in rows if r["n"] >= 100), \
             [(r["n"], r["gain"]) for r in rows]
+        assert all(r["gain_covered"] for r in rows if r["n"] >= 100), \
+            [(r["n"], r["gain_size"]) for r in rows]
+        assert all(1 <= r["gain_size"] <= 3 for r in rows)
+
+
+def test_gain_closed_is_the_maximised_likelihood_on_a_grid():
+    rng = np.random.default_rng(6)
+    n = 40
+    y = rng.normal(0.2, 1.1, n)
+    D = rng.normal(0.0, 0.4, (n, 1, 1))
+    le, lm, b, s = gain_closed(y, D)
+    R = y - D[:, 0, 0]
+
+    def loglik(bb, ss):
+        # log density of y under N(D + bb, ss^2) relative to N(0, 1)
+        z = (R - bb) / ss
+        return float(-n * np.log(ss) - 0.5 * np.sum(z * z) + 0.5 * (y @ y))
+
+    grid = [loglik(bb, ss) for bb in np.linspace(-0.6, 0.6, 61)
+            for ss in np.exp(np.linspace(np.log(0.05), np.log(3.0), 61))]
+    assert lm[0, 0] >= max(grid) - 1e-9
+    assert np.isclose(lm[0, 0], loglik(R.mean(), R.std()), rtol=1e-10, atol=1e-10)
+    assert np.isclose(b[0, 0], R.sum() / (n + 1), rtol=1e-12)
+    bn = 2.0 + 0.5 * (np.sum(R ** 2) - R.sum() ** 2 / (n + 1))
+    assert np.isclose(s[0, 0], np.sqrt(bn / (2.0 + n / 2 - 1)), rtol=1e-12)
+    assert np.isclose(gain_log_evidence(y, D)[0], le[0, 0], rtol=1e-12)
+
+
+def _weakened_chain(seed, T, fault=0):
+    model, roll = _fitted_chain()
+    fit = make_windows([roll(np.random.default_rng(seed), T, fault)], 1)
+    u = model.pits(fit["x"], fit["y"], torch.Generator().manual_seed(0)).numpy()[:, 1]
+    return model, roll, fit, u
+
+
+def test_gain_repair_lowers_held_out_loss_against_stale():
+    model, roll, fit, u = _weakened_chain(300, 500)
+    ev = make_windows([roll(np.random.default_rng(301), 1000, 0)], 1)
+    idx = regressors(model, fit["x"], 1)[0]
+    ye = model._std_y(ev["x"], ev["y"])[:, 1]
+    stale = pinball(edge_effects(model, ev["x"], 1)[2], ye)
+    repaired = pinball(gain_repair_quantiles(model, fit["x"], u, ev["x"], 1, idx), ye)
+    assert repaired < stale, (repaired, stale)
+
+
+def test_repair_curve_gain_key_lowers_loss_against_stale():
+    model, roll, fit, u = _weakened_chain(302, 500)
+    ev = make_windows([roll(np.random.default_rng(303), 1000, 0)], 1)
+    curve = repair_curve(model, fit, ev, u, 1, seed=0, buffers=(100, 200, 400),
+                         refit=False)
+    assert curve["n"] == [100, 200, 400]
+    assert all(g < curve["stale"] for g in curve["gain"]), (curve["gain"], curve["stale"])
+
+
+def test_repair_curve_without_refit_matches_on_shared_keys():
+    model, roll, fit, u = _weakened_chain(400, 300)
+    ev = make_windows([roll(np.random.default_rng(401), 300, 0)], 1)
+    full = repair_curve(model, fit, ev, u, 1, seed=0, buffers=(50, 100), refit=True)
+    lite = repair_curve(model, fit, ev, u, 1, seed=0, buffers=(50, 100), refit=False)
+    assert set(lite) == {"stale", "n", "cut", "linear", "noedge", "gain"}
+    assert set(full) == set(lite) | {"refit", "select", "chose_refit"}
+    for k in lite:
+        assert lite[k] == full[k], k
+
+
+def _rows(keys_attr, keys_rep):
+    att = {"node": 1, "edge": 0, "n": 50, "J": 2, "present": True, "cut": True,
+           "cut_covered": True, "cut_size": 1}
+    rep = {"stale": 0.5, "n": [50, 100], "cut": [0.4, 0.3], "linear": [0.4, 0.3],
+           "noedge": [0.5, 0.5]}
+    return att, rep
+
+
+def _write(path, obj):
+    path.write_text(json.dumps(obj))
+
+
+def test_merge_writes_gain_and_keeps_refit_keys(tmp_path):
+    p = tmp_path / "stored.json"
+    att, rep = _rows(None, None)
+    stored = {"precision": 1.0, "recall": 0.5, "attribution": [dict(att)],
+              "repair": [dict(rep, refit=[0.2, 0.2], select=[0.2, 0.2],
+                              chose_refit=[True, True])]}
+    _write(p, stored)
+    new_att = dict(att, gain=True, gain_covered=True, gain_size=2)
+    res = {"precision": 1.0, "recall": 0.5, "attribution": [new_att],
+           "repair": [dict(rep, gain=[0.35, 0.25])]}
+    merge_attribution(str(p), res, new_keys=("gain", "gain_covered", "gain_size"))
+    out = json.loads(p.read_text())
+    assert out["attribution"][0]["gain_covered"] is True
+    assert out["attribution"][0]["gain_size"] == 2
+    row = out["repair"][0]
+    assert row["gain"] == [0.35, 0.25]
+    assert row["refit"] == [0.2, 0.2] and row["chose_refit"] == [True, True]
+    assert row["cut"] == [0.4, 0.3]
+
+
+def test_merge_refuses_on_repair_mismatch_and_writes_nothing(tmp_path):
+    p = tmp_path / "stored.json"
+    att, rep = _rows(None, None)
+    _write(p, {"precision": 1.0, "recall": 0.5, "attribution": [dict(att)],
+               "repair": [dict(rep, refit=[0.2, 0.2])]})
+    before = p.read_bytes()
+    new_att = dict(att, gain=True, gain_covered=True, gain_size=2)
+    res = {"precision": 1.0, "recall": 0.5, "attribution": [new_att],
+           "repair": [dict(rep, cut=[0.4, 0.31], gain=[0.35, 0.25])]}
+    with pytest.raises(SystemExit) as e:
+        merge_attribution(str(p), res, new_keys=("gain", "gain_covered", "gain_size"))
+    assert isinstance(e.value.code, str)
+    assert p.read_bytes() == before
+
+
+def test_merge_refuses_on_attribution_mismatch_and_writes_nothing(tmp_path):
+    p = tmp_path / "stored.json"
+    att, rep = _rows(None, None)
+    _write(p, {"precision": 1.0, "recall": 0.5, "attribution": [dict(att)],
+               "repair": [dict(rep)]})
+    before = p.read_bytes()
+    res = {"precision": 1.0, "recall": 0.5,
+           "attribution": [dict(att, cut=False, gain=True, gain_covered=True,
+                                gain_size=1)],
+           "repair": [dict(rep, gain=[0.35, 0.25])]}
+    with pytest.raises(SystemExit):
+        merge_attribution(str(p), res, new_keys=("gain", "gain_covered", "gain_size"))
+    assert p.read_bytes() == before
+
+
+def test_merge_without_repair_rows(tmp_path):
+    p = tmp_path / "stored.json"
+    att, _ = _rows(None, None)
+    _write(p, {"precision": 1.0, "recall": 0.5, "attribution": [dict(att)], "repair": []})
+    res = {"precision": 1.0, "recall": 0.5,
+           "attribution": [dict(att, gain=False, gain_covered=False, gain_size=0)],
+           "repair": []}
+    merge_attribution(str(p), res, new_keys=("gain", "gain_covered", "gain_size"))
+    out = json.loads(p.read_text())
+    assert out["attribution"][0]["gain_size"] == 0 and out["repair"] == []

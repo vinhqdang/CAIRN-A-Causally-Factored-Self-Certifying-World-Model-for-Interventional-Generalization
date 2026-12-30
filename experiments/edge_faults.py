@@ -94,8 +94,8 @@ def run(kind, seed, steps, attribution_only=False):
             for r in attribute(m, w["x"], u, i, tgt):
                 out["attribution"].append({"node": i, "edge": p, **r})
             ev = ep(2000, (i, p))  # drawn in both modes, keeps the stream
-            if not attribution_only:
-                out["repair"].append(repair_curve(m, w, ev, u, i, seed))
+            out["repair"].append(repair_curve(m, w, ev, u, i, seed,
+                                              refit=not attribution_only))
     return out
 
 
@@ -124,7 +124,8 @@ if __name__ == "__main__":
         R = [r for r in res["attribution"] if r["n"] == n]
         print(n, {k: round(float(np.mean([r[k] for r in R])), 2) for k in
                   ("cut", "linear", "ols", *ADDED, "cut_covered", "cut_size")})
-    if not a.attribution_only:
-        for k in ("cut", "linear", "noedge", "refit", "select"):
-            print(k, np.mean([r[k] for r in res["repair"]], 0).round(4))
+    if res["repair"]:
+        for k in ("cut", "linear", "noedge", "refit", "select", "gain"):
+            if k in res["repair"][0]:
+                print(k, np.mean([r[k] for r in res["repair"]], 0).round(4))
         print("stale", round(np.mean([r["stale"] for r in res["repair"]]), 4))
