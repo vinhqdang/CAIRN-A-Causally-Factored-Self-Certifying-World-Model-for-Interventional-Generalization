@@ -16,6 +16,10 @@ in the statistic:
                 candidate;
 * ``gam``       partial F test, per input, of its Hermite columns in a joint
                 regression on all inputs' Hermite columns.
+* ``gain``      evidence of a multiplicative change of one input's distance
+                from a reference (its mean or raw zero) by a gain g, with the
+                learned mechanism otherwise unchanged; the predicted shift of
+                the normal scores is averaged over the gains and references.
 """
 
 from __future__ import annotations
@@ -27,7 +31,7 @@ from collections import Counter
 import numpy as np
 import torch
 from scipy import stats
-from scipy.special import gammaln
+from scipy.special import gammaln, logsumexp
 from scipy.stats import norm
 
 from cairn.diagnosis import (EdgeDiagnosis, average_shapes, edge_effects, repair_quantiles,
@@ -35,8 +39,11 @@ from cairn.diagnosis import (EdgeDiagnosis, average_shapes, edge_effects, repair
 from cairn.nominal_band import _WIDTHS, _monotone_losses, crc_select
 
 BUFFERS = (50, 100, 200, 400)
-ADDED = ("mix", "mix_covered", "mix_size", "quad", "poly", "pairs", "gam")
-METHODS = ("mix", "cut", "linear", "ols", "quad", "poly", "pairs", "gam")
+ADDED = ("mix", "mix_covered", "mix_size", "quad", "poly", "pairs", "gam", "gain")
+METHODS = ("mix", "cut", "linear", "ols", "quad", "poly", "pairs", "gam", "gain")
+GAINS = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.25, 1.5, 2.0, 3.0)
+_Z90 = float(norm.ppf(0.9))
+_SCORE_CLIP = float(norm.ppf(1.0 - 1e-4))  # largest normal score the PITs can give
 _TAU = torch.tensor([0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95])
 
 
@@ -101,6 +108,57 @@ def partial_f(y, groups):
     return out
 
 
+@torch.no_grad()
+def gain_shifts(model, x, node, idx, gains=GAINS):
+    """(N, J, H) predicted shifts of the normal score of ``node`` if input
+    idx[j] is replaced by c + g (x - c), for every gain g and both references
+    c (H = 2 len(gains): the training mean, then raw zero).  The shift is
+    z90 (m_new - m) / sd clipped to the range of the normal scores, as in
+    ``edge_effects``; only the node's own network is evaluated."""
+    x = torch.as_tensor(x, dtype=torch.float32)
+    xs = model._std_x(x)
+    A, M = model._eval_masks()
+    mask_in = model._mask_in(A, M)
+    q = model._mlp(xs, mask_in)[:, node]
+    m0 = q[:, 3]
+    sd = (q[:, 5] - q[:, 1]).abs() / 2.0 + 1e-3
+    out = np.zeros((x.shape[0], len(idx), 2 * len(gains)))
+    for col, j in enumerate(idx):
+        mu, s = float(model.mu_x[j]), float(model.sd_x[j])
+        h = 0
+        for g in gains:
+            # about the mean: g xs; about raw zero: g xs + (g - 1) mu / s
+            for xn in (g * xs[:, j], g * xs[:, j] + (g - 1.0) * mu / s):
+                xm = xs.clone()
+                xm[:, j] = xn
+                m_new = model._mlp(xm, mask_in)[:, node, 3]
+                shift = _Z90 * (m_new - m0) / sd
+                out[:, col, h] = shift.clamp(-_SCORE_CLIP, _SCORE_CLIP).numpy()
+                h += 1
+    return out
+
+
+def gain_log_evidence(y, D, a0=2.0, b0=2.0):
+    """(J,) log evidence relative to N(0, 1) of the normal scores y under the
+    gain hypotheses D (N, J, H), averaged over H.  For each hypothesis the
+    model is y - D = b + s e with s^2 ~ InvGamma(a0, b0) and b | s^2 ~
+    N(0, s^2); the closed form uses only sum(y - D) and sum((y - D)^2).  The
+    constant 0.5 sum(y^2) uses the original y, so the values are comparable
+    with the other evidences."""
+    y = np.asarray(y, dtype=float).reshape(-1)
+    D = np.asarray(D, dtype=float)
+    if D.ndim != 3 or D.shape[0] != y.size:
+        raise ValueError("D must have shape (len(y), J, H)")
+    n = float(y.size)
+    R = y[:, None, None] - D
+    S1, S2 = R.sum(axis=0), (R * R).sum(axis=0)  # (J, H)
+    bn = b0 + 0.5 * (S2 - S1 ** 2 / (n + 1.0))
+    an = a0 + n / 2.0
+    le = (-0.5 * np.log(n + 1.0) + a0 * np.log(b0) - an * np.log(bn)
+          + gammaln(an) - gammaln(a0) + 0.5 * float(y @ y))
+    return logsumexp(le, axis=1) - np.log(D.shape[2])
+
+
 def attribute(model, x, u, node, true_input, buffers=BUFFERS):
     """x (T, D) raw inputs, u (T,) recalibrated PITs since the alarm (or the
     start of the buffer).  Rows ``{n, J, <method>: hit, <method>_covered,
@@ -109,6 +167,7 @@ def attribute(model, x, u, node, true_input, buffers=BUFFERS):
         return []  # a mechanism without inputs has no edge to blame
     idx, C, X, _, _ = regressors(model, x, node)
     y = norm.ppf(np.clip(u, 1e-4, 1 - 1e-4))
+    G = gain_shifts(model, x[:min(max(buffers), len(u))], node, idx)
     rows = []
     for n in buffers:
         n = min(n, len(u))
@@ -146,6 +205,7 @@ def attribute(model, x, u, node, true_input, buffers=BUFFERS):
             r[k] = bool(idx[int(np.argmax(ev[k]))] == true_input)
         lp = partial_f(y[:n], H)
         r["gam"] = bool(idx[int(np.argmin(lp))] == true_input)
+        r["gain"] = bool(idx[int(np.argmax(gain_log_evidence(y[:n], G[:n])))] == true_input)
         rows.append(r)
     return rows
 
