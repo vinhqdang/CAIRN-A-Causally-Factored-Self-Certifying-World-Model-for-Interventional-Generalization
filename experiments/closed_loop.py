@@ -27,24 +27,33 @@ from scipy.stats import norm
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from cairn.baselines import CusumDetector, cusum_path, tune_cusum
 from cairn.diagnosis import (EdgeDiagnosis, average_shapes, edge_effects, gradient_effects,
                              repair_quantiles)
 from cairn.edge_gate import PayoffBand, edge_payoffs, gate_weights, pit_payoffs
 from cairn.edge_gate import gate_log_wealth, mixture_log_wealth
 from cairn.monitor import Monitor
-from cairn.quantile import TAUS, pit_value
+from cairn.quantile import MEDIAN_IDX, TAUS, pit_value
 from cairn.tolerance import payoff_tolerance
 from experiments import motor_faults as MF
+from experiments.diagnosis_eval import episode_scale
 from experiments.input_gate import (DELTA, NCAL, NFIT, SYSTEMS, Payoffs, system, train,
                                     windows)
 
 T, ON, OFF = 12000, (2000, 5000), 8000
 BUFFER, RECAL, KEEP, STREAMS, LIFE = 300, 300, 0.3, 3, 4
+PERIOD = 1000
+RLS = 0.995  # forgetting factor of "recursive", chosen on development seeds 100-102
+DRIFT = CusumDetector(1).drift
 TAU = TAUS.numpy().astype(float)
 VARIANTS = {"none": (), "cairn": ("nominal", "closed", "refit"),
             "refit": ("nominal", "refit"), "closed": ("nominal", "closed"),
             "forced refit": ("refit",), "all mechanisms": ("nominal", "refit"),
-            "PIT gates": ("nominal", "closed", "refit")}
+            "PIT gates": ("nominal", "closed", "refit"),
+            "no signatures": ("nominal", "closed", "refit"),
+            "CUSUM alarms": ("nominal", "closed", "refit"),
+            "periodic refit": ("nominal", "refit"), "recursive": ()}
+VIEW = {"PIT gates": "pit", "no signatures": "poly"}  # band of a variant, default "cut"
 
 
 def stream(S, rng, faults):
@@ -96,6 +105,10 @@ class Node:
         self.idx = pay.eff[i][0]
         self.stat = pay.stat[i]
         self.X = m._std_x(w["x"]).numpy()[:, self.idx]
+        self.Xc = np.clip(self.X, -4, 4)
+        J = len(self.idx)
+        Q = [self.Xc[:, a] * self.Xc[:, b] - (a == b) for a in range(J) for b in range(a, J)]
+        self.H = np.c_[self.Xc, np.stack(Q, 1)] if J else self.Xc
         self.q0 = self.table(m)
         self.sd0 = np.abs(self.q0[:, 5] - self.q0[:, 1]) / 2 + 1e-3
         with torch.no_grad():
@@ -112,24 +125,30 @@ class Node:
         return pit_value(torch.as_tensor(q, dtype=torch.float32),
                          torch.as_tensor(self.y, dtype=torch.float32), generator=gen).numpy()
 
-    def closed(self, u0, a, b):
-        """Repaired table from the nominal PITs u0 on steps a..b."""
-        d = EdgeDiagnosis(len(self.idx)).update(u0[a:b], self.C[a:b])
-        return repair_quantiles(d, self.q0, self.sd0, self.C)
+    def closed(self, u0, a, b, F):
+        """Repaired table from the nominal PITs u0 on steps a..b, with effects F."""
+        d = EdgeDiagnosis(len(self.idx)).update(u0[a:b], F[a:b])
+        return repair_quantiles(d, self.q0, self.sd0, F)
 
     def refit(self, a, b, seed):
-        m = copy.deepcopy(self.m)
-        sub = {k: v[a:b] for k, v in self.w.items()
-               if torch.is_tensor(v) and len(v) == len(self.y)}
-        m.fit_mechanisms({**self.w, **sub}, steps=400, lr=1e-3, reinit=False,
-                         nodes=[self.i], seed=seed)
-        return self.table(m)
+        return refit_many([self], a, b, seed)[0]
 
-    def blame(self, u0, a, b):
-        """Input with the largest evidence, three shapes, on steps a..b."""
-        ds = [EdgeDiagnosis(len(self.idx)).update(u0[a:b], F[a:b])
-              for F in (self.C, self.X, self.G)]
+    def blame(self, u0, a, b, shapes):
+        """Input with the largest evidence over the shapes, on steps a..b."""
+        ds = [EdgeDiagnosis(len(self.idx)).update(u0[a:b], F[a:b]) for F in shapes]
         return self.idx[int(np.argmax(average_shapes(ds)[0]))]
+
+
+def refit_many(nodes, a, b, seed):
+    """Tables of several nodes refitted on steps a..b by one fit of their
+    mechanisms.  Nodes have their own parameters and losses and share the
+    minibatches of the seed, so each table equals the one-node refit."""
+    m = copy.deepcopy(nodes[0].m)
+    w = nodes[0].w
+    sub = {k: v[a:b] for k, v in w.items() if torch.is_tensor(v) and len(v) == len(nodes[0].y)}
+    m.fit_mechanisms({**w, **sub}, steps=400, lr=1e-3, reinit=False,
+                     nodes=[n.i for n in nodes], seed=seed)
+    return [n.table(m) for n in nodes]
 
 
 def rank(ref, u, rng):
@@ -137,26 +156,140 @@ def rank(ref, u, rng):
     return ((np.searchsorted(s, u) + rng.random(len(u))) / (len(s) + 1)).clip(1e-6, 1 - 1e-6)
 
 
-def loop(nodes, band, mon, kind, seed, joint, edges):
+def median_table(m, x):
+    """Standardised medians of every node, (N, d)."""
+    with torch.no_grad():
+        q = m._mlp(m._std_x(x), m._mask_in(*m._eval_masks()))
+    return q[:, :, MEDIAN_IDX].numpy().astype(float)
+
+
+def cusum1(x, a, s, scale, h):
+    """CUSUM path of one node's standardised residuals x, as cusum_path, with the
+    four scales of the node (4,).  The Lindley recursion of each one-sided sum is a
+    running minimum, so no loop."""
+    v = (np.abs(x) - a) / s
+    Z = np.stack([x, -x, v, -v]) - DRIFT
+    C = np.cumsum(Z, 1)
+    S = C - np.minimum(0, np.minimum.accumulate(C, 1))
+    return (S / np.reshape(scale, (4, 1))).max(0) / max(h, 1e-8)
+
+
+def cusum_first(x, th, c, k):
+    """First step at which the CUSUM of node k of the residuals x alarms, len(x)
+    if none.  It has no level to split at restarts: a restart starts the
+    statistic from zero (the caller slices x) with the same threshold and factor."""
+    p = cusum1(x, th["abs_mean"][k], th["abs_sd"][k], th["scale"][:, k], th["threshold"][k]) / c
+    hit = np.nonzero(p >= 1)[0]
+    return int(hit[0]) if len(hit) else len(x)
+
+
+def cusum_setup(m, cal, healthy):
+    """Thresholds of the CUSUM alarms as in input_gate.run, on the standardised
+    median residuals of the nominal mechanisms: mu and sd on cal, tune_cusum on
+    the first NFIT healthy episodes with 1 - DELTA, the factor c on the others."""
+    def res(w):
+        return m._std_y(w["x"], w["y"]).numpy() - median_table(m, w["x"])
+
+    r = res(cal)
+    mu, sd = r.mean(0), r.std(0)
+    std = lambda w: (res(w) - mu) / sd
+    th = tune_cusum([std(w) for w in healthy[:NFIT]], 1 - DELTA)
+    c, ok = episode_scale([cusum_path(std(w), th) for w in healthy[NFIT:]])
+    return {"mu": mu, "sd": sd, "th": th, "c": c}
+
+
+def rls(q0, sd0, X, y, lam):
+    """Quantile table whose median is corrected by recursive least squares.  The
+    standardised residual of step t, clipped to [-8, 8], is regressed on [1, X_t]
+    with forgetting factor lam; the whole table of step t is shifted by sd0 times
+    the prediction from the coefficients of steps < t.  The ridge prior is zero
+    (P = I at the start)."""
+    Z = np.c_[np.ones(len(y)), X]
+    th, P = np.zeros(Z.shape[1]), np.eye(Z.shape[1])
+    out = np.empty(q0.shape)
+    for t in range(len(y)):
+        out[t] = q0[t] + sd0[t] * (Z[t] @ th)
+        e = np.clip((y[t] - q0[t, 3]) / sd0[t], -8, 8)
+        Pz = P @ Z[t]
+        k = Pz / (lam + Z[t] @ Pz)
+        th = th + k * (e - Z[t] @ th)
+        P = (P - np.outer(k, Pz)) / lam
+        P = (P + P.T) / 2  # rounding breaks the symmetry that forgetting would amplify
+    return out
+
+
+def edge_cols(n, v):
+    """Columns of the edge payoffs of node n in the band of view v."""
+    J = len(n.idx)
+    return {"cut": J, "poly": J + J * (J + 1) // 2}.get(v, 0)
+
+
+def periodic(nodes, seed):
+    """Every PERIOD steps each mechanism compares the nominal, current and refit
+    tables on the last BUFFER samples and puts the best in service; no alarms."""
+    used = [n.q0.copy() for n in nodes]
+    now = [n.q0 for n in nodes]
+    events = [[] for _ in nodes]
+    for t in range(PERIOD, T + 1, PERIOD):
+        if t + 50 > T:
+            break
+        t0, cut = t - BUFFER, t - BUFFER // 4
+        tick = time.perf_counter()
+        fit = refit_many(nodes, t0, cut, seed)
+        tabs = [{"current": now[k], "nominal": n.q0, "refit": fit[k]} for k, n in enumerate(nodes)]
+        best = [min(tb, key=lambda v: losses(tb[v][cut:t], n.y[cut:t]).mean())
+                for tb, n in zip(tabs, nodes)]
+        W = [k for k in range(len(nodes)) if best[k] == "refit"]
+        full = dict(zip(W, refit_many([nodes[k] for k in W], t0, t, seed))) if W else {}
+        for k, n in enumerate(nodes):
+            old = now[k]
+            now[k] = full[k] if best[k] == "refit" else tabs[k][best[k]]
+            used[k][t:] = now[k][t:]
+            ev = {"alarm": t, "choice": best[k], "in_service": t,
+                  "seconds": (time.perf_counter() - tick) / len(nodes)}
+            end = min([c for c in (*ON, OFF, T) if c > t])
+            if end - t >= 100:
+                ev["change"] = float((losses(now[k][t:end], n.y[t:end])
+                                      - losses(old[t:end], n.y[t:end])).mean())
+            events[k].append(ev)
+    return used, events
+
+
+def loop(nodes, band, mon, kind, seed, joint, cus=None):
     """Run one variant.  Returns per node the table of quantiles in service and
-    the list of events.  Nodes interact only when ``joint``."""
+    the list of events.  Nodes interact only when ``joint``.  Alarms of
+    "CUSUM alarms" come from the CUSUM of the residuals ``cus``, restarted from
+    zero after each repair."""
+    if kind == "recursive":
+        return [rls(n.q0, n.sd0, n.Xc, n.y, RLS) for n in nodes], [[] for _ in nodes]
+    if kind == "periodic refit":
+        return periodic(nodes, seed)
     gen = torch.Generator().manual_seed(seed)
     rng = np.random.default_rng([seed, 5])
     cand = VARIANTS[kind]
+    v, sig, cusum = VIEW.get(kind, "cut"), kind == "no signatures", kind == "CUSUM alarms"
     raw0 = [n.pits(n.q0, gen) for n in nodes]
     u0 = [rank(mon.sorted[:, n.i], r, rng) for n, r in zip(nodes, raw0)]
     used = [n.q0.copy() for n in nodes]
     now = [n.q0 for n in nodes]
-    lay = np.cumsum([0] + [2 + (len(n.idx) if edges else 0) for n in nodes])
+    lay = np.cumsum([0] + [2 + edge_cols(n, v) for n in nodes])
     r_all = band.halfwidth(band.width)
     events = [[] for _ in nodes]
+    mu, sd = (cus["mu"].copy(), cus["sd"].copy()) if cusum else (None, None)
+
+    def feat(n):
+        """Edge effects and their location and scale in the alarm of node n, or None."""
+        if not n.idx or v == "pit":
+            return None
+        return (n.H, (0., 1.)) if v == "poly" else (n.C, n.stat)
 
     def alarm(k, start, u, c, r, level):
         """First alarm at or after ``start``, or T."""
         n = nodes[k]
         P = [pit_payoffs(u[start:])]
-        if edges and n.idx:
-            P.append(edge_payoffs(u[start:], n.C[start:], *n.stat))
+        f = feat(n)
+        if f is not None:
+            P.append(edge_payoffs(u[start:], f[0][start:], *f[1]))
         P = np.concatenate(P, 1)
         g = np.zeros(P.shape[1], int)
         w = gate_weights(g, np.arange(P.shape[1]) >= 2)
@@ -164,8 +297,16 @@ def loop(nodes, band, mon, kind, seed, joint, edges):
         hit = np.nonzero(gate_log_wealth(L, g, w)[0, :, 0] >= np.log(1 / level))[0]
         return start + int(hit[0]) if len(hit) else T
 
-    al = [alarm(k, 0, u0[k], band.centre[lay[k]:lay[k + 1]], r_all[lay[k]:lay[k + 1]], DELTA)
-          for k in range(len(nodes))]
+    def csum(k, start):
+        """First CUSUM alarm of node k at or after ``start``, or T."""
+        x = (nodes[k].y - now[k][:, 3] - mu[k]) / sd[k]
+        return start + cusum_first(x[start:], cus["th"], cus["c"], k)
+
+    if cusum:
+        al = [csum(k, 0) for k in range(len(nodes))]
+    else:
+        al = [alarm(k, 0, u0[k], band.centre[lay[k]:lay[k + 1]], r_all[lay[k]:lay[k + 1]], DELTA)
+              for k in range(len(nodes))]
     if not cand:
         return used, [[{"alarm": a}] if a < T else [] for a in al]
     count = [0] * len(nodes)
@@ -177,29 +318,38 @@ def loop(nodes, band, mon, kind, seed, joint, edges):
             if t0 + BUFFER + RECAL + 50 > T:
                 break
             cut, t1 = t0 + 3 * BUFFER // 4, t0 + BUFFER
+            tick = time.perf_counter()
+            rc = {}
+            if "refit" in cand:
+                rc = dict(zip(G, refit_many([nodes[k] for k in G], t0, cut, seed)))
+            tabs, best = {}, {}
             for k in G:
                 n = nodes[k]
-                tick = time.perf_counter()
-                tables = {"current": now[k]}
+                tabs[k] = {"current": now[k]}
                 if "nominal" in cand:
-                    tables["nominal"] = n.q0
+                    tabs[k]["nominal"] = n.q0
                 if "closed" in cand and n.idx:
-                    tables["closed"] = n.closed(u0[k], t0, cut)
+                    tabs[k]["closed"] = n.closed(u0[k], t0, cut, n.Xc if sig else n.C)
                 if "refit" in cand:
-                    tables["refit"] = n.refit(t0, cut, seed)
+                    tabs[k]["refit"] = rc[k]
                 if kind == "forced refit":
-                    best = "refit"
+                    best[k] = "refit"
                 else:
-                    best = min(tables, key=lambda v: losses(tables[v][cut:t1],
-                                                            n.y[cut:t1]).mean())
+                    best[k] = min(tabs[k], key=lambda v: losses(tabs[k][v][cut:t1],
+                                                                n.y[cut:t1]).mean())
+            W = [k for k in G if best[k] == "refit"]
+            full = dict(zip(W, refit_many([nodes[k] for k in W], t0, t1, seed))) if W else {}
+            for k in G:
+                n = nodes[k]
                 old = now[k]
-                now[k] = (n.closed(u0[k], t0, t1) if best == "closed" else
-                          n.refit(t0, t1, seed) if best == "refit" else tables[best])
+                now[k] = (n.closed(u0[k], t0, t1, n.Xc if sig else n.C) if best[k] == "closed" else
+                          full[k] if best[k] == "refit" else tabs[k][best[k]])
                 used[k][t1:] = now[k][t1:]
-                ev = {"alarm": int(al[first]), "own": k == first, "choice": best,
-                      "in_service": t1, "seconds": time.perf_counter() - tick}
+                ev = {"alarm": int(al[first]), "own": k == first, "choice": best[k],
+                      "in_service": t1, "seconds": (time.perf_counter() - tick) / len(G)}
                 if n.idx:
-                    ev["edge"] = int(n.blame(u0[k], t0, t1))
+                    ev["edge"] = int(n.blame(u0[k], t0, t1,
+                                             (n.Xc,) if sig else (n.C, n.X, n.G)))
                 # Effect of the exchange until the system changes again.
                 end = min([c for c in (*ON, OFF, T) if c > t1])
                 if end - t1 >= 100:
@@ -208,6 +358,11 @@ def loop(nodes, band, mon, kind, seed, joint, edges):
                 events[k].append(ev)
                 count[k] += 1
                 t2 = t1 + RECAL
+                if cusum:
+                    r = nodes[k].y[t1:t2] - now[k][t1:t2, 3]
+                    mu[k], sd[k] = r.mean(), r.std()
+                    al[k] = csum(k, t2)
+                    continue
                 u = n.pits(now[k], gen)
                 u = rank(u[t1:t2], u, rng)
                 r = np.maximum(r_all[lay[k]:lay[k + 1]], payoff_tolerance(RECAL))
@@ -222,12 +377,14 @@ def run(name, seed, steps):
     cal = S.roll(2000, rng)
     mon = Monitor(m, cal, seed)
     pay = Payoffs(m, mon, cal)
-    H = [pay(S.roll(1000, rng)) for _ in range(NFIT + NCAL)]
+    Hw = [S.roll(1000, rng) for _ in range(NFIT + NCAL)]
+    H = [pay(w) for w in Hw]
     bands = {}
-    for v in ("cut", "pit"):
+    for v in ("cut", "pit", "poly"):
         g, e = pay.layout(v)
-        bands[v] = PayoffBand(g, gate_weights(g, e)).fit(pay.stack(H[:NFIT], v),
-                                                         pay.stack(H[NFIT:], v))
+        bands[v] = PayoffBand(g, gate_weights(g, e), life=LIFE).fit(pay.stack(H[:NFIT], v),
+                                                                    pay.stack(H[NFIT:], v))
+    cus = cusum_setup(m, cal, Hw)
     out = {"system": name, "seed": seed, "streams": [],
            "certified": {v: bool(b.certified) for v, b in bands.items()}}
     for s in range(STREAMS):
@@ -245,10 +402,9 @@ def run(name, seed, steps):
         rec = {"targets": [[int(a), int(b), b in pay.eff[a][0]] for a, b in tg],
                "variants": {}}
         for kind in VARIANTS:
-            v = "pit" if kind == "PIT gates" else "cut"
+            v = VIEW.get(kind, "cut")
             tick = time.perf_counter()
-            used, ev = loop(nodes, bands[v], mon, kind, seed, kind == "all mechanisms",
-                            v == "cut")
+            used, ev = loop(nodes, bands[v], mon, kind, seed, kind == "all mechanisms", cus)
             ex = np.stack([losses(q, y[:, i]) - ref[i] for i, q in enumerate(used)], 1)
             cuts = [0, *ON, OFF, T]
             rec["variants"][kind] = {

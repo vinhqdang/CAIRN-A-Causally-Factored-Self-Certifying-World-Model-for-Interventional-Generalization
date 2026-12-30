@@ -91,5 +91,18 @@ def test_gradient_effect_of_a_small_loss():
         assert np.abs(fd - G[:, c]).max() < 2e-2
 
 
+def test_band_path_with_life_is_the_mixture_with_life():
+    G = np.clip(np.random.default_rng(6).normal(0, .4, (5, 1500, 2)), -1, 1)
+    b = PayoffBand(np.zeros(2, int), np.full(2, .5), life=4)
+    b.centre, b.scale, b.width = np.full(2, .02), np.full(2, .01), 2.
+    h = b.halfwidth(b.width)
+    want = gate_log_wealth(mixture_log_wealth(G, b.centre, h, 25, life=4), np.zeros(2, int),
+                           np.full(2, .5)) / np.log(20)
+    assert np.allclose(b.path(G), want, atol=1e-12)
+    no_life = gate_log_wealth(mixture_log_wealth(G, b.centre, h, 25), np.zeros(2, int),
+                              np.full(2, .5)) / np.log(20)
+    assert not np.allclose(b.path(G), no_life)
+
+
 def r_(*shape):
     return np.random.default_rng(shape[0]).normal(size=shape)

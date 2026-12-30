@@ -92,10 +92,10 @@ class PayoffBand:
     """Nominal band for any set of bounded payoffs, one width for all."""
 
     def __init__(self, groups, weights, floor=0.02, delta=0.05, widths=_WIDTHS,
-                 alpha=0.05, grid=25):
+                 alpha=0.05, grid=25, life=None):
         self.groups, self.weights = np.asarray(groups), np.asarray(weights, float)
         self.floor, self.delta, self.alpha, self.grid = floor, delta, alpha, grid
-        self.widths = tuple(widths)
+        self.widths, self.life = tuple(widths), life
 
     def halfwidth(self, z):
         return np.minimum(np.maximum(z * self.scale, self.floor),
@@ -104,7 +104,7 @@ class PayoffBand:
     def path(self, G, z=None):
         """Gate log-wealth divided by log(1 / delta), (E, T, d)."""
         L = mixture_log_wealth(G, self.centre, self.halfwidth(self.width if z is None else z),
-                               self.grid)
+                               self.grid, life=self.life)
         return gate_log_wealth(L, self.groups, self.weights) / np.log(1 / self.delta)
 
     def fit(self, G_fit, G_cal):
