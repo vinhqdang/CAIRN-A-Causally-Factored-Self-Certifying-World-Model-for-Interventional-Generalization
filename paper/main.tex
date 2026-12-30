@@ -4,6 +4,7 @@
 
 \documentclass[preprint,12pt]{elsarticle}
 
+\usepackage{lmodern}
 \usepackage{graphicx}
 \usepackage{xurl}
 \usepackage{amsmath,amssymb,amsthm}
@@ -1011,7 +1012,7 @@ For detection the lesson is similar but the network matters less. A test of the 
 The loop shows what these parts are worth together. A closed form that corrects one edge and a refit that relearns the mechanism fail in different systems, and a comparison on held-out samples is what makes the combination dependable. The same comparison protects against repairs that do harm, which a refit without it produces three times as often. Diagnosis enters the loop only through the closed form. When the refit wins, the name of the edge is information for the operator and does not change the prediction. For the prediction alone the learned signatures add little to quadratic bets and linear corrections; they earn their place by naming the edge.
 
 \paragraph{Where other methods are preferable}
-A fault that shifts the mean is found faster by CUSUM, if a higher rate of false alarms is acceptable, and on the motors a loop with its alarms has the lowest loss. Where effects are additive and only the prediction matters, recursive least squares does as well as the loop with a fraction of the machinery. On the robot the edge bets do not help, a conformal test with calibrated tolerances is at least as good as our gate, and linear inputs rank the motor better than learned signatures. On the wind-tunnel responses a joint linear regression names the actuator more often than our three signatures in one direction and as often in the other. When equations supply the parents, they should be preferred to a learned graph. Learned graphs are as good as those of the best recent discovery method we tested, but not better.
+A fault that shifts the mean is found faster by CUSUM, if a higher rate of false alarms is acceptable, and on the motors a loop with its alarms has the lowest loss. This is to be expected. For independent observations with known distributions before and after the change, CUSUM has the smallest worst-case expected delay among all rules with the same mean time to a false alarm \citep{moustakides1986optimal}, and a clear shift of the mean resembles that setting. The bets along the signatures are meant for changes that leave the mean nearly where it was. Where effects are additive and only the prediction matters, recursive least squares does as well as the loop with a fraction of the machinery. On the robot the edge bets do not help, a conformal test with calibrated tolerances is at least as good as our gate, and linear inputs rank the motor better than learned signatures. On the wind-tunnel responses a joint linear regression names the actuator more often than our three signatures in one direction and as often in the other. When equations supply the parents, they should be preferred to a learned graph. Learned graphs are as good as those of the best recent discovery method we tested, but not better.
 
 \paragraph{What the guarantees cover}
 A certified band bounds the probability that it is certified and that an alarm occurs
