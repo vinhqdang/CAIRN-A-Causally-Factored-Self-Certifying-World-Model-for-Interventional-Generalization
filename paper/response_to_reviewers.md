@@ -78,8 +78,10 @@ that our betting scheme is superior.
 
 A new table shows what the causal model contributes. On the robot, models that predict each
 variable from the past alone reach an F1 of 0.62 to 0.64 under the same monitor, and CAIRN 0.91 to
-0.96. The learned order of effects within a time step makes the difference. Sparsity does not, and
-neither do separate networks: one shared network with the inputs of the learned order reaches 0.95
+0.96. The difference comes from the velocities of the same step as inputs of the positions, a direction that we
+supply from the integration order of the simulator. When the within-step edges are learned without that
+knowledge, the F1 falls to 0.71 or 0.26, and the paper reports this. Sparsity does not help, and
+neither do separate networks: one shared network with these inputs reaches 0.95
 and 0.94. Separate mechanisms matter for a repair that leaves the rest of the model unchanged.
 
 In the wind tunnel scaled conditional CTM localizes slightly better than CAIRN with one
@@ -129,8 +131,10 @@ The model class now has edges at any chosen number of lags and within one time
 step, with an acyclicity constraint for the latter. When such edges exist,
 modelling them raises the F1 of the lagged graph from 0.48 to 0.84. The gain in
 localization, from 0.74 to 0.82, is not significant (p = 0.055). On HalfCheetah,
-within-step edges raise the share of faults for which the correct joint ranks
-first from 67% to 95% with one fixed tolerance, and from 52% to 100% with nominal bands.
+within-step edges from velocities to positions raise the share of faults for which the correct
+joint ranks first from 56% to 100% with nominal bands over ten seeds. Their direction is given there
+and not learned: without this knowledge the learned within-step edges make localization worse. The
+evidence for learning within-step edges therefore comes from the synthetic systems, where the graph is known.
 
 ### Weakness 3: novelty of the e-gate
 

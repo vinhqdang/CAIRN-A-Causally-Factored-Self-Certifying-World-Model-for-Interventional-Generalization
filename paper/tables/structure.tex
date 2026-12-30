@@ -1,6 +1,6 @@
 \begin{table}[tbp]
 \centering
-\caption{HalfCheetah with different models under the same monitor. The torque of one motor is multiplied by $0.3$ or by $0.6$. The first six rows of each block use nominal bands. The last column is the fraction of healthy episodes with an alarm (six per seed).}\label{tab:structure}
+\caption{HalfCheetah with different models under the same monitor. The torque of one motor is multiplied by $0.3$ or by $0.6$. The first nine rows of each block use nominal bands. The last column is the fraction of healthy episodes with an alarm (six per seed).}\label{tab:structure}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccccc}
 \toprule
@@ -9,22 +9,28 @@
 Model and test & $F_1$ & top-1 & delay & $F_1$ & top-1 & delay & healthy episodes \\
 \midrule
 \multicolumn{8}{l}{\textbf{Seeds 1--5, on which the bands had been compared before}} \\
-CAIRN, learned graph & $0.91\pm0.06$ & $1.00\pm0.00$ & $111$ & $0.68\pm0.41$ & $0.80\pm0.33$ & $434$ & $0.00\pm0.00$ \\
-Full graph in the learned within-step order & $0.96\pm0.05$ & $1.00\pm0.00$ & $130$ & $0.68\pm0.39$ & $0.78\pm0.30$ & $344$ & $0.00\pm0.00$ \\
+CAIRN, learned graph, velocity $\to$ position within a step & $0.91\pm0.06$ & $1.00\pm0.00$ & $111$ & $0.68\pm0.41$ & $0.80\pm0.33$ & $434$ & $0.00\pm0.00$ \\
+Full graph, every velocity $\to$ every position within a step & $0.96\pm0.05$ & $1.00\pm0.00$ & $130$ & $0.68\pm0.39$ & $0.78\pm0.30$ & $344$ & $0.00\pm0.00$ \\
+Full graph, own velocity $\to$ position within a step & $0.82\pm0.12$ & $0.98\pm0.04$ & $108$ & $0.73\pm0.21$ & $0.85\pm0.17$ & $280$ & $0.00\pm0.00$ \\
+Learned graph, position $\to$ velocity forbidden within a step & $0.72\pm0.23$ & $0.83\pm0.18$ & $156$ & $0.38\pm0.36$ & $0.57\pm0.37$ & missed & $0.03\pm0.07$ \\
+Learned graph, no constraint within a step & $0.23\pm0.25$ & $0.32\pm0.25$ & missed & $0.05\pm0.11$ & $0.22\pm0.16$ & missed & $0.00\pm0.00$ \\
 Learned graph, lagged edges only & $0.62\pm0.05$ & $0.52\pm0.20$ & $84$ & $0.59\pm0.07$ & $0.45\pm0.25$ & $250$ & $0.03\pm0.07$ \\
 Full lagged graph & $0.64\pm0.04$ & $0.38\pm0.16$ & $100$ & $0.57\pm0.08$ & $0.37\pm0.07$ & $280$ & $0.00\pm0.00$ \\
-One network, inputs in the learned order & $0.95\pm0.03$ & $1.00\pm0.00$ & $93$ & $0.91\pm0.07$ & $0.97\pm0.05$ & $274$ & $0.03\pm0.07$ \\
+One network, inputs of the second row & $0.95\pm0.03$ & $1.00\pm0.00$ & $93$ & $0.91\pm0.07$ & $0.97\pm0.05$ & $274$ & $0.03\pm0.07$ \\
 One network for all variables, lagged inputs & $0.64\pm0.05$ & $0.47\pm0.17$ & $90$ & $0.58\pm0.06$ & $0.42\pm0.16$ & $319$ & $0.00\pm0.00$ \\
 CAIRN, bands in conditional CTM & $0.95\pm0.03$ & $1.00\pm0.00$ & $98$ & $0.72\pm0.24$ & $0.93\pm0.07$ & $398$ & $0.00\pm0.00$ \\
 Conditional CTM, one threshold & $0.91\pm0.05$ & $0.97\pm0.05$ & $363$ & $0.33\pm0.24$ & $0.72\pm0.05$ & missed & $0.00\pm0.00$ \\
 CAIRN, one tolerance $\varepsilon=0.2$ & $0.86\pm0.10$ & $0.95\pm0.05$ & $295$ & $0.00\pm0.00$ & $0.03\pm0.05$ & missed & $0.03\pm0.07$ \\
 \midrule
 \multicolumn{8}{l}{\textbf{Seeds 6--10, run after all settings were fixed}} \\
-CAIRN, learned graph & $0.96\pm0.06$ & $1.00\pm0.00$ & $103$ & $0.74\pm0.19$ & $0.97\pm0.05$ & $336$ & $0.03\pm0.07$ \\
-Full graph in the learned within-step order & $0.99\pm0.01$ & $1.00\pm0.00$ & $107$ & $0.77\pm0.23$ & $0.95\pm0.07$ & $350$ & $0.03\pm0.07$ \\
+CAIRN, learned graph, velocity $\to$ position within a step & $0.96\pm0.06$ & $1.00\pm0.00$ & $103$ & $0.74\pm0.19$ & $0.97\pm0.05$ & $336$ & $0.03\pm0.07$ \\
+Full graph, every velocity $\to$ every position within a step & $0.99\pm0.01$ & $1.00\pm0.00$ & $107$ & $0.77\pm0.23$ & $0.95\pm0.07$ & $350$ & $0.03\pm0.07$ \\
+Full graph, own velocity $\to$ position within a step & $0.82\pm0.10$ & $0.95\pm0.07$ & $90$ & $0.70\pm0.26$ & $0.88\pm0.10$ & $242$ & $0.00\pm0.00$ \\
+Learned graph, position $\to$ velocity forbidden within a step & $0.70\pm0.15$ & $0.77\pm0.14$ & $204$ & $0.28\pm0.27$ & $0.63\pm0.13$ & missed & $0.03\pm0.07$ \\
+Learned graph, no constraint within a step & $0.29\pm0.32$ & $0.35\pm0.27$ & missed & $0.09\pm0.13$ & $0.15\pm0.21$ & missed & $0.03\pm0.07$ \\
 Learned graph, lagged edges only & $0.63\pm0.05$ & $0.60\pm0.22$ & $76$ & $0.62\pm0.04$ & $0.53\pm0.14$ & $240$ & $0.07\pm0.09$ \\
 Full lagged graph & $0.64\pm0.03$ & $0.52\pm0.22$ & $82$ & $0.62\pm0.05$ & $0.47\pm0.19$ & $233$ & $0.00\pm0.00$ \\
-One network, inputs in the learned order & $0.94\pm0.08$ & $1.00\pm0.00$ & $96$ & $0.74\pm0.32$ & $0.90\pm0.18$ & $378$ & $0.00\pm0.00$ \\
+One network, inputs of the second row & $0.94\pm0.08$ & $1.00\pm0.00$ & $96$ & $0.74\pm0.32$ & $0.90\pm0.18$ & $378$ & $0.00\pm0.00$ \\
 One network for all variables, lagged inputs & $0.64\pm0.04$ & $0.70\pm0.11$ & $88$ & $0.63\pm0.04$ & $0.57\pm0.14$ & $222$ & $0.00\pm0.00$ \\
 CAIRN, bands in conditional CTM & $0.97\pm0.03$ & $1.00\pm0.00$ & $98$ & $0.76\pm0.15$ & $0.90\pm0.14$ & $556$ & $0.07\pm0.15$ \\
 Conditional CTM, one threshold & $0.89\pm0.08$ & $0.95\pm0.05$ & $457$ & $0.19\pm0.22$ & $0.72\pm0.13$ & missed & $0.03\pm0.07$ \\

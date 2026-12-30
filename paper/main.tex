@@ -64,7 +64,7 @@ A costlier search over gains on the network's inputs matches it, and so do polyn
 responses other methods do as well or better, and edges missing from the graph cannot be named.
 Nominal bands give every mechanism its own null, calibrated on healthy episodes. With enough of these, they bound the
 probability of any alarm in a further exchangeable episode even if the mechanisms are wrong. On the robot a recent conformal test with one threshold has a similar $F_1$ ($0.90$ against $0.93$) but needs over three times as many steps.
-Thresholds per mechanism are as fast but less accurate on average, and the conformal test gains as much from bands. Models without causal order within a time step reach $0.64$.
+Thresholds per mechanism are as fast but less accurate on average, and the conformal test gains as much from bands. Without the supplied velocity-to-position edges within a step, CAIRN reaches $0.62$.
 With one healthy recording, in a wind tunnel, one tolerance works better.
 \end{abstract}
 
@@ -408,10 +408,10 @@ close relatives, named above: change factors in AdaRL and FANS-RL, multiplicativ
 model-based diagnosis, tests of a variable given its parents in CIRCA and iSCAN, and martingale tests with a fixed calibration set. What is specific to
 CAIRN is that the learned edges serve as fault hypotheses with nonlinear shapes, without labelled
 domains, simulated faults, or a parametric process model, and that the null of each mechanism is
-calibrated on whole episodes. The causal order within a time step matters for the first step as well. On the robot, models
-that predict every variable from the past alone localize faults with an $F_1$ of $0.62$ to $0.64$, and models that also use the
-variables earlier in the learned order with $0.91$ to $0.99$ (Table~\ref{tab:structure}). Neither sparsity nor a separate network for each
-variable adds to this.
+calibrated on whole episodes. Dependence within a time step matters for the first step as well. On the robot, models
+that predict every variable from the past alone localize faults with an $F_1$ of $0.62$ to $0.64$, and models in which the positions may also depend on the
+velocities of the same step with $0.91$ to $0.99$ (Table~\ref{tab:structure}). That direction is knowledge we supply; without it the learned within-step edges make localization worse. Neither sparsity nor a separate network for each
+variable helps.
 
 \section{The CAIRN world model}\label{sec:method}
 
@@ -1559,10 +1559,9 @@ In HalfCheetah \citep{todorov2012mujoco} a fault multiplies the gear of one
 joint motor by $0.3$ from step $200$ on, so that a command produces less
 torque; no observation announces it. The model uses the $17$ standard
 observations and is trained on $60$ healthy episodes of $1{,}000$ steps under
-smooth random torques. The velocities of coupled joints change together
-within one simulation step, so within-step edges are allowed. The only
-constraint supplied is that a velocity may drive a position within a step but
-not the reverse, which is the integration order of the simulator. Each seed has two faults per motor
+smooth random torques. The simulator first updates the velocities and then integrates the positions with them. We supply this
+knowledge in two ways: the mechanisms of the positions predict increments, and the only within-step edges allowed lead from a velocity to a
+position. Which of these $72$ edges are kept is learned ($27$ to $30$ of them). Table~\ref{tab:structure} includes models that lack this knowledge. Each seed has two faults per motor
 and six healthy episodes. The true location of a fault is the velocity of the
 joint that the motor drives.
 
@@ -1618,16 +1617,23 @@ since the effect of the fault is smaller than the tolerance. Conditional CTM wit
 $12$ and missed every weak fault. A healthy episode raised an alarm in one of $60$ cases.
 
 The model decides whether the right joint is named. The largest statistic belongs to the faulty joint in all faults with torque
-$0.3$ when the model has within-step edges and bands are used (in $88\%$ to $97\%$ with one threshold or one tolerance), and in $38\%$ to $70\%$ when all its inputs are lagged. The $F_1$ of the lagged models stays near $0.64$, because a fault reaches the coupled joints within the same simulation step and
-several gates alarm together. What helps is the order within the step and not the sparsity. A model with all lagged edges and all within-step edges that
-agree with the learned order does at least as well as the pruned graph ($0.96$ and $0.99$ against $0.91$ and $0.96$). This fits the effect of graph errors
-above: an extra parent costs little, a missing one a lot.
+$0.3$ when the model has within-step edges from velocities to positions and bands are used (in $88\%$ to $97\%$ with one threshold or one tolerance), and in $38\%$ to $70\%$ when all its inputs are lagged. The $F_1$ of the lagged models stays near $0.64$, because a position integrates the velocity of the same step. If the model omits that input, the gate of the
+position alarms with the gate of the faulty velocity, as Section~\ref{sec:localtheory} predicts for a missing parent. Over the $120$ faults with torque $0.3$ the lagged version of the learned graph raises $134$ alarms on position gates, and the graph with velocities as parents raises $19$. An extra parent costs little: the full graph with all $72$ edges from velocities to positions does at least as well as the pruned one
+($0.96$ and $0.99$ against $0.91$ and $0.96$).
+
+This structure is supplied and not discovered, so we also trained models with less knowledge. If every position receives only its own velocity,
+the $F_1$ is $0.82$ in both blocks, better than without within-step edges ($p=0.002$ over ten seeds) and worse than with all $72$ edges ($p=0.004$). The integration step alone thus explains
+more than half of the gain. If the graph is learned with only the edges from positions to velocities forbidden, the $F_1$ falls to $0.72$ and $0.70$, no reliable improvement on
+the lagged model ($p=0.23$) and with torque $0.6$ worse than it ($p=0.020$). With no constraint it is $0.23$ and $0.29$. These models predict the velocities better: the mean validation loss on the
+velocities is $0.161$ and $0.096$, against $0.182$ for CAIRN. But a velocity that is predicted from other velocities or from the positions of the same step no longer reveals the fault. The gate of the faulty velocity
+alarms in $87$ and $33$ of the $120$ faults, against $118$ for CAIRN. The torques act on all joints at once through the inertia of the body, so the velocities of one step have no causal order to be found, and
+a better prediction is then a worse monitor. Within-step edges should therefore be allowed only where their direction is known.
 
 Separate networks do not help either. We trained one network of width $256$ that shares its weights among all variables and is told which one to
-predict; the separate mechanisms have width $64$. With the inputs of the full ordered graph it reaches $0.95$ and $0.94$ after $93$ and $96$ steps, like the
+predict; the separate mechanisms have width $64$. With all $72$ within-step edges it reaches $0.95$ and $0.94$ after $93$ and $96$ steps, like the
 separate mechanisms. With torque $0.6$ it has $0.91$ on the first five seeds, where CAIRN has $0.68$, and the same
-$0.74$ on the new ones. A network that predicts all variables at once from the past alone has $0.64$. Detection on the robot thus needs the
-conditional distribution of each variable given its predecessors, however it is parameterized. Separate mechanisms serve the
+$0.74$ on the new ones. A network that predicts all variables at once from the past alone has $0.64$. Localization on the robot thus needs the right parents
+within the step, however the conditional distribution is parameterized. Separate mechanisms serve the
 next step: a repair of one of them leaves the others unchanged.
 
 \FloatBarrier
@@ -1818,7 +1824,7 @@ give a confidence set, and a repair from a few dozen samples when the change is 
 
 The comparisons also narrow the claim. The gain in speed comes from calibrating each mechanism separately and not from our
 betting scheme: thresholds per mechanism are as fast, though less accurate on average, and a recent conformal test profits from the bands at least as much. We therefore see the bands as a layer for sequential tests
-in general, and the causal model as what makes them local. Within the model, the order of effects in a time step decides whether the right variable is named, and neither sparsity nor separate networks add anything measurable on the robot.
+in general, and the causal model as what makes them local. Within the model, the parents in the same time step decide whether the right variable is named on the robot, and there their direction had to be supplied. Learned without that knowledge, they made localization worse. Neither sparsity nor separate networks add anything measurable.
 For diagnosis, polynomial regressions catch up with the learned shapes from about $100$ samples on in the simulated networks but not on the two motors with known parents, no method is consistently best on the robot, and simpler regressions do better on the wind-tunnel responses. A search over gains on the inputs of the learned network ranks edges as well in the simulated networks and better on the wind-tunnel responses with few samples. The idea that carries the diagnosis is therefore
 that the learned mechanism supplies the hypotheses, and the effect of the cut is one economical way to do so. The learned
 graphs are as good as those of the best recent discovery method we tested, but
@@ -1836,6 +1842,9 @@ tunnel neither the bands nor the tolerance are certified, and the
 false-alarm rates are measured. The confidence set for edges assumes that exactly one
 learned edge has changed, that the change is a rescaling of its effect, and that the scores are Gaussian. It does not detect that
 an assumption is wrong, Section~\ref{sec:edge} gives an example in which it then almost always names the wrong input, and a parent that the graph misses cannot be named.
+
+\emph{Edges within a time step.} CAIRN finds them in the synthetic systems. On the robot it does not: the variables of one step are coupled without a causal order,
+and their directions had to be restricted by hand. Where no such knowledge exists, a lagged graph is the safer choice.
 
 \emph{What diagnosis can separate.} Two factors of a product are indistinguishable by
 Proposition~\ref{prop:edge}, and strongly correlated inputs are hard to separate.

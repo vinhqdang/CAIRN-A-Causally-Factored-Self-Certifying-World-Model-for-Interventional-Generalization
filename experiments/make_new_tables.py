@@ -385,11 +385,14 @@ def hcstruct(seeds):
 
 def structure():
     rows = []
-    names = [("cairn_band", "CAIRN, learned graph"),
-             ("ordered_band", "Full graph in the learned within-step order"),
+    names = [("cairn_band", "CAIRN, learned graph, velocity $\\to$ position within a step"),
+             ("ordered_band", "Full graph, every velocity $\\to$ every position within a step"),
+             ("own_band", "Full graph, own velocity $\\to$ position within a step"),
+             ("oneway_band", "Learned graph, position $\\to$ velocity forbidden within a step"),
+             ("free_band", "Learned graph, no constraint within a step"),
              ("lagged_band", "Learned graph, lagged edges only"),
              ("full_band", "Full lagged graph"),
-             ("shared_band", "One network, inputs in the learned order"),
+             ("shared_band", "One network, inputs of the second row"),
              ("joint_band", "One network for all variables, lagged inputs"),
              ("cctm_margin", "CAIRN, bands in conditional CTM"),
              ("cctm_episode", "Conditional CTM, one threshold"),
@@ -412,7 +415,7 @@ def structure():
             rows.append(" & ".join(c))
     write("structure.tex", "HalfCheetah with different models under the same "
           "monitor. The torque of one motor is multiplied by $0.3$ or by "
-          "$0.6$. The first six rows of each block use nominal bands. The last column is the "
+          "$0.6$. The first nine rows of each block use nominal bands. The last column is the "
           "fraction of healthy episodes with an alarm (six per seed).",
           "tab:structure", "lccccccc",
           r" & \multicolumn{3}{c}{torque $\times0.3$} & "
