@@ -1019,6 +1019,7 @@ def tests():
 ORDER_V = [("pit", "PIT only"), ("cut", "PIT and cut signature (CAIRN)"),
            ("grad", "PIT and gradient signature"), ("linear", "PIT and linear bets"),
            ("quadratic", "PIT and quadratic bets"), ("cubic", "PIT and cubic bets"),
+           ("quartic", "PIT and bets of degree four"),
            ("oracle", "PIT and the true effect"),
            ("ctm", "Conditional CTM, tolerance per score"), ("cusum", "CUSUM")]
 
@@ -1035,6 +1036,12 @@ def order_delays(files, v, keep):
 
 def order():
     R = {k: load(f"order_k{k}_seed2[0-9].json", 10) for k in (2, 3, 4)}
+    Q = {k: load(f"quartic_k{k}_seed2[0-9].json", 10) for k in R}
+    for k in R:  # the degree-four run repeats the streams of the first run
+        for o, q in zip(R[k], Q[k]):
+            assert o["seed"] == q["seed"] and o["streams"] == q["streams"]
+            assert all(q["info"][v]["same_alarms"] for v in ("cut", "cubic"))
+            o["alarms"]["quartic"] = q["alarms"]["quartic"]
     rate = lambda k, v, g: np.isfinite(order_delays(R[k], v, g)).mean(1)
     comp = [(v, k, g) for v in ("quadratic", "cubic") for k in R for g in (0.3, 0.6)]
     d = {c: rate(c[1], "cut", c[2]) - rate(c[1], c[0], c[2]) for c in comp}
@@ -1052,12 +1059,20 @@ def order():
         null = [x[0] >= 0 for k in R for o in R[k]
                 for s, x in zip(o["streams"], o["alarms"][v]) if s["node"] is None]
         rows.append(" & ".join(cells + [f"{sum(null)}/{len(null)}"]))
-    c = [np.mean([o["corr_a1"] for o in R[k]]) for k in R]
+    # Betting feature of the inputs of the product (columns 1, ..., k of the actions).
+    c = [np.mean([abs(o["corr_feature"][o["inputs"].index(j + 2)])
+                  for o in Q[k] for j in range(k) if j + 2 in o["inputs"]]) for k in Q]
+    for k in Q:
+        for v in ("cut", "cubic", "quartic"):
+            I = [o["info"][v] for o in Q[k]]
+            print("order:", k, v, "bets", sorted({x["bets"] for x in I}), "microseconds per step",
+                  f"{np.mean([x['payoff_us'] for x in I]):.1f} + {np.mean([x['gate_us'] for x in I]):.1f}",
+                  "certified", all(x["certified"] for x in I))
     write("order.tex", "Detection when only a product of $k$ inputs weakens: rate of "
           "detection and, in parentheses, median delay in steps (-- if fewer than half "
           "of the faults are found), for two remaining gains. Ten seeds with $30$ "
           "faulty episodes for each gain. Healthy: healthy episodes with an alarm. The correlation of "
-          "the learned cut signature with the true effect is on average "
+          "the normalized cut signatures of the $k$ inputs with the true effect is on average "
           + ", ".join(f"${x:.2f}$" for x in c) + " for $k=2,3,4$.", "tab:order", "lccccccc",
           r" & \multicolumn{2}{c}{$k=2$} & \multicolumn{2}{c}{$k=3$} & "
           r"\multicolumn{2}{c}{$k=4$} & \\ Bets & "
@@ -1143,8 +1158,8 @@ def stopping():
           "fraction of the faults for which this happens, pooled over seeds. Median: "
           "over all faults, a fault that never stops counting as infinite; -- if "
           "the median is infinite. Right edge: stopped faults whose remaining edge is "
-          "the faulty one, pooled over seeds. The last two columns repeat the rule on the "
-          "same streams with the learned graph; a faulty edge that this graph misses "
+          "the faulty one, pooled over seeds. The last two columns repeat the rule on "
+          "streams generated from the same seeds, with the learned graph; a faulty edge that this graph misses "
           "counts as wrong when the rule stops.", "tab:stop", "lccccccccc",
           "Gain & $n=50$ & $n=100$ & $n=200$ & $n=400$ & stopped & median $n$ "
           "& right edge & stopped, learned & right, learned", rows)

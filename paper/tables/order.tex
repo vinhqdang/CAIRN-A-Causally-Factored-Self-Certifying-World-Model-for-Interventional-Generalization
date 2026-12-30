@@ -1,6 +1,6 @@
 \begin{table}[tbp]
 \centering
-\caption{Detection when only a product of $k$ inputs weakens: rate of detection and, in parentheses, median delay in steps (-- if fewer than half of the faults are found), for two remaining gains. Ten seeds with $30$ faulty episodes for each gain. Healthy: healthy episodes with an alarm. The correlation of the learned cut signature with the true effect is on average $0.89$, $0.85$, $0.73$ for $k=2,3,4$.}\label{tab:order}
+\caption{Detection when only a product of $k$ inputs weakens: rate of detection and, in parentheses, median delay in steps (-- if fewer than half of the faults are found), for two remaining gains. Ten seeds with $30$ faulty episodes for each gain. Healthy: healthy episodes with an alarm. The correlation of the normalized cut signatures of the $k$ inputs with the true effect is on average $0.92$, $0.83$, $0.68$ for $k=2,3,4$.}\label{tab:order}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccccc}
 \toprule
@@ -12,6 +12,7 @@ PIT and gradient signature & $1.00$ (53) & $1.00$ (133) & $1.00$ (106) & $1.00$ 
 PIT and linear bets & $1.00$ (54) & $1.00$ (160) & $1.00$ (169) & $0.03$ (--) & $0.01$ (--) & $0.01$ (--) & 2/900 \\
 PIT and quadratic bets & $1.00$ (52) & $1.00$ (94) & $1.00$ (169) & $0.03$ (--) & $0.01$ (--) & $0.01$ (--) & 2/900 \\
 PIT and cubic bets & $1.00$ (53) & $1.00$ (105) & $1.00$ (113) & $1.00$ (192) & $0.01$ (--) & $0.01$ (--) & 2/900 \\
+PIT and bets of degree four & $1.00$ (54) & $1.00$ (114) & $1.00$ (122) & $1.00$ (214) & $1.00$ (181) & $1.00$ (350) & 2/900 \\
 PIT and the true effect & $1.00$ (33) & $1.00$ (50) & $1.00$ (45) & $1.00$ (75) & $1.00$ (58) & $1.00$ (110) & 2/900 \\
 Conditional CTM, tolerance per score & $1.00$ (73) & $1.00$ (240) & $0.97$ (248) & $0.00$ (--) & $0.00$ (--) & $0.00$ (--) & 2/900 \\
 CUSUM & $0.99$ (18) & $1.00$ (63) & $1.00$ (49) & $0.67$ (498) & $0.51$ (786) & $0.03$ (--) & 14/900 \\
