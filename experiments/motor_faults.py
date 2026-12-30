@@ -22,8 +22,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cairn.monitor import Monitor
 from cairn.temporal import TemporalCairn, make_windows
-from experiments.diagnosis_eval import (ADDED, attribute, merge_attribution,
-                                        repair_curve)
+from experiments.diagnosis_eval import (ADDED, GRADIENT, REPAIR_ADDED, REPAIR_GRADIENT,
+                                        attribute, merge_attribution, repair_curve)
 
 D, M = 6, 4
 BURN = 100
@@ -142,14 +142,14 @@ def run(seed, steps, graph, attribution_only=False):
         w = ep(1000, f)
         u = mon.pits(w)[:, i]
         tgt = int(D + j if j < D else 2 * D + j - D)
-        for r in attribute(m, w["x"], u, i, tgt):
+        for r in attribute(m, w["x"], u, i, tgt, gradient=True):
             out["attribution"].append({"fault": f["name"],
                                        "motor": f["motor"], "node": i,
                                        "edge": j, **r})
         ev = ep(2000, f)  # drawn in both modes, keeps the stream
         out["repair"].append({"fault": f["name"], "motor": f["motor"],
                               **repair_curve(m, w, ev, u, i, seed,
-                                             refit=not attribution_only)})
+                                             refit=not attribution_only, gradient=True)})
     return out
 
 
@@ -168,7 +168,7 @@ if __name__ == "__main__":
     p = os.path.join(os.path.dirname(__file__), "..", "results",
                      f"motorfault_{a.graph}_seed{a.seed}.json")
     if a.attribution_only:
-        merge_attribution(p, res)
+        merge_attribution(p, res, ADDED + GRADIENT, REPAIR_ADDED + REPAIR_GRADIENT)
     else:
         with open(p, "w") as f:
             json.dump(res, f)

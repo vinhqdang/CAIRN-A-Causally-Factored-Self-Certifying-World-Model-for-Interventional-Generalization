@@ -4,9 +4,11 @@ Every attribution method sees the same PITs and the same candidate edges, the
 learned parents of the alarming node.  They differ only in the regressor and
 in the statistic:
 
-* ``mix``       evidence averaged over the two shapes below;
+* ``mix3``      evidence averaged over ``cut``, ``linear`` and ``grad``;
+* ``mix``       evidence averaged over ``cut`` and ``linear``;
 * ``cut``       evidence with the learned effect of cutting an edge;
 * ``linear``    the same evidence with the standardized input instead;
+* ``grad``      the same evidence with the first-order effect x_j dm/dx_j;
 * ``ols``       largest |t| in a joint regression of the normal scores on the
                 inputs, i.e. a re-estimated linear effect per input;
 * ``quad``      evidence of a group holding only He2 of each input, the
@@ -34,15 +36,18 @@ from scipy import stats
 from scipy.special import gammaln, logsumexp
 from scipy.stats import norm
 
-from cairn.diagnosis import (EdgeDiagnosis, average_shapes, edge_effects, repair_quantiles,
-                             select_repair)
+from cairn.diagnosis import (EdgeDiagnosis, average_shapes, edge_effects, gradient_effects,
+                             repair_average, repair_quantiles, select_repair)
 from cairn.nominal_band import _WIDTHS, _monotone_losses, crc_select
 
 BUFFERS = (50, 100, 200, 400)
 ADDED = ("mix", "mix_covered", "mix_size", "quad", "poly", "pairs", "gam", "gain",
          "gain_covered", "gain_size")
 REPAIR_ADDED = ("gain",)
-METHODS = ("mix", "cut", "linear", "ols", "quad", "poly", "pairs", "gam", "gain")
+# Written only with ``gradient=True``: the first-order effect as a third shape.
+GRADIENT = ("grad", "grad_covered", "grad_size", "mix3", "mix3_covered", "mix3_size")
+REPAIR_GRADIENT = ("grad", "average")
+METHODS = ("mix3", "mix", "cut", "linear", "grad", "ols", "quad", "poly", "pairs", "gam", "gain")
 GAINS = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.25, 1.5, 2.0, 3.0)
 _Z90 = float(norm.ppf(0.9))
 _SCORE_CLIP = float(norm.ppf(1.0 - 1e-4))  # largest normal score the PITs can give
@@ -218,7 +223,7 @@ def gain_repair_quantiles(model, x_fit, u_fit, x_ev, node, idx):
                           _gain_ev(model, x_ev, node, idx))
 
 
-def attribute(model, x, u, node, true_input, buffers=BUFFERS):
+def attribute(model, x, u, node, true_input, buffers=BUFFERS, gradient=False):
     """x (T, D) raw inputs, u (T,) recalibrated PITs since the alarm (or the
     start of the buffer).  Rows ``{n, J, <method>: hit, <method>_covered,
     <method>_size}``; the true input counts as missed when pruned."""
@@ -226,6 +231,9 @@ def attribute(model, x, u, node, true_input, buffers=BUFFERS):
         return []  # a mechanism without inputs has no edge to blame
     idx, C, X, _, _ = regressors(model, x, node)
     y = norm.ppf(np.clip(u, 1e-4, 1 - 1e-4))
+    forms = [("cut", C), ("linear", X)]
+    if gradient:
+        forms.append(("grad", gradient_effects(model, x, node, idx)))
     G = gain_shifts(model, x[:min(max(buffers), len(u))], node, idx)
     rows = []
     for n in buffers:
@@ -234,7 +242,7 @@ def attribute(model, x, u, node, true_input, buffers=BUFFERS):
             continue
         r = {"n": n, "J": len(idx), "present": true_input in idx}
         shapes = []
-        for k, F in (("cut", C), ("linear", X)):
+        for k, F in forms:
             dg = EdgeDiagnosis(len(idx))
             shapes.append(dg)
             dg.update(u[:n], F[:n])
@@ -242,10 +250,11 @@ def attribute(model, x, u, node, true_input, buffers=BUFFERS):
             r[k] = bool(idx[int(dg.best)] == true_input)
             r[k + "_covered"] = bool(true_input in cs)
             r[k + "_size"] = len(cs)
-        le, cs = average_shapes(shapes)
-        r["mix"] = bool(idx[int(np.argmax(le))] == true_input)
-        r["mix_covered"] = bool(true_input in [idx[j] for j in cs])
-        r["mix_size"] = len(cs)
+        for k, s in (("mix", shapes[:2]), ("mix3", shapes))[:1 + gradient]:
+            le, cs = average_shapes(s)
+            r[k] = bool(idx[int(np.argmax(le))] == true_input)
+            r[k + "_covered"] = bool(true_input in [idx[j] for j in cs])
+            r[k + "_size"] = len(cs)
         Z = np.c_[np.ones(n), X[:n]]
         V = np.linalg.pinv(Z.T @ Z)
         b = V @ Z.T @ y[:n]
@@ -321,7 +330,7 @@ def pinball(q, y):
 
 
 def repair_curve(model, fit, ev, u, node, seed=0,
-                 buffers=(50, 100, 200, 400, 1000), refit=True):
+                 buffers=(50, 100, 200, 400, 1000), refit=True, gradient=False):
     """Held-out pinball loss of the node after repair on the first n samples
     of ``fit``; u: recalibrated PITs of the node on ``fit``.  Keys: stale, n,
     cut, linear, noedge and gain (the gain-search repair, which draws no random
@@ -338,6 +347,9 @@ def repair_curve(model, fit, ev, u, node, seed=0,
     out = {"stale": pinball(qe, ye), "n": []}
     forms = {"cut": (C, Ce), "linear": (X, Xe),
              "noedge": (np.zeros((len(C), 1)), np.zeros((len(Ce), 1)))}
+    if gradient:
+        forms["grad"] = tuple(gradient_effects(model, w["x"], node, idx) for w in (fit, ev))
+        out["average"] = []
     for k in forms:
         out[k] = []
     # Evaluated once, before any refit: the gain repair is not affected by it.
@@ -351,10 +363,15 @@ def repair_curve(model, fit, ev, u, node, seed=0,
     for n in buffers:
         n = min(n, len(u))
         out["n"].append(n)
+        fitted = {}
         for k, (F, Fe) in forms.items():
-            dg = EdgeDiagnosis(F.shape[1])
+            dg = fitted[k] = EdgeDiagnosis(F.shape[1])
             dg.update(u[:n], F[:n])
             out[k].append(pinball(repair_quantiles(dg, qe, se, Fe), ye))
+        if gradient:
+            out["average"].append(pinball(repair_average(
+                [fitted[k] for k in ("cut", "grad")], qe, se,
+                [forms[k][1] for k in ("cut", "grad")]), ye))
         out["gain"].append(pinball(_gain_from_fit(yu[:n], Dfit[:n], ev_gain), ye))
         if not refit:
             continue
